@@ -2752,4 +2752,240 @@ private theorem crossNum_matchPerm (m : ℕ) :
   rw [crossNum_eq_card]
   exact card_crossPairs_matchPerm m
 
+
+/-! ### Crossings of the matching, and `pf(K_m)` -/
+
+namespace PfM
+
+open Finset
+
+private lemma matchPerm_invol (m : ℕ) : ∀ i, matchPerm m (matchPerm m i) = i := by
+  intro i
+  rw [matchPerm_apply, matchPerm_apply]
+  exact mt_involutive m i
+
+private lemma matchPerm_ne (m : ℕ) (x : Fin (m + m)) : matchPerm m x ≠ x := by
+  rw [matchPerm_apply]
+  intro h
+  by_cases hx : (x : ℕ) < m
+  · rw [mt_left hx] at h
+    have : ((⟨x + m, by omega⟩ : Fin (m + m)) : ℕ) = (x : ℕ) := congrArg Fin.val h
+    simp only [Fin.val_mk] at this
+    omega
+  · rw [mt_right hx] at h
+    have : ((⟨x - m, by omega⟩ : Fin (m + m)) : ℕ) = (x : ℕ) := congrArg Fin.val h
+    simp only [Fin.val_mk] at this
+    have : x < m + m := x.isLt
+    omega
+
+end PfM
+
+namespace Det
+
+open Finset
+
+/-- The matching is a fixed-point-free involution. -/
+private def matchFpf (m : ℕ) : FpfInvol (m + m) :=
+  ⟨PfM.matchPerm m, PfM.matchPerm_invol m, PfM.matchPerm_ne m⟩
+
+/-- The upper ends of the matching number `m`. -/
+private lemma card_upper_matchPerm (m : ℕ) :
+    (Finset.univ.filter (fun p : Fin (m + m) => p < PfM.matchPerm m p)).card = m := by
+  rw [left_arcs, Finset.card_image_of_injective]
+  · simp
+  · intro a b h
+    exact Sum.inl_injective (finSumFinEquiv.injective h)
+
+/-- `K m` is antisymmetric. -/
+private lemma K_antisymmetric (m : ℕ) : IsAntisymmetric (m + m) (K m) := by
+  have h := K_antisym m
+  refine ⟨fun i => ?_, fun i j => ?_⟩
+  · have hii : (K m) i i = -((K m) i i) := by
+      have := congrFun (congrFun h i) i
+      rw [Matrix.transpose_apply] at this
+      exact this
+    omega
+  · have hji : (K m) j i = -((K m) i j) := by
+      have := congrFun (congrFun h i) j
+      rw [Matrix.transpose_apply] at this
+      exact this
+    linarith
+
+/-- Entry values of `K m` on the `inl`/`inr` blocks. -/
+private lemma K_entry (m : ℕ) (a b : Fin m) :
+    K m (finSumFinEquiv (Sum.inl a)) (finSumFinEquiv (Sum.inr b)) = (if a = b then (1 : ℤ) else 0) ∧
+    K m (finSumFinEquiv (Sum.inr a)) (finSumFinEquiv (Sum.inl b)) = -(if a = b then (1 : ℤ) else 0) ∧
+    K m (finSumFinEquiv (Sum.inl a)) (finSumFinEquiv (Sum.inl b)) = 0 ∧
+    K m (finSumFinEquiv (Sum.inr a)) (finSumFinEquiv (Sum.inr b)) = 0 := by
+  have hblk : K m = Matrix.reindex finSumFinEquiv finSumFinEquiv
+      (Matrix.fromBlocks (0 : Matrix (Fin m) (Fin m) ℤ) 1 (-1) 0) := rfl
+  have h₁₂ : K m (finSumFinEquiv (Sum.inl a)) (finSumFinEquiv (Sum.inr b)) = if a = b then 1 else 0 := by
+    rw [hblk]
+    simp only [Matrix.reindex_apply, Equiv.coe_fn_mk, Matrix.submatrix_apply,
+      Equiv.symm_apply_apply]
+    rw [Matrix.fromBlocks_apply₁₂, Matrix.one_apply]
+  have h₂₁ : K m (finSumFinEquiv (Sum.inr a)) (finSumFinEquiv (Sum.inl b)) =
+      -(if a = b then 1 else 0) := by
+    rw [hblk]
+    simp only [Matrix.reindex_apply, Equiv.coe_fn_mk, Matrix.submatrix_apply,
+      Equiv.symm_apply_apply]
+    rw [Matrix.fromBlocks_apply₂₁, Matrix.neg_apply, Matrix.one_apply]
+  have h₁₁ : K m (finSumFinEquiv (Sum.inl a)) (finSumFinEquiv (Sum.inl b)) = 0 := by
+    rw [hblk]
+    simp only [Matrix.reindex_apply, Equiv.coe_fn_mk, Matrix.submatrix_apply,
+      Equiv.symm_apply_apply]
+    rw [Matrix.fromBlocks_apply₁₁, Matrix.zero_apply]
+  have h₂₂ : K m (finSumFinEquiv (Sum.inr a)) (finSumFinEquiv (Sum.inr b)) = 0 := by
+    rw [hblk]
+    simp only [Matrix.reindex_apply, Equiv.coe_fn_mk, Matrix.submatrix_apply,
+      Equiv.symm_apply_apply]
+    rw [Matrix.fromBlocks_apply₂₂, Matrix.zero_apply]
+  exact ⟨h₁₂, h₂₁, h₁₁, h₂₂⟩
+
+/-- Nonzero entries of `K m` pair an `inl` with the corresponding `inr`. -/
+private lemma K_ne_zero {m : ℕ} {x y : Fin (m + m)} (h : K m x y ≠ 0) :
+    (∃ a, x = finSumFinEquiv (Sum.inl a) ∧ y = finSumFinEquiv (Sum.inr a)) ∨
+    (∃ a, x = finSumFinEquiv (Sum.inr a) ∧ y = finSumFinEquiv (Sum.inl a)) := by
+  have hk := K_entry m
+  have h₁₂ : ∀ a b, K m (finSumFinEquiv (Sum.inl a)) (finSumFinEquiv (Sum.inr b)) = (if a = b then (1 : ℤ) else 0) :=
+    fun a b => (hk a b).1
+  have h₂₁ : ∀ a b, K m (finSumFinEquiv (Sum.inr a)) (finSumFinEquiv (Sum.inl b)) = -(if a = b then (1 : ℤ) else 0) :=
+    fun a b => (hk a b).2.1
+  have h₁₁ : ∀ a b, K m (finSumFinEquiv (Sum.inl a)) (finSumFinEquiv (Sum.inl b)) = 0 :=
+    fun a b => (hk a b).2.2.1
+  have h₂₂ : ∀ a b, K m (finSumFinEquiv (Sum.inr a)) (finSumFinEquiv (Sum.inr b)) = 0 :=
+    fun a b => (hk a b).2.2.2
+  have hx := finSumFinEquiv.surjective x
+  have hy := finSumFinEquiv.surjective y
+  obtain ⟨a | a, rfl⟩ := hx
+  · obtain ⟨b | b, rfl⟩ := hy
+    · exact absurd (h₁₁ a b) h
+    · by_cases hab : a = b
+      · exact Or.inl ⟨a, rfl, by rw [hab]⟩
+      · rw [h₁₂, if_neg hab] at h
+        exact absurd rfl h
+  · obtain ⟨b | b, rfl⟩ := hy
+    · by_cases hab : a = b
+      · exact Or.inr ⟨a, rfl, by rw [hab]⟩
+      · rw [h₂₁, if_neg hab] at h
+        exact absurd h (by simp)
+    · exact absurd (h₂₂ a b) h
+
+
+
+/-- Lower ends of the matching are the `inr` block. -/
+private lemma right_arcs (m : ℕ) :
+    (Finset.univ.filter (fun i : Fin (m + m) => PfM.matchPerm m i < i)) =
+      Finset.univ.image (fun i : Fin m => finSumFinEquiv (Sum.inr i)) := by
+  ext x
+  rw [Finset.mem_filter, Finset.mem_image]
+  simp only [Finset.mem_univ, true_and]
+  constructor
+  · rintro hx
+    rcases h : finSumFinEquiv.symm x with i | i
+    · exfalso
+      have hx' : x = finSumFinEquiv (Sum.inl i) := by rw [← h, Equiv.apply_symm_apply]
+      rw [hx', PfM.matchPerm_apply, PfM.mt_inl, Fin.lt_def, PfM.finSumFinEquiv_inr_val,
+        PfM.finSumFinEquiv_inl_val] at hx
+      omega
+    · refine ⟨i, ?_⟩
+      rw [← h, Equiv.apply_symm_apply]
+  · rintro ⟨i, rfl⟩
+    rw [PfM.matchPerm_apply, PfM.mt_inr, Fin.lt_def, PfM.finSumFinEquiv_inl_val,
+      PfM.finSumFinEquiv_inr_val]
+    omega
+
+/-- For the matching, the `FpfInvol` structure forces any `σ` agreeing with the
+matching on all `inl` points to be the matching. -/
+private lemma eq_matchFpf_of_inl {m : ℕ} (σ : FpfInvol (m + m))
+    (h : ∀ i : Fin m, σ.1 (finSumFinEquiv (Sum.inl i)) = finSumFinEquiv (Sum.inr i)) :
+    σ = matchFpf m := by
+  have hv : σ.1 = (matchFpf m).1 := by
+    apply Equiv.ext
+    intro x
+    rcases hx : finSumFinEquiv.symm x with i | i
+    · have hx' : x = finSumFinEquiv (Sum.inl i) := by rw [← hx, Equiv.apply_symm_apply]
+      rw [hx', h i]
+      show finSumFinEquiv (Sum.inr i) = PfM.matchPerm m (finSumFinEquiv (Sum.inl i))
+      rw [PfM.matchPerm_apply, PfM.mt_inl]
+    · have hx' : x = finSumFinEquiv (Sum.inr i) := by rw [← hx, Equiv.apply_symm_apply]
+      rw [hx']
+      have hinv := σ.2.1 (finSumFinEquiv (Sum.inl i))
+      rw [h i] at hinv
+      rw [hinv]
+      show finSumFinEquiv (Sum.inl i) = PfM.matchPerm m (finSumFinEquiv (Sum.inr i))
+      rw [PfM.matchPerm_apply, PfM.mt_inr]
+  exact Subtype.ext hv
+
+
+/-- The product of the entries of `K m` along the matching arcs is `1`. -/
+private lemma prod_match_arcs (m : ℕ) :
+    (∏ i ∈ Finset.univ.filter (fun i : Fin (m + m) => i < PfM.matchPerm m i),
+      K m i (PfM.matchPerm m i)) = 1 := by
+  rw [left_arcs]
+  rw [Finset.prod_image (fun a _ b _ h => Sum.inl_injective (finSumFinEquiv.injective h))]
+  refine Finset.prod_eq_one (fun i _ => ?_)
+  rw [PfM.matchPerm_apply, PfM.mt_inl]
+  have hk := K_entry m i i
+  exact hk.1.trans (if_pos rfl)
+
+/-- If the nonzero entries of an antisymmetric `A` lie on the arcs of a
+fixed-point-free involution `σ`, then `pfPerm A` is the single term of `σ`. -/
+private lemma pfPerm_eq_of_arc {N : ℕ} (σ : FpfInvol N) (A : Matrix (Fin N) (Fin N) ℤ)
+    (hA : ∀ i j, i ≠ j → A i j ≠ 0 → j = σ.1 i) :
+    pfPerm A = (-1 : ℤ) ^ crossNum σ.1 * ∏ i ∈ Finset.univ.filter (fun i => i < σ.1 i),
+      A i (σ.1 i) := by
+  rw [pfPerm, Fintype.sum_eq_single σ]
+  · intro τ hτ
+    have hne : ∃ x, τ.1 x ≠ σ.1 x := by
+      by_contra h
+      push_neg at h
+      exact hτ (Subtype.ext (Equiv.ext h))
+    obtain ⟨x, hx⟩ := hne
+    have hxfix : τ.1 x ≠ x := τ.2.2 x
+    set i := if x < τ.1 x then x else τ.1 x with hi
+    have hi_lt : i < τ.1 i := by
+      by_cases hc : x < τ.1 x
+      · rw [hi, if_pos hc]
+        exact hc
+      · rw [hi, if_neg hc]
+        have h2 : τ.1 (τ.1 x) = x := τ.2.1 x
+        rw [h2]
+        exact lt_of_le_of_ne (le_of_not_gt hc) hxfix
+    have hi_ne : i ≠ τ.1 i := (τ.2.2 i).symm
+    have hAzero : A i (τ.1 i) = 0 := by
+      by_contra hAz
+      have hthis := hA i (τ.1 i) hi_ne hAz
+      by_cases hc : x < τ.1 x
+      · rw [hi, if_pos hc] at hthis
+        exact hx hthis
+      · rw [hi, if_neg hc] at hthis
+        have h2 : τ.1 (τ.1 x) = x := τ.2.1 x
+        have h3 : σ.1 (τ.1 x) = x := by rw [← hthis, h2]
+        exact hx (calc τ.1 x = σ.1 (σ.1 (τ.1 x)) := (σ.2.1 (τ.1 x)).symm
+          _ = σ.1 x := by rw [h3])
+    have hp : (∏ i ∈ Finset.univ.filter (fun i => i < τ.1 i), A i (τ.1 i)) = 0 :=
+      Finset.prod_eq_zero (Finset.mem_filter.mpr ⟨Finset.mem_univ _, hi_lt⟩) hAzero
+    rw [hp, mul_zero]
+
+/-- Nonzero entries of `K m` lie on the arcs of the matching. -/
+private lemma K_arc {m : ℕ} {i j : Fin (m + m)} (h : K m i j ≠ 0) :
+    j = PfM.matchPerm m i := by
+  rcases K_ne_zero h with ⟨a, rfl, rfl⟩ | ⟨a, rfl, rfl⟩
+  · rw [PfM.matchPerm_apply, PfM.mt_inl]
+  · rw [PfM.matchPerm_apply, PfM.mt_inr]
+
+/-- `pfPerm (K m)` is the single surviving term of the matching involution. -/
+private lemma pfPerm_K (m : ℕ) : pfPerm (K m) = (-1 : ℤ) ^ (m * (m - 1) / 2) := by
+  have h := pfPerm_eq_of_arc (matchFpf m) (K m) (fun i j _ hij => K_arc hij)
+  have hprod : (∏ i ∈ Finset.univ.filter (fun i => i < (matchFpf m).1 i),
+      K m i ((matchFpf m).1 i)) = 1 := prod_match_arcs m
+  have hcn : Det.crossNum (matchFpf m).1 = m * (m - 1) / 2 := crossNum_matchPerm m
+  rw [h, hprod, mul_one, hcn]
+
+/-- `pf(K m) = (-1)^{m(m-1)/2}`. -/
+private lemma pfaffian_K (m : ℕ) : pfaffian (m + m) (K m) = (-1 : ℤ) ^ (m * (m - 1) / 2) := by
+  rw [pfaffian_eq_pfPerm]
+  exact pfPerm_K m
+
 end Det
