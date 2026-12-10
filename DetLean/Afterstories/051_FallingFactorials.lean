@@ -1298,11 +1298,101 @@ theorem catalan_recurrence (m : ℕ) :
     ring]
   rw [← Finset.Nat.sum_antidiagonal_eq_sum_range_succ (fun x y => catalan x * catalan y),
     ← catalan_succ']
+private lemma central_eq_neg_half : ∀ i : ℕ,
+    ((Nat.choose (2*i) i : ℕ) : ℚ) = (-4:ℚ)^i * binom (-1/2) i := by
+  intro i
+  induction i with
+  | zero =>
+    rw [Nat.choose_self, pow_zero, one_mul]
+    exact (show binom (-1/2) (0:ℤ) = 1 by rw [binom, if_pos rfl]).symm
+  | succ i ih =>
+    have hrec : binom (-1/2) ((i:ℤ)+1) = binom (-1/2) (i:ℤ) * ((-1/2 : ℚ) - i) / ((i:ℚ)+1) := by
+      have h := (binom_properties (-1/2) 0 ((i:ℤ)+1)).1 (by omega : ((i:ℤ)+1) ≠ 0)
+      rw [show ((i:ℤ)+1) - 1 = (i:ℤ) by ring] at h
+      push_cast at h
+      convert h using 2 <;> ring
+    have hnat : ((i:ℕ)+1) * Nat.choose (2*(i+1)) (i+1) = 2 * (2*i+1) * Nat.choose (2*i) i := by
+      have h := Nat.succ_mul_centralBinom_succ i
+      rw [Nat.centralBinom_eq_two_mul_choose, Nat.centralBinom_eq_two_mul_choose] at h
+      rw [show 2*(i+1) = 2*i+2 by ring, show 2*i+2 = 2*(i+1) by ring] at h
+      exact h
+    have hcast : (((Nat.choose (2*(i+1)) (i+1) : ℕ)) : ℚ)
+        = ((Nat.choose (2*i) i : ℕ) : ℚ) * (2*(2*(i:ℚ)+1))/((i:ℚ)+1) := by
+      have h1 : ((i:ℚ)+1) * (((Nat.choose (2*(i+1)) (i+1) : ℕ)) : ℚ)
+          = 2 * (2*(i:ℚ)+1) * ((Nat.choose (2*i) i : ℕ) : ℚ) := by
+        rw [show ((i:ℚ)+1) = ((i+1:ℕ):ℚ) by push_cast; ring, ← Nat.cast_mul, hnat]
+        push_cast
+        ring
+      have hne : ((i:ℚ)+1) ≠ 0 := by positivity
+      field_simp
+      linarith [h1]
+    have hb : binom (-1/2) ↑(i + 1) = binom (-1/2) ↑i * (-1/2 - ↑i) / (↑i + 1) := by
+      conv_lhs => rw [show ((i+1:ℕ):ℤ) = (i:ℤ)+1 by push_cast; ring]
+      exact hrec
+    rw [hcast, ih, hb, pow_succ]
+    have hne : ((i:ℚ)+1) ≠ 0 := by positivity
+    field_simp
+    ring
+
+private lemma binom_neg_one_eq : ∀ m : ℕ, binom (-1) (m:ℤ) = (-1)^m := by
+  intro m
+  induction m with
+  | zero => rw [Nat.cast_zero, binom, if_pos rfl]; norm_num
+  | succ k ih =>
+    rw [show ((k+1:ℕ):ℤ) = (k:ℤ)+1 by push_cast; ring,
+      (binom_properties (-1) 0 ((k:ℤ)+1)).1 (by omega : ((k:ℤ)+1) ≠ 0),
+      show ((↑k + 1 - 1 : ℤ)) = (k:ℤ) by ring,
+      ih, pow_succ]
+    have : ((k:ℚ)+1) ≠ 0 := by positivity
+    field_simp
+    ring
+
 /-- 31. Theorem: `4 ^ m = ∑_{i ≤ m} binom (2i) i * binom (2(m-i)) (m-i)`. -/
 theorem four_pow_eq_sum (m : ℕ) :
     (4 : ℚ) ^ m = ∑ i ∈ Finset.range (m + 1),
       binom (2 * i : ℚ) i * binom (2 * (m - i) : ℚ) (m - i) := by
-  sorry
+  have hterm : ∀ i ∈ Finset.range (m + 1),
+      binom (2 * (i:ℚ)) i * binom (((m : ℚ) - i) * 2) ((m : ℤ) - i)
+      = ((-4:ℚ)^i * binom (-1/2) i) * ((-4)^(m - i) * binom (-1/2) (m - i)) := by
+    intro i hi
+    rw [Finset.mem_range] at hi
+    rw [← central_eq_neg_half i]
+    rw [show ((m : ℤ) - (i : ℤ)) = ((m - i : ℕ) : ℤ) by rw [Nat.cast_sub (by omega : i ≤ m)],
+      show ((m : ℚ) - i) * 2 = (2 * ((m - i : ℕ) : ℚ)) by
+        rw [show ((m : ℚ) - i) = ((m - i : ℕ) : ℚ) by rw [Nat.cast_sub (by omega : i ≤ m)]]; ring]
+    rw [← central_eq_neg_half (m - i)]
+    rw [show ((2 * (i:ℚ)) : ℚ) = ((2 * i : ℕ) : ℚ) by push_cast; ring]
+    congr 1
+    · exact binom_nat_eq_choose (2 * i) i
+    · convert binom_nat_eq_choose (2 * (m - i)) (m - i) using 2 <;> push_cast <;> ring
+  have hsum : (∑ i ∈ Finset.range (m + 1),
+      ((-4:ℚ)^i * binom (-1/2) i) * ((-4)^(m - i) * binom (-1/2) (m - i)))
+      = ∑ i ∈ Finset.range (m + 1),
+        ((binom (-1/2) (m - i) * binom (-1/2) i) * ((-4)^m)) := by
+    apply Finset.sum_congr rfl
+    intro i hi
+    rw [Finset.mem_range] at hi
+    have hpow : (-4:ℚ)^i * (-4)^(m - i) = (-4)^m := by
+      rw [← pow_add, Nat.add_sub_cancel' (by omega)]
+    calc (-4:ℚ)^i * binom (-1/2) i * ((-4)^(m - i) * binom (-1/2) (m - i))
+        = ((-4)^i * (-4)^(m - i)) * (binom (-1/2) i * binom (-1/2) (m - i)) := by ring
+      _ = binom (-1/2) (m - i) * binom (-1/2) i * (-4)^m := by rw [hpow]; ring
+  rw [show (∑ i ∈ Finset.range (m + 1),
+      binom (2 * i : ℚ) i * binom (2 * (m - i) : ℚ) (m - i))
+      = ∑ i ∈ Finset.range (m + 1),
+        binom (2 * (i:ℚ)) i * binom (((m : ℚ) - i) * 2) ((m : ℤ) - i) by
+    apply Finset.sum_congr rfl
+    intro i hi
+    rw [Finset.mem_range] at hi
+    rw [show ((m : ℚ) - i) * 2 = (2 * ((m : ℚ) - i)) by ring]]
+  rw [Finset.sum_congr rfl hterm, hsum]
+  rw [← Finset.sum_mul]
+  rw [← binom_add (-1/2) (-1/2) m]
+  rw [show (-1/2 : ℚ) + -1/2 = -1 by ring]
+  rw [binom_neg_one_eq m]
+  rw [show (-4:ℚ) = (-1)*4 by ring, mul_pow]
+  rw [show (-1:ℚ)^m * ((-1)^m * 4^m) = ((-1)*(-1))^m * 4^m by rw [mul_pow, mul_assoc, ← mul_pow]]
+  rw [show (-1:ℚ)*(-1) = 1 by ring, one_pow, one_mul]
 
 /-- 32. Theorem: the hockey-stick sums `∑_{i < k} binom i n = binom k (n+1)` and
 `∑_{i < k} binom (n+i) n = binom (n+k) (n+1)`. -/
