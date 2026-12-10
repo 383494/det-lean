@@ -1,0 +1,2115 @@
+import Mathlib
+
+/-!
+# Falling factorials and binomial coefficients
+
+Matrix power laws, the falling factorial, binomial coefficients, Newton series and
+finite differences, with the combinatorial identities attached to them.
+-/
+
+namespace Det
+
+open Matrix Polynomial
+
+/-! ## Matrix operations and powers -/
+
+/-- 1. Theorem: the laws of matrix operations for rectangular matrices. -/
+theorem matrix_laws_rect {R : Type*} [CommRing R] (a b c d : ℕ)
+    (A B C : Matrix (Fin a) (Fin b) R) (D E : Matrix (Fin b) (Fin c) R)
+    (F : Matrix (Fin c) (Fin d) R) (k l : R) :
+    A + B = B + A ∧ (A + B) + C = A + (B + C) ∧
+    (0 + A = A ∧ A + 0 = A) ∧
+    ((-A) + A = 0 ∧ A + (-A) = 0) ∧
+    (1 : R) • A = A ∧
+    k • (l • A) = (k * l) • A ∧
+    (k + l) • A = k • A + l • A ∧
+    k • (A + B) = k • A + k • B ∧
+    (A * D) * F = A * (D * F) ∧
+    (A + B) * D = A * D + B * D ∧
+    A * (D + E) = A * D + A * E ∧
+    ((k • A) * D = k • (A * D) ∧ (k • A) * D = A * (k • D)) ∧
+    ((1 : Matrix (Fin a) (Fin a) R) * A = A ∧ A * (1 : Matrix (Fin b) (Fin b) R) = A) := by
+  simp [add_comm, add_left_comm, add_assoc, Matrix.mul_assoc, Matrix.add_mul, Matrix.mul_add,
+    Matrix.smul_mul, Matrix.mul_smul, smul_smul, add_smul]
+
+/-- 2. Theorem: the same laws for square matrices of order `s`. -/
+theorem matrix_laws_square {R : Type*} [CommRing R] (s : ℕ)
+    (A B C : Matrix (Fin s) (Fin s) R) (k l : R) :
+    A + B = B + A ∧ (A + B) + C = A + (B + C) ∧
+    (0 + A = A ∧ A + 0 = A) ∧
+    ((-A) + A = 0 ∧ A + (-A) = 0) ∧
+    (1 : R) • A = A ∧
+    k • (l • A) = (k * l) • A ∧
+    (k + l) • A = k • A + l • A ∧
+    k • (A + B) = k • A + k • B ∧
+    (A * B) * C = A * (B * C) ∧
+    (A + B) * C = A * C + B * C ∧
+    A * (B + C) = A * B + A * C ∧
+    ((k • A) * B = k • (A * B) ∧ (k • A) * B = A * (k • B)) ∧
+    ((1 : Matrix (Fin s) (Fin s) R) * A = A ∧ A * (1 : Matrix (Fin s) (Fin s) R) = A) := by
+  simp [add_comm, add_left_comm, add_assoc, Matrix.mul_assoc, Matrix.add_mul, Matrix.mul_add,
+    Matrix.smul_mul, Matrix.mul_smul, smul_smul, add_smul]
+
+/-- 3. Theorem: consequences for square matrices: cancellation, double negation,
+`A + C = B ↔ C = B - A`, sign and zero rules. -/
+theorem matrix_consequences {R : Type*} [CommRing R] (s : ℕ)
+    (A B C : Matrix (Fin s) (Fin s) R) :
+    ((A + B = A + C → B = C) ∧ (B + A = C + A → B = C)) ∧
+    (-(-A) = A) ∧
+    (A + C = B ↔ C = B - A) ∧
+    (-(A + B) = -A - B ∧ -(A - B) = -A + B) ∧
+    ((A - B) * C = A * C - B * C) ∧
+    (A * (B - C) = A * B - A * C) ∧
+    (0 * A = 0 ∧ A * 0 = 0) ∧
+    ((-A) * B = -(A * B) ∧ (-A) * B = A * (-B)) ∧
+    ((-A) * (-B) = A * B) := by
+  refine ⟨⟨add_left_cancel, add_right_cancel⟩, neg_neg A, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · constructor
+    · intro h; rw [eq_sub_iff_add_eq]; rw [add_comm]; exact h
+    · intro h; rw [h]; abel
+  · constructor <;> simp [sub_eq_add_neg, neg_add, add_comm]
+  · simp only [Matrix.sub_mul]
+  · simp only [Matrix.mul_sub]
+  · simp [Matrix.zero_mul, Matrix.mul_zero]
+  · constructor <;> simp [Matrix.neg_mul, Matrix.mul_neg]
+  · simp only [Matrix.neg_mul, Matrix.mul_neg, neg_neg]
+
+/-- 4. Definition: the `m`-th power of a square matrix, for `m : ℕ`, by `A ^ 0 = 1` and
+`A ^ (m + 1) = A ^ m * A`. -/
+noncomputable def matPow {R : Type*} [Semiring R] {s : ℕ} (A : Matrix (Fin s) (Fin s) R) :
+    ℕ → Matrix (Fin s) (Fin s) R
+  | 0 => 1
+  | k + 1 => matPow A k * A
+
+/-- 5. Example: every power of the identity matrix is the identity. -/
+theorem matPow_one {R : Type*} [Semiring R] (s m : ℕ) :
+    matPow (1 : Matrix (Fin s) (Fin s) R) m = 1 := by
+  induction m with
+  | zero => rfl
+  | succ k ih => show matPow (1 : Matrix (Fin s) (Fin s) R) k * 1 = 1; rw [ih, mul_one]
+
+/-- 6. Theorem: exponent laws `A ^ (l + m) = A ^ l * A ^ m` and `(A ^ l) ^ m = A ^ (l * m)`. -/
+theorem matPow_add_mul {R : Type*} [Semiring R] (s : ℕ) (A : Matrix (Fin s) (Fin s) R)
+    (l m : ℕ) :
+    matPow A (l + m) = matPow A l * matPow A m ∧
+    matPow (matPow A l) m = matPow A (l * m) := by
+  have h1 : ∀ a b : ℕ, matPow A (a + b) = matPow A a * matPow A b := by
+    intro a b
+    induction b with
+    | zero => rw [Nat.add_zero]; exact (mul_one _).symm
+    | succ k ih =>
+      rw [Nat.add_succ]
+      show matPow A (a + k) * A = matPow A a * (matPow A k * A)
+      rw [ih, mul_assoc]
+  constructor
+  · exact h1 l m
+  · induction m with
+    | zero => rfl
+    | succ k ih =>
+      show matPow (matPow A l) k * matPow A l = matPow A (l * (k + 1))
+      rw [ih, Nat.mul_succ, ← h1]
+
+/-- 7. Example: for two non-commuting `2 × 2` matrices and `m = 2`, `(AB)^2 ≠ A^2 B^2`. -/
+theorem matPow_mul_ne :
+    let A : Matrix (Fin 2) (Fin 2) ℤ := !![1, 1; 0, 1]
+    let B : Matrix (Fin 2) (Fin 2) ℤ := !![1, 0; 1, 1]
+    A * B = !![2, 1; 1, 1] ∧ matPow A 2 = !![1, 2; 0, 1] ∧
+    matPow B 2 = !![1, 0; 2, 1] ∧ matPow (A * B) 2 = !![5, 3; 3, 2] ∧
+    matPow A 2 * matPow B 2 = !![5, 2; 2, 1] ∧
+    matPow (A * B) 2 ≠ matPow A 2 * matPow B 2 := by
+  decide
+
+private theorem matPow_eq_pow {R : Type*} [Semiring R] {s : ℕ} (A : Matrix (Fin s) (Fin s) R)
+    (n : ℕ) : matPow A n = A ^ n := by
+  induction n with
+  | zero => rfl
+  | succ k ih => rw [pow_succ]; exact congrArg (· * A) ih
+/-- 8. Theorem: if `A B = B A`, then `(A B) ^ m = A ^ m * B ^ m`. -/
+theorem matPow_mul_of_commute {R : Type*} [Semiring R] (s : ℕ)
+    (A B : Matrix (Fin s) (Fin s) R) (m : ℕ) (h : A * B = B * A) :
+    matPow (A * B) m = matPow A m * matPow B m := by
+  rw [matPow_eq_pow, matPow_eq_pow, matPow_eq_pow]
+  exact (show Commute A B from h).mul_pow m
+
+
+/-- 9. Theorem: if `m` matrices pairwise commute, every product in any order equals the
+product in the original order. -/
+theorem prod_perm_of_pairwise_commute {R : Type*} [Semiring R] (s m : ℕ)
+    (A : Fin m → Matrix (Fin s) (Fin s) R)
+    (h : ∀ i j : Fin m, i ≠ j → A i * A j = A j * A i) (σ : Equiv.Perm (Fin m)) :
+    (List.ofFn (fun i : Fin m => A (σ i))).prod = (List.ofFn (fun i : Fin m => A i)).prod := by
+  apply List.Perm.prod_eq'
+  · exact σ.ofFn_comp_perm A
+  · rw [List.pairwise_ofFn]
+    intro i j hij
+    exact h (σ i) (σ j) (fun h' => hij.ne (σ.injective h'))
+
+/-! ## Falling factorials -/
+
+/-- 10. Definition: the falling factorial `fa x n h`, equal to `1` for `n = 0`,
+`fa x (n-1) h * (x - (n-1) h)` for `n ≥ 1`, and `0` for `n < 0`. -/
+noncomputable def fa {A : Type*} [Ring A] (x : A) (n : ℤ) (h : A) : A :=
+  if 0 ≤ n then
+    Nat.rec (motive := fun _ => A) 1 (fun k ih => ih * (x - (k : A) * h)) n.toNat
+  else 0
+
+private lemma fa_eq_prod {A : Type*} [CommRing A] (x h : A) (n : ℕ) :
+    fa x (n : ℤ) h = ∏ k ∈ Finset.range n, (x - (k : A) * h) := by
+  rw [fa, if_pos (by positivity), Int.toNat_natCast]
+  induction n with
+  | zero => simp
+  | succ k ih =>
+    rw [Finset.prod_range_succ, ← ih]
+
+
+private lemma fa_succ_rec {A : Type*} [CommRing A] (x h : A) (k : ℕ) :
+    fa x ((k : ℤ) + 1) h = fa x (k : ℤ) h * (x - (k : A) * h) := by
+  rw [show ((k : ℤ) + 1 : ℤ) = ((k + 1 : ℕ) : ℤ) by push_cast; ring]
+  rw [fa_eq_prod, fa_eq_prod, Finset.prod_range_succ]
+
+private lemma fa_self_eq_factorial (k : ℕ) :
+    fa ((k : ℚ)) (k : ℤ) 1 = (k.factorial : ℚ) := by
+  rw [fa_eq_prod]
+  simp only [mul_one]
+  have h1 : (∏ j ∈ Finset.range k, ((k : ℚ) - (j : ℚ))) = ∏ j ∈ Finset.range k, ((j : ℚ) + 1) := by
+    rw [← Finset.prod_range_reflect (fun j : ℕ => ((j : ℚ) + 1)) k]
+    apply Finset.prod_congr rfl
+    intro j hj
+    have hj' : j < k := Finset.mem_range.mp hj
+    have hcast : (k : ℚ) - (j : ℚ) = ((k - (j + 1) : ℕ) : ℚ) + 1 := by
+      rw [Nat.cast_sub (show j + 1 ≤ k by omega), Nat.cast_add, Nat.cast_one]
+      ring
+    rw [show k - 1 - j = k - (j + 1) by omega, hcast]
+  rw [h1]
+  have h2 : (∏ j ∈ Finset.range k, ((j : ℚ) + 1)) = ((∏ j ∈ Finset.range k, (j + 1)) : ℕ) := by
+    rw [Nat.cast_prod]
+    apply Finset.prod_congr rfl
+    intro j _
+    push_cast
+    ring
+  rw [h2, Finset.prod_range_add_one_eq_factorial, Nat.cast_factorial]
+
+
+private lemma fa_nat_eq_descFactorial (a k : ℕ) :
+    fa (a : ℚ) (k : ℤ) 1 = ((a.descFactorial k : ℕ) : ℚ) := by
+  by_cases h : k ≤ a
+  · rw [fa, if_pos (by positivity), Int.toNat_natCast]
+    induction k with
+    | zero => simp
+    | succ k ih =>
+      rw [Nat.descFactorial_succ, Nat.cast_mul, ← ih (by omega), Nat.cast_sub (by omega : k ≤ a)]
+      simp [mul_comm]
+  · rw [fa_eq_prod, Nat.descFactorial_eq_zero_iff_lt.mpr (by omega), Nat.cast_zero]
+    exact Finset.prod_eq_zero (i := a) (Finset.mem_range.mpr (by omega)) (by simp)
+
+private lemma fa_self_eq_factorial' (k : ℕ) : fa (k : ℚ) (k : ℤ) 1 = (k.factorial : ℚ) := by
+  rw [fa_nat_eq_descFactorial, Nat.descFactorial_self]
+
+/-- 11. Example: for a nonnegative integer `n`, `fa n n 1 = n!`, and `n! = n * (n-1)!`
+for positive `n`. -/
+theorem fa_self_factorial (n : ℕ) :
+    fa (n : ℚ) (n : ℤ) 1 = (n.factorial : ℚ) ∧
+    (1 ≤ n → (n.factorial : ℚ) = (n : ℚ) * ((n - 1).factorial : ℚ)) := by
+  have hrec : ∀ (a : ℚ) (k : ℕ), Nat.rec (motive := fun _ => ℚ) 1
+      (fun k ih => ih * (a - (k : ℚ) * 1)) k = ∏ j ∈ Finset.range k, (a - (j : ℚ)) := by
+    intro a k
+    induction k with
+    | zero => simp
+    | succ k ih =>
+      rw [Finset.prod_range_succ]
+      have hs : Nat.rec (motive := fun _ => ℚ) 1 (fun k ih => ih * (a - (k : ℚ) * 1)) (k + 1)
+          = Nat.rec (motive := fun _ => ℚ) 1 (fun k ih => ih * (a - (k : ℚ) * 1)) k
+            * (a - (k : ℚ)) := by simp
+      rw [hs, ih]
+  constructor
+  · rw [fa, if_pos (by exact_mod_cast Nat.zero_le n)]
+    rw [Int.toNat_natCast, hrec]
+    have h1 : (∏ j ∈ Finset.range n, ((n : ℚ) - (j : ℚ))) = ∏ j ∈ Finset.range n, ((j : ℚ) + 1) := by
+      rw [← Finset.prod_range_reflect (fun j : ℕ => ((j : ℚ) + 1)) n]
+      apply Finset.prod_congr rfl
+      intro j hj
+      have hj' : j < n := Finset.mem_range.mp hj
+      have hcast : (n : ℚ) - (j : ℚ) = ((n - (j + 1) : ℕ) : ℚ) + 1 := by
+        rw [Nat.cast_sub (show j + 1 ≤ n by omega), Nat.cast_add, Nat.cast_one]
+        ring
+      rw [show n - 1 - j = n - (j + 1) by omega]
+      exact hcast
+    have h2 : (∏ j ∈ Finset.range n, ((j : ℚ) + 1))
+        = ((∏ j ∈ Finset.range n, (j + 1) : ℕ) : ℚ) := by
+      rw [Nat.cast_prod]
+      apply Finset.prod_congr rfl
+      intro j _
+      push_cast
+      ring
+    rw [h1, h2, Finset.prod_range_add_one_eq_factorial, Nat.cast_factorial]
+  · intro hn
+    rw [← Nat.succ_pred_eq_of_pos hn] at *
+    rw [Nat.factorial_succ]
+    push_cast
+    rfl
+
+/-- 12. Theorem: if `x`, `y`, `h` commute pairwise, then `(x - i h)(y - j h) = (y - j h)(x - i h)`
+for integers `i`, `j`. -/
+theorem fa_sub_mul_comm {R : Type*} [CommRing R] (s : ℕ)
+    (x y h : Matrix (Fin s) (Fin s) R) (hxh : x * h = h * x) (hyh : y * h = h * y)
+    (hxy : x * y = y * x) (i j : ℤ) :
+    (x - (i : R) • h) * (y - (j : R) • h) = (y - (j : R) • h) * (x - (i : R) • h) := by
+  have hxi : ∀ i : ℤ, x * ((i : R) • h) = ((i : R) • h) * x := fun i => by
+    rw [Matrix.mul_smul, Matrix.smul_mul, hxh]
+  have hyj : ∀ j : ℤ, y * ((j : R) • h) = ((j : R) • h) * y := fun j => by
+    rw [Matrix.mul_smul, Matrix.smul_mul, hyh]
+  have hab : ∀ i j : ℤ, ((i : R) • h) * ((j : R) • h) = ((j : R) • h) * ((i : R) • h) := by
+    intro i j
+    rw [Matrix.smul_mul, Matrix.mul_smul, Matrix.smul_mul, Matrix.mul_smul, smul_smul, smul_smul,
+      mul_comm (i : R) (j : R)]
+  simp only [sub_mul, mul_sub]
+  rw [hxi j, hyj i, hab i j, hxy]
+  abel
+
+private lemma zsmul_int_eq_natCast_mul {A : Type*} [CommRing A] (k : ℕ) (h : A) :
+    ((k : ℤ) : A) • h = (k : A) * h := by
+  simp only [Int.cast_natCast, Nat.cast_smul_eq_nsmul, nsmul_eq_mul]
+
+private lemma fa_zero {A : Type*} [Ring A] (x h : A) : fa x 0 h = 1 := by
+  rw [fa, if_pos (by norm_num : (0:ℤ) ≤ 0), show (0:ℤ).toNat = 0 from rfl, Nat.rec_zero]
+
+private lemma fa_zero_of_pos {A : Type*} [CommRing A] (h : A) (n : ℤ) (hn : 0 < n) :
+    fa 0 n h = 0 := by
+  have hN : n = (n.toNat : ℤ) := (Int.toNat_of_nonneg (by omega)).symm
+  rw [hN, fa_eq_prod]
+  have hpos : 0 < n.toNat := by omega
+  exact Finset.prod_eq_zero (i := 0) (Finset.mem_range.mpr hpos) (by simp)
+
+-- part 1
+private lemma fp_one {A : Type*} [CommRing A] (x h : A) (n : ℤ) (hn : n ≠ 0) :
+    fa x n h = (x - ((n - 1 : ℤ) : A) • h) * fa x (n - 1) h := by
+  rcases lt_or_ge n 0 with hneg | hpos
+  · rw [fa, if_neg (by omega : ¬ 0 ≤ n), fa, if_neg (by omega : ¬ 0 ≤ n - 1)]
+    simp
+  · have hn1 : 1 ≤ n := by omega
+    obtain ⟨k, hk⟩ : ∃ k : ℕ, n = k + 1 := ⟨n.toNat - 1, by omega⟩
+    subst hk
+    rw [show ((k : ℕ) + 1 : ℤ) - 1 = (k : ℤ) by ring]
+    rw [fa_succ_rec]
+    rw [zsmul_int_eq_natCast_mul, mul_comm]
+
+-- part 2
+private lemma fp_two {A : Type*} [CommRing A] (x h : A) (n : ℤ) (hn : n ≠ 0) :
+    fa (x + h) n h = (x + h) * fa x (n - 1) h := by
+  rcases lt_or_ge n 0 with hneg | hpos
+  · rw [fa, if_neg (by omega : ¬ 0 ≤ n), fa, if_neg (by omega : ¬ 0 ≤ n - 1)]
+    simp
+  · have hn1 : 1 ≤ n := by omega
+    obtain ⟨k, hk⟩ : ∃ k : ℕ, n = k + 1 := ⟨n.toNat - 1, by omega⟩
+    subst hk
+    rw [show ((k : ℕ) + 1 : ℤ) - 1 = (k : ℤ) by ring]
+    rw [show ((k : ℕ) + 1 : ℤ) = ((k + 1 : ℕ) : ℤ) by push_cast; ring]
+    rw [show (k : ℤ) = ((k : ℕ) : ℤ) by norm_num]
+    rw [fa_eq_prod, fa_eq_prod]
+    rw [Finset.prod_range_succ']
+    have hterm : ∀ j : ℕ, (x + h - (↑(j + 1) : A) * h) = (x - (j : A) * h) := by
+      intro j
+      push_cast
+      ring
+    rw [Finset.prod_congr rfl (fun j _ => hterm j)]
+    simp only [Nat.cast_zero, zero_mul, sub_zero]
+    rw [mul_comm]
+
+-- part 3
+private lemma fp_three {A : Type*} [CommRing A] (x h : A) (n : ℤ) :
+    fa (x + h) n h - fa x n h = (n : A) • (h * fa x (n - 1) h) := by
+  match n with
+  | (0 : ℕ) =>
+    rw [show ((0:ℕ) : ℤ) - 1 = -1 by norm_num]
+    rw [show ((0:ℕ) : ℤ) = 0 by norm_num]
+    have hneg : fa x (-1 : ℤ) h = 0 := by
+      rw [fa, if_neg (by norm_num : ¬ (0:ℤ) ≤ -1)]
+    rw [fa_zero, fa_zero, hneg]
+    simp
+  | (k + 1 : ℕ) =>
+    have h1 : (((k + 1 : ℕ)) : ℤ) ≠ 0 := by omega
+    rw [fp_two x h _ h1, fp_one x h _ h1]
+    rw [show (((k + 1 : ℕ)) : ℤ) - 1 = (k : ℤ) by push_cast; ring]
+    rw [show (x + h) * fa x (k : ℤ) h - (x - ((k : ℤ) : A) • h) * fa x (k : ℤ) h
+        = ((x + h) - (x - ((k : ℤ) : A) • h)) * fa x (k : ℤ) h from (sub_mul _ _ _).symm]
+    rw [show (x + h) - (x - ((k : ℤ) : A) • h) = h + ((k : ℤ) : A) • h by abel]
+    rw [show h + ((k : ℤ) : A) • h = ((k : ℤ) : A) • h + h by abel]
+    have hz : ((k : ℤ) : A) • h + h = (((k + 1 : ℕ) : ℤ) : A) • h := by
+      rw [show ((k : ℤ) : A) • h + h = ((k : ℤ) : A) • h + (1 : A) • h by rw [one_smul]]
+      rw [← add_smul]
+      rw [show ((k : ℤ) : A) + 1 = (((k + 1 : ℕ) : ℤ) : A) by push_cast; ring]
+    rw [hz, smul_mul_assoc]
+  | (Int.negSucc k) =>
+    rw [show Int.negSucc k - 1 = Int.negSucc (k + 1) by rfl]
+    rw [fa, if_neg (by omega : ¬ (0:ℤ) ≤ Int.negSucc k),
+      fa, if_neg (by omega : ¬ (0:ℤ) ≤ Int.negSucc k),
+      fa, if_neg (by omega : ¬ (0:ℤ) ≤ Int.negSucc (k + 1))]
+    simp
+
+-- part 4
+private lemma fp_four {A : Type*} [CommRing A] (x h : A) (n : ℤ) (m : ℕ) :
+    fa (x + (m : A) • h) n h - fa x n h
+      = (n : A) • (h * ∑ i ∈ Finset.range m, fa (x + (i : A) • h) (n - 1) h) := by
+  induction m with
+  | zero =>
+    rw [Finset.range_zero, Finset.sum_empty, mul_zero, smul_zero, Nat.cast_zero, zero_smul]
+    simp only [Nat.cast_zero, zero_smul, add_zero, sub_self]
+  | succ m ih =>
+    have hstep : (x + ((m + 1 : ℕ) : A) • h) = (x + (m : A) • h) + h := by
+      push_cast
+      rw [show (↑m + 1 : A) • h = (↑m : A) • h + (1 : A) • h by rw [add_smul]]
+      rw [one_smul, add_assoc]
+    rw [hstep]
+    rw [show fa ((x + (m : A) • h) + h) n h - fa x n h
+        = (fa ((x + (m : A) • h) + h) n h - fa (x + (m : A) • h) n h)
+          + (fa (x + (m : A) • h) n h - fa x n h) by abel]
+    rw [fp_three, ih]
+    rw [Finset.sum_range_succ, mul_add, smul_add]
+    abel
+
+-- part 5
+private lemma fp_five {A : Type*} [CommRing A] (h : A) (n : ℤ) (m : ℕ) (hn : 1 ≤ n) :
+    fa ((m : A) • h) n h = (n : A) • (h * ∑ i ∈ Finset.range m, fa ((i : A) • h) (n - 1) h) := by
+  have h0 : fa (0 : A) n h = 0 := fa_zero_of_pos h n (by omega)
+  have h4 := fp_four (0 : A) h n m
+  rw [h0, zero_add] at h4
+  simpa only [sub_zero, zero_add] using h4
+
+-- part 6
+private lemma fp_six {A : Type*} [CommRing A] (x h : A) (n : ℤ) :
+    fa x n (-h) = fa (x + ((n - 1 : ℤ) : A) • h) n h := by
+  rcases lt_trichotomy n 0 with hneg | hzero | hpos
+  · rw [fa, if_neg (by omega : ¬ 0 ≤ n), fa, if_neg (by omega : ¬ 0 ≤ n)]
+  · subst hzero
+    rw [fa_zero, fa_zero]
+  · obtain ⟨N, hN⟩ : ∃ N : ℕ, n = N + 1 := ⟨n.toNat - 1, by
+      have hle : 0 ≤ n := le_of_lt hpos
+      have hn : n = (n.toNat : ℤ) := (Int.toNat_of_nonneg hle).symm
+      omega⟩
+    subst hN
+    rw [show ((N : ℕ) + 1 : ℤ) - 1 = (N : ℤ) by ring]
+    rw [show ((N : ℤ) : A) • h = (N : A) * h by rw [zsmul_int_eq_natCast_mul]]
+    rw [show (((N : ℕ) + 1 : ℤ)) = ((N + 1 : ℕ) : ℤ) by push_cast; ring]
+    rw [fa_eq_prod, fa_eq_prod]
+    have hL : ∀ k : ℕ, (x - (k : A) * (-h)) = (x + (k : A) * h) := by
+      intro k
+      rw [mul_neg, sub_neg_eq_add]
+    rw [Finset.prod_congr rfl (fun k _ => hL k)]
+    -- RHS: ∏ k<N+1, (x + (N:A)*h - (k:A)*h)
+    have hR : ∀ k : ℕ, k < N + 1 → (x + (N : A) * h - (k : A) * h) = (x + ((N - k : ℕ) : A) * h) := by
+      intro k hk
+      rw [Nat.cast_sub (by omega), sub_mul]
+      abel
+    rw [Finset.prod_congr rfl (fun k hk => hR k (Finset.mem_range.mp hk))]
+    -- now reflect: ∏ k<N+1 f(N-k) = ∏ k<N+1 f(k)
+    have h := Finset.prod_range_reflect (fun j : ℕ => (x + (j : A) * h)) (N + 1)
+    rw [show (N + 1) - 1 = N by omega] at h
+    rw [← h]
+
+-- part 7
+private lemma fp_seven {A : Type*} [CommRing A] (x h : A) (n : ℤ) :
+    fa (-x) n h = ((Int.negOnePow n : ℤˣ) : A) • fa (x + ((n - 1 : ℤ) : A) • h) n h := by
+  rcases lt_or_ge n 0 with hneg | hpos
+  · rw [fa, if_neg (by omega : ¬ (0:ℤ) ≤ n), fa, if_neg (by omega : ¬ (0:ℤ) ≤ n), smul_zero]
+  · rcases eq_or_lt_of_le hpos with h0 | h1
+    · rw [← h0]
+      rw [fa_zero, fa_zero]
+      simp
+    · have hnat : ∃ N : ℕ, n = N + 1 := by
+        refine ⟨n.toNat - 1, ?_⟩
+        have hn : n = (n.toNat : ℤ) := (Int.toNat_of_nonneg hpos).symm
+        omega
+      obtain ⟨N, rfl⟩ := hnat
+      rw [show ((N : ℕ) + 1 : ℤ) - 1 = (N : ℤ) by ring]
+      rw [show (((N : ℕ) + 1 : ℤ)) = ((N + 1 : ℕ) : ℤ) by push_cast; ring]
+      rw [show ((N : ℤ) : A) • h = (N : A) * h by rw [zsmul_int_eq_natCast_mul]]
+      rw [fa_eq_prod, fa_eq_prod]
+      rw [show (∏ j ∈ Finset.range (N + 1), (-x - (j : A) * h))
+          = ∏ j ∈ Finset.range (N + 1), (-(x + (j : A) * h)) by
+        apply Finset.prod_congr rfl
+        intro j hj
+        ring]
+      rw [Finset.prod_neg]
+      have hR : (∏ j ∈ Finset.range (N + 1), (x + (N : A) * h - (j : A) * h))
+          = ∏ j ∈ Finset.range (N + 1), (x + (j : A) * h) := by
+        rw [show (∏ j ∈ Finset.range (N + 1), (x + (j : A) * h))
+            = ∏ j ∈ Finset.range (N + 1), (x + (N - j : ℕ) * h) from
+          (Finset.prod_range_reflect (fun j : ℕ => (x + (j : A) * h)) (N + 1)).symm]
+        apply Finset.prod_congr rfl
+        intro j hj
+        rw [Finset.mem_range] at hj
+        rw [Nat.cast_sub (by omega)]
+        rw [sub_mul]
+        abel
+      rw [hR]
+      rw [show ((Int.negOnePow (((N + 1 : ℕ)) : ℤ) : ℤˣ) : A) = (-1 : A) ^ (N + 1) by
+        rw [Int.cast_negOnePow_natCast]]
+      rw [show (Finset.range (N + 1)).card = N + 1 from Finset.card_range _]
+      rw [show (-1 : A) ^ (N + 1) • (∏ j ∈ Finset.range (N + 1), (x + (j : A) * h))
+        = (-1 : A) ^ (N + 1) * (∏ j ∈ Finset.range (N + 1), (x + (j : A) * h)) by
+      rw [smul_eq_mul]]
+
+private lemma fa_properties_comm {A : Type*} [CommRing A] (x h : A) (hxh : x * h = h * x)
+    (n : ℤ) (m : ℕ) :
+    (n ≠ 0 → fa x n h = (x - ((n - 1 : ℤ) : A) • h) * fa x (n - 1) h) ∧
+    (n ≠ 0 → fa (x + h) n h = (x + h) * fa x (n - 1) h) ∧
+    (fa (x + h) n h - fa x n h = (n : A) • (h * fa x (n - 1) h)) ∧
+    (fa (x + (m : A) • h) n h - fa x n h
+      = (n : A) • (h * ∑ i ∈ Finset.range m, fa (x + (i : A) • h) (n - 1) h)) ∧
+    (1 ≤ n → fa ((m : A) • h) n h
+      = (n : A) • (h * ∑ i ∈ Finset.range m, fa ((i : A) • h) (n - 1) h)) ∧
+    (fa x n (-h) = fa (x + ((n - 1 : ℤ) : A) • h) n h) ∧
+    (fa (-x) n h = (((Int.negOnePow n : ℤˣ) : A)) • fa (x + ((n - 1 : ℤ) : A) • h) n h) :=
+  ⟨fp_one x h n, fp_two x h n, fp_three x h n, fp_four x h n m, fp_five h n m, fp_six x h n,
+    fp_seven x h n⟩
+
+private lemma fa_properties_matrix {R : Type*} [CommRing R] (s : ℕ)
+    (x h : Matrix (Fin s) (Fin s) R)
+    (hxh : x * h = h * x) (n : ℤ) (m : ℕ) :
+    (n ≠ 0 → fa x n h = (x - ((n - 1 : ℤ) : R) • h) * fa x (n - 1) h) ∧
+    (n ≠ 0 → fa (x + h) n h = (x + h) * fa x (n - 1) h) ∧
+    (fa (x + h) n h - fa x n h = (n : R) • (h * fa x (n - 1) h)) ∧
+    (fa (x + (m : R) • h) n h - fa x n h
+      = (n : R) • (h * ∑ i ∈ Finset.range m, fa (x + (i : R) • h) (n - 1) h)) ∧
+    (1 ≤ n → fa ((m : R) • h) n h
+      = (n : R) • (h * ∑ i ∈ Finset.range m, fa ((i : R) • h) (n - 1) h)) ∧
+    (fa x n (-h) = fa (x + ((n - 1 : ℤ) : R) • h) n h) ∧
+    (fa (-x) n h = (((Int.negOnePow n : ℤˣ) : R)) • fa (x + ((n - 1 : ℤ) : R) • h) n h) := by
+  let e1 : Polynomial ℤ →+* Matrix (Fin s) (Fin s) R :=
+    Polynomial.eval₂RingHom' (Int.castRingHom (Matrix (Fin s) (Fin s) R)) h
+      (fun a => Int.cast_commute a h)
+  have he1 : ∀ p : Polynomial ℤ, Commute (e1 p) x := by
+    intro p
+    induction p using Polynomial.induction_on' with
+    | add p q hp hq =>
+        rw [map_add]
+        exact hp.add_left hq
+    | monomial k a =>
+        rw [← Polynomial.C_mul_X_pow_eq_monomial, map_mul, map_pow]
+        have hC : e1 (Polynomial.C a) = (a : Matrix (Fin s) (Fin s) R) := map_intCast e1 a
+        have hXe : e1 Polynomial.X = h := by simp [e1]
+        rw [hC, hXe]
+        have hhx : Commute h x := show h * x = x * h from hxh.symm
+        exact (Int.cast_commute a x).mul_left (hhx.pow_left k)
+  let φ : Polynomial (Polynomial ℤ) →+* Matrix (Fin s) (Fin s) R :=
+    Polynomial.eval₂RingHom' e1 x he1
+  have hX0 : φ (Polynomial.X : Polynomial (Polynomial ℤ)) = x := by simp [φ]
+  have hX1 : φ (Polynomial.C Polynomial.X : Polynomial (Polynomial ℤ)) = h := by
+    simp [φ, e1]
+  have fa_φ : ∀ (a b : Polynomial (Polynomial ℤ)) (t : ℤ),
+      fa (φ a) t (φ b) = φ (fa a t b) := by
+    intro a b t
+    have h : ∀ u : ℕ, φ (Nat.rec (motive := fun _ => Polynomial (Polynomial ℤ)) 1
+        (fun k ih => ih * (a - (k : Polynomial (Polynomial ℤ)) * b)) u)
+        = Nat.rec (motive := fun _ => Matrix (Fin s) (Fin s) R) 1
+            (fun k ih => ih * (φ a - (k : Matrix (Fin s) (Fin s) R) * φ b)) u := by
+      intro u
+      induction u with
+      | zero => rw [Nat.rec_zero, Nat.rec_zero, map_one]
+      | succ k ih =>
+        show φ (Nat.rec 1 (fun k ih => ih * (a - (k : Polynomial (Polynomial ℤ)) * b)) k
+            * (a - (k : Polynomial (Polynomial ℤ)) * b))
+          = Nat.rec 1 (fun k ih => ih * (φ a - (k : Matrix (Fin s) (Fin s) R) * φ b)) k
+            * (φ a - (k : Matrix (Fin s) (Fin s) R) * φ b)
+        rw [map_mul, ih, map_sub, map_mul]
+        rw [show φ (k : Polynomial (Polynomial ℤ)) = (k : Matrix (Fin s) (Fin s) R)
+          from map_natCast φ k]
+    by_cases ht : 0 ≤ t
+    · rw [fa, fa, if_pos ht, if_pos ht]
+      exact (h t.toNat).symm
+    · rw [fa, fa, if_neg ht, if_neg ht]
+      exact (map_zero φ).symm
+  have φ_smul : ∀ (z y : Polynomial (Polynomial ℤ)), φ (z • y) = (φ z) • φ y := by
+    intro z y
+    rw [smul_eq_mul, smul_eq_mul, map_mul]
+  have φ_int : ∀ (z : ℤ), φ ((z : ℤ) : Polynomial (Polynomial ℤ)) = (z : Matrix (Fin s) (Fin s) R) :=
+    fun z => map_intCast φ z
+  have φ_nat : ∀ (z : ℕ), φ ((z : ℕ) : Polynomial (Polynomial ℤ)) = (z : Matrix (Fin s) (Fin s) R) :=
+    fun z => map_natCast φ z
+  have φ_units : ∀ (u : ℤˣ),
+      φ ((u : ℤˣ) : Polynomial (Polynomial ℤ)) = (u : Matrix (Fin s) (Fin s) R) := by
+    intro u
+    rcases Int.units_eq_one_or u with hu | hu <;> rw [hu] <;> simp
+  have hcastsmul : ∀ (z : ℤ) (M : Matrix (Fin s) (Fin s) R),
+      ((z : ℤ) : Matrix (Fin s) (Fin s) R) • M = ((z : ℤ) : R) • M := by
+    intro z M
+    rw [Int.cast_smul_eq_zsmul (Matrix (Fin s) (Fin s) R) z M, Int.cast_smul_eq_zsmul R z M]
+  have hncastsmul : ∀ (z : ℕ) (M : Matrix (Fin s) (Fin s) R),
+      ((z : ℕ) : Matrix (Fin s) (Fin s) R) • M = ((z : ℕ) : R) • M := by
+    intro z M
+    rw [Nat.cast_smul_eq_nsmul (Matrix (Fin s) (Fin s) R) z M, Nat.cast_smul_eq_nsmul R z M]
+  have hmain := fa_properties_comm (A := Polynomial (Polynomial ℤ))
+    (Polynomial.X) (Polynomial.C Polynomial.X) (by rw [mul_comm]) n m
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · intro hn
+    have hv := congrArg φ (hmain.1 hn)
+    simp only [map_mul, map_sub, map_add, map_neg, map_zsmul, map_intCast, map_natCast,
+      map_sum, ← fa_φ, φ_smul, φ_int, φ_nat, hX0, hX1] at hv
+    simpa only [hcastsmul, hncastsmul] using hv
+  · intro hn
+    have hv := congrArg φ (hmain.2.1 hn)
+    simp only [map_mul, map_sub, map_add, map_neg, map_zsmul, map_intCast, map_natCast,
+      map_sum, ← fa_φ, φ_smul, φ_int, φ_nat, hX0, hX1] at hv
+    simpa only [hcastsmul, hncastsmul] using hv
+  · have hv := congrArg φ hmain.2.2.1
+    simp only [map_mul, map_sub, map_add, map_neg, map_zsmul, map_intCast, map_natCast,
+      map_sum, ← fa_φ, φ_smul, φ_int, φ_nat, hX0, hX1] at hv
+    simpa only [hcastsmul, hncastsmul] using hv
+  · have hv := congrArg φ hmain.2.2.2.1
+    simp only [map_mul, map_sub, map_add, map_neg, map_zsmul, map_intCast, map_natCast,
+      map_sum, ← fa_φ, φ_smul, φ_int, φ_nat, hX0, hX1] at hv
+    simpa only [hcastsmul, hncastsmul] using hv
+  · intro hn
+    have hv := congrArg φ (hmain.2.2.2.2.1 hn)
+    simp only [map_mul, map_sub, map_add, map_neg, map_zsmul, map_intCast, map_natCast,
+      map_sum, ← fa_φ, φ_smul, φ_int, φ_nat, hX0, hX1] at hv
+    simpa only [hcastsmul, hncastsmul] using hv
+  · have hv := congrArg φ hmain.2.2.2.2.2.1
+    simp only [map_mul, map_sub, map_add, map_neg, map_zsmul, map_intCast, map_natCast,
+      map_sum, ← fa_φ, φ_smul, φ_int, φ_nat, hX0, hX1] at hv
+    simpa only [hcastsmul, hncastsmul] using hv
+  · have hv := congrArg φ hmain.2.2.2.2.2.2
+    simp only [map_mul, map_sub, map_add, map_neg, map_zsmul, map_intCast, map_natCast,
+      map_sum, ← fa_φ, φ_smul, φ_int, φ_nat, hX0, hX1, φ_units] at hv
+    simpa only [hcastsmul, hncastsmul] using hv
+
+/-- 13. Theorem: the basic properties of falling factorials: the recurrence, the shift
+recurrence, the difference formula, its telescope over `m` terms (with the `x = 0` case),
+and the reflection formulas for `-h` and `-x`. -/
+theorem fa_properties {R : Type*} [CommRing R] (s : ℕ) (x h : Matrix (Fin s) (Fin s) R)
+    (hxh : x * h = h * x) (n : ℤ) (m : ℕ) :
+    (n ≠ 0 → fa x n h = (x - ((n - 1 : ℤ) : R) • h) * fa x (n - 1) h) ∧
+    (n ≠ 0 → fa (x + h) n h = (x + h) * fa x (n - 1) h) ∧
+    (fa (x + h) n h - fa x n h = (n : R) • (h * fa x (n - 1) h)) ∧
+    (fa (x + (m : R) • h) n h - fa x n h
+      = (n : R) • (h * ∑ i ∈ Finset.range m, fa (x + (i : R) • h) (n - 1) h)) ∧
+    (1 ≤ n → fa ((m : R) • h) n h
+      = (n : R) • (h * ∑ i ∈ Finset.range m, fa ((i : R) • h) (n - 1) h)) ∧
+    (fa x n (-h) = fa (x + ((n - 1 : ℤ) : R) • h) n h) ∧
+    (fa (-x) n h
+      = (((Int.negOnePow n : ℤˣ) : R)) • fa (x + ((n - 1 : ℤ) : R) • h) n h) :=
+  fa_properties_matrix s x h hxh n m
+
+/-- 14. Definition: the binomial coefficient `binom x n`, equal to
+`fa x n 1 / fa n n 1` for `n ≥ 1`, `1` for `n = 0`, and `0` for `n ≤ -1`. -/
+noncomputable def binom (x : ℚ) (n : ℤ) : ℚ :=
+  if n = 0 then 1
+  else if 0 < n then fa x n 1 / fa (n : ℚ) n 1
+  else 0
+
+
+private lemma binom_nat_eq_choose (a : ℕ) (b : ℕ) :
+    binom (a : ℚ) (b : ℤ) = (a.choose b : ℚ) := by
+  rcases Nat.eq_zero_or_pos b with hb | hb
+  · subst hb
+    rw [show ((0:ℕ):ℤ) = 0 by rfl, binom, if_pos rfl, Nat.choose_zero_right]
+    norm_num
+  · have htn : (b : ℤ) ≠ 0 := by omega
+    have hpos : (0 : ℤ) < b := by omega
+    have hcast : (((b : ℤ)) : ℚ) = (b : ℚ) := by push_cast; rfl
+    rw [binom, if_neg htn, if_pos hpos, hcast, fa_nat_eq_descFactorial, fa_self_eq_factorial',
+      Nat.choose_eq_descFactorial_div_factorial]
+    have hdvd : b.factorial ∣ a.descFactorial b := by
+      rw [Nat.descFactorial_eq_factorial_mul_choose]
+      exact dvd_mul_right _ _
+    rw [Nat.cast_div hdvd (by exact_mod_cast Nat.factorial_ne_zero b)]
+
+
+/-- 15. Theorem: the basic properties of binomial coefficients, including the
+recurrence, the shift recurrence, Pascal's rule, the hockey-stick sums, the negation
+formula, integrality, the factorial formula and symmetry. -/
+theorem binom_properties (x : ℚ) (m n : ℤ) :
+    (n ≠ 0 → binom x n = binom x (n - 1) * (x - ((n : ℚ) - 1)) / (n : ℚ)) ∧
+    (n ≠ 0 → binom (x + 1) n = (x + 1) / (n : ℚ) * binom x (n - 1)) ∧
+    (binom (x + 1) n - binom x n = binom x (n - 1)) ∧
+    (m ≥ 0 → binom (x + (m : ℚ)) n - binom x n
+      = (∑ i ∈ Finset.range m.toNat, binom (x + (i : ℚ)) (n - 1))) ∧
+    (m ≥ 0 → binom (x + (m : ℚ)) (m - 1) = (∑ i ∈ Finset.range m.toNat, binom (x + (i : ℚ)) i)) ∧
+    (binom (-x) n = ((-1 : ℚ) ^ n) * binom (x + (n : ℚ) - 1) n) ∧
+    (m ≥ 0 → ∃ z : ℕ, binom (m : ℚ) n = (z : ℚ)) ∧
+    (∃ z : ℤ, binom (m : ℚ) n = (z : ℚ)) ∧
+    (0 ≤ n → n ≤ m → ∃ z : ℕ, 0 < z ∧ binom (m : ℚ) n = ((m.toNat.factorial : ℚ) /
+      (((m - n).toNat.factorial : ℚ) * (n.toNat.factorial : ℚ))) ∧ binom (m : ℚ) n = (z : ℚ)) ∧
+    (0 ≤ m → m < n → binom (m : ℚ) n = 0) ∧
+    (0 ≤ m → binom (m : ℚ) n = binom (m : ℚ) ((m : ℤ) - n)) := by
+  have hfac : ∀ t : ℕ, fa (t : ℚ) (t : ℤ) 1 = (t.factorial : ℚ) := by
+    intro t
+    rw [fa_eq_prod]
+    simp only [mul_one]
+    have h1 : (∏ j ∈ Finset.range t, ((t:ℚ) - (j:ℚ))) = ∏ j ∈ Finset.range t, ((j:ℚ) + 1) := by
+      rw [← Finset.prod_range_reflect (fun j : ℕ => ((j:ℚ) + 1)) t]
+      apply Finset.prod_congr rfl
+      intro j hj
+      have hj' : j < t := Finset.mem_range.mp hj
+      rw [show t - 1 - j = t - (j+1) by omega, Nat.cast_sub (by omega : j+1 ≤ t)]
+      push_cast
+      ring
+    rw [h1]
+    have h2 : (∏ j ∈ Finset.range t, ((j:ℚ) + 1)) = ((∏ j ∈ Finset.range t, (j+1) : ℕ) : ℚ) := by
+      rw [Nat.cast_prod]
+      apply Finset.prod_congr rfl
+      intro j _
+      push_cast
+      ring
+    rw [h2, Finset.prod_range_add_one_eq_factorial, Nat.cast_factorial]
+  have hprod : ∀ y : ℚ, ∀ t : ℕ, fa y (t : ℤ) 1 = ∏ j ∈ Finset.range t, (y - (j : ℚ)) := by
+    intro y t
+    simpa using fa_eq_prod y (1 : ℚ) t
+  have hbpos : ∀ y : ℚ, ∀ t : ℕ, binom y (t : ℤ) = fa y (t : ℤ) 1 / (t.factorial : ℚ) := by
+    intro y t
+    rcases Nat.eq_zero_or_pos t with ht | ht
+    · subst ht
+      rw [show ((0:ℕ):ℤ) = 0 by rfl, binom, if_pos rfl, fa, if_pos (le_refl _), Nat.factorial_zero,
+        Nat.cast_one, div_one]
+      rfl
+    · rw [binom, if_neg (by omega : (t:ℤ) ≠ 0), if_pos (by exact_mod_cast ht)]
+      congr 1
+      exact hfac t
+  have hbneg : ∀ y : ℚ, ∀ q : ℤ, q < 0 → binom y q = 0 := by
+    intro y q hq
+    rw [binom, if_neg (by omega : q ≠ 0), if_neg (by omega : ¬ (0:ℤ) < q)]
+  have hbzero : ∀ y : ℚ, binom y 0 = 1 := fun y => by rw [binom, if_pos rfl]
+  have hstep : ∀ y : ℚ, ∀ k : ℕ, fa y ((k:ℤ)+1) 1 = fa y (k:ℤ) 1 * (y - (k:ℚ)) := by
+    intro y k
+    rw [show ((k:ℤ)+1) = ((k+1:ℕ):ℤ) by push_cast; ring, hprod, hprod, Finset.prod_range_succ]
+  have hshift : ∀ y : ℚ, ∀ t : ℕ, fa (y+1) ((t:ℤ)+1) 1 = (y+1) * fa y (t:ℤ) 1 := by
+    intro y t
+    rw [show ((t:ℤ)+1) = ((t+1:ℕ):ℤ) by push_cast; ring, hprod, hprod]
+    exact show (∏ j ∈ Finset.range (t+1), ((y+1) - (j:ℚ))) = (y+1) * ∏ j ∈ Finset.range t, (y - (j:ℚ)) from by
+      induction t with
+      | zero => simp
+      | succ k ih =>
+        rw [Finset.prod_range_succ, ih, Finset.prod_range_succ]
+        push_cast
+        ring
+  have hrec1nat : ∀ y : ℚ, ∀ t : ℕ,
+      binom y ((t:ℤ)+1) = binom y (t:ℤ) * (y - (t:ℚ)) / ((t:ℚ) + 1) := by
+    intro y t
+    rw [show binom y ((t:ℤ)+1) = fa y ((t:ℤ)+1) 1 / ((t+1).factorial : ℚ) by
+      rw [show fa y ((t:ℤ)+1) 1 = fa y ((t+1 : ℕ) : ℤ) 1 by norm_cast]
+      rw [← hbpos y (t+1)]; norm_cast]
+    rw [show binom y (t:ℤ) = fa y (t:ℤ) 1 / (t.factorial : ℚ) from hbpos y t]
+    rw [hstep y t, Nat.factorial_succ]
+    push_cast
+    have ht : ((t.factorial : ℕ) : ℚ) ≠ 0 := by positivity
+    have ht1 : ((t:ℚ) + 1) ≠ 0 := by positivity
+    field_simp
+    left
+    ring
+  have hrec1 : ∀ y : ℚ, ∀ n : ℤ, n ≠ 0 →
+      binom y n = binom y (n - 1) * (y - ((n : ℚ) - 1)) / (n : ℚ) := by
+    intro y n hn
+    rcases lt_trichotomy n 0 with hn' | hn' | hn'
+    · rw [hbneg _ _ hn', hbneg _ _ (by omega : n - 1 < 0)]
+      ring
+    · exact (hn (by omega)).elim
+    · obtain ⟨t, rfl⟩ : ∃ t : ℕ, n = (t : ℤ) + 1 := ⟨n.toNat - 1, by omega⟩
+      rw [show ((t:ℤ)+1) - 1 = (t:ℤ) by ring]
+      rw [hrec1nat y t]
+      congr 2
+      · push_cast; ring
+      · push_cast; ring
+  have hrec2nat : ∀ y : ℚ, ∀ t : ℕ,
+      binom (y+1) ((t:ℤ)+1) = (y+1) / ((t:ℚ) + 1) * binom y (t:ℤ) := by
+    intro y t
+    rw [show binom (y+1) ((t:ℤ)+1) = fa (y+1) ((t:ℤ)+1) 1 / ((t+1).factorial : ℚ) by
+      rw [show fa (y+1) ((t:ℤ)+1) 1 = fa (y+1) ((t+1 : ℕ) : ℤ) 1 by norm_cast]
+      rw [← hbpos (y+1) (t+1)]; norm_cast]
+    rw [show binom y (t:ℤ) = fa y (t:ℤ) 1 / (t.factorial : ℚ) from hbpos y t, hshift y t, Nat.factorial_succ]
+    push_cast
+    have ht : ((t.factorial : ℕ) : ℚ) ≠ 0 := by positivity
+    have ht1 : ((t:ℚ) + 1) ≠ 0 := by positivity
+    field_simp
+  have hrec2 : ∀ y : ℚ, ∀ n : ℤ, n ≠ 0 →
+      binom (y + 1) n = (y + 1) / (n : ℚ) * binom y (n - 1) := by
+    intro y n hn
+    rcases lt_trichotomy n 0 with hn' | hn' | hn'
+    · rw [hbneg _ _ hn', hbneg _ _ (by omega : n - 1 < 0)]
+      ring
+    · exact (hn (by omega)).elim
+    · obtain ⟨t, rfl⟩ : ∃ t : ℕ, n = (t : ℤ) + 1 := ⟨n.toNat - 1, by omega⟩
+      rw [show ((t:ℤ)+1) - 1 = (t:ℤ) by ring]
+      rw [hrec2nat y t]
+      congr 1
+      push_cast; ring
+  have hpascal : ∀ y : ℚ, ∀ n : ℤ, binom (y + 1) n - binom y n = binom y (n - 1) := by
+    intro y n
+    rcases eq_or_ne n 0 with hn | hn
+    · subst hn
+      rw [hbzero, hbzero, hbneg]
+      · ring
+      · norm_num
+    · rw [hrec1 y n hn, hrec2 y n hn]
+      have hnq : ((n : ℚ)) ≠ 0 := by exact_mod_cast hn
+      field_simp
+      ring
+  have htelescope : ∀ (M : ℕ) (B : ℕ → ℚ),
+      (∑ i ∈ Finset.range M, (B (i+1) - B i)) = B M - B 0 := by
+    intro M B
+    induction M with
+    | zero => simp
+    | succ k ih => rw [Finset.sum_range_succ, ih]; ring
+  have hmain4 : ∀ M : ℕ, binom (x + (M:ℚ)) n - binom x n
+      = ∑ i ∈ Finset.range M, binom (x + (i:ℚ)) (n - 1) := by
+    intro M
+    have hB : ∀ i : ℕ, binom (x + (i+1 : ℕ)) n - binom (x + (i : ℚ)) n
+        = binom (x + (i : ℚ)) (n - 1) := by
+      intro i
+      rw [show x + ((i+1:ℕ) : ℚ) = (x + (i:ℚ)) + 1 by push_cast; ring]
+      exact hpascal (x + (i:ℚ)) n
+    rw [show (∑ i ∈ Finset.range M, binom (x + (i : ℚ)) (n - 1))
+        = ∑ i ∈ Finset.range M,
+          ((fun i : ℕ => binom (x + (i : ℚ)) n) (i+1) - (fun i : ℕ => binom (x + (i : ℚ)) n) i) from by
+      apply Finset.sum_congr rfl
+      intro i _
+      rw [hB i]]
+    rw [htelescope (M) (fun i => binom (x + (i:ℚ)) n), show x + ((0:ℕ) : ℚ) = x by push_cast; ring]
+  have hkey : ∀ M : ℕ, binom (x + (M : ℚ)) (((M : ℤ)) - 1)
+      = ∑ i ∈ Finset.range M, binom (x + (i : ℚ)) i := by
+    intro M
+    induction M with
+    | zero =>
+      rw [Finset.range_zero, Finset.sum_empty]
+      rw [show ((0:ℕ) : ℚ) = 0 by norm_num, show ((0:ℕ) : ℤ) - 1 = -1 by omega, hbneg]
+      norm_num
+    | succ k ih =>
+      rw [Finset.sum_range_succ, ← ih]
+      rw [show ((k+1:ℕ) : ℤ) - 1 = (k : ℤ) by omega]
+      rw [show x + ((k+1:ℕ) : ℚ) = (x + (k : ℚ)) + 1 by push_cast; ring]
+      rw [show binom ((x + (k:ℚ)) + 1) (k : ℤ) = binom (x + (k:ℚ)) ((k:ℤ) - 1) + binom (x + (k:ℚ)) (k:ℤ) from by
+        have h := hpascal (x + (k:ℚ)) (k:ℤ)
+        rw [show ((x + (k:ℚ)) + 1 : ℚ) = x + (k:ℚ) + 1 by ring] at h
+        linarith [h]]
+  have hnegfa : ∀ t : ℕ, fa (-x) (t:ℤ) 1 = (-1 : ℚ)^t * fa (x + ((t:ℤ) - 1)) (t:ℤ) 1 := by
+    intro t
+    rw [hprod (-x) t, hprod (x + ((t:ℤ) - 1)) t]
+    have h1 : (∏ j ∈ Finset.range t, ((-x) - (j:ℚ)))
+        = (∏ j ∈ Finset.range t, (-1:ℚ)) * ∏ j ∈ Finset.range t, (x + (j:ℚ)) := by
+      rw [← Finset.prod_mul_distrib]
+      apply Finset.prod_congr rfl
+      intro j _
+      ring
+    have h2 : (∏ j ∈ Finset.range t, (x + (j:ℚ))) = ∏ j ∈ Finset.range t, (x + ((t:ℤ) - 1) - (j:ℚ)) := by
+      rw [← Finset.prod_range_reflect (fun j => x + (j:ℚ)) t]
+      apply Finset.prod_congr rfl
+      intro j hj
+      have hj' : j < t := Finset.mem_range.mp hj
+      rw [show ((t - 1 - j : ℕ) : ℚ) = (t:ℚ) - 1 - j from by
+        rw [show t - 1 - j = t - (j+1) by omega, Nat.cast_sub (by omega : j+1 ≤ t)]
+        push_cast
+        ring]
+      push_cast
+      ring
+    rw [h1, h2, Finset.prod_const, Finset.card_range]
+  have hneg : binom (-x) n = ((-1 : ℚ) ^ n) * binom (x + (n : ℚ) - 1) n := by
+    rcases lt_trichotomy n 0 with hn | hn | hn
+    · rw [hbneg _ _ hn, hbneg _ _ hn, mul_zero]
+    · subst hn
+      rw [hbzero, hbzero, mul_one, zpow_zero]
+    · obtain ⟨t, rfl⟩ : ∃ t : ℕ, n = (t:ℤ) + 1 := ⟨n.toNat-1, by omega⟩
+      have hnt : ((t:ℤ)+1) = ((t+1:ℕ):ℤ) := by push_cast; ring
+      rw [hnt]
+      rw [show binom (-x) (((t+1:ℕ)):ℤ) = fa (-x) (((t+1:ℕ)):ℤ) 1 / (((t+1:ℕ)).factorial : ℚ) from hbpos (-x) (t+1)]
+      rw [show x + ((((t+1:ℕ)):ℤ) : ℚ) - 1 = x + (t:ℚ) by push_cast; ring]
+      rw [show binom (x + (t:ℚ)) (((t+1:ℕ)):ℤ) = fa (x + (t:ℚ)) (((t+1:ℕ)):ℤ) 1 / (((t+1:ℕ)).factorial : ℚ) from hbpos (x + (t:ℚ)) (t+1)]
+      rw [show fa (-x) (((t+1:ℕ)):ℤ) 1 = (-1 : ℚ)^(t+1) * fa (x + (t:ℚ)) (((t+1:ℕ)):ℤ) 1 from by
+        have h := hnegfa (t+1)
+        rw [show (x + ((((t+1:ℕ)):ℤ) - 1)) = x + (t:ℚ) by push_cast; ring] at h
+        exact h]
+      rw [show (-1 : ℚ) ^ (((t+1:ℕ)):ℤ) = (-1)^(t+1) by rw [zpow_natCast]]
+      ring
+  have hbin0 : ∀ y : ℚ, binom y (0:ℤ) = 1 := hbzero
+  have hbinomNat : ∀ (a b : ℕ), binom (a:ℚ) (b:ℤ) = (a.choose b : ℚ) := fun a b => binom_nat_eq_choose a b
+  have hint1 : ∀ (M : ℕ) (q : ℤ), ∃ z : ℕ, binom (M:ℚ) q = (z:ℚ) := by
+    intro M q
+    rcases lt_trichotomy q 0 with hq | hq | hq
+    · exact ⟨0, by rw [hbneg _ _ hq]; norm_num⟩
+    · subst hq
+      exact ⟨1, by rw [hbzero]; norm_num⟩
+    · obtain ⟨qt, rfl⟩ : ∃ qt : ℕ, q = qt := ⟨q.toNat, by omega⟩
+      exact ⟨M.choose qt, hbinomNat M qt⟩
+  have hint2 : ∀ (M : ℕ) (q : ℤ), ∃ z : ℤ, binom (M:ℚ) q = (z:ℚ) := by
+    intro M q
+    obtain ⟨z, hz⟩ := hint1 M q
+    exact ⟨z, by rw [hz]; norm_num⟩
+  have hzero_lt : ∀ (M : ℕ) (q : ℤ), (M:ℤ) < q → binom (M:ℚ) q = 0 := by
+    intro M q hq
+    rcases lt_trichotomy q 0 with h | h | h
+    · exact hbneg _ _ h
+    · subst h; omega
+    · obtain ⟨qt, rfl⟩ : ∃ qt : ℕ, q = qt := ⟨q.toNat, by omega⟩
+      rw [show binom (M:ℚ) ((qt:ℕ):ℤ) = (M.choose qt : ℚ) from hbinomNat M qt]
+      rw [Nat.choose_eq_zero_of_lt (by exact_mod_cast hq)]
+      norm_num
+  have hsymm : ∀ (M : ℕ) (q : ℤ), binom (M:ℚ) q = binom (M:ℚ) ((M:ℤ) - q) := by
+    intro M q
+    rcases lt_trichotomy q 0 with hq | hq | hq
+    · rw [hbneg _ _ hq, hzero_lt M _ (by omega)]
+    · subst hq
+      rw [hbzero, show ((M:ℤ) - 0) = (M:ℤ) by ring, show binom (M:ℚ) (M:ℤ) = 1 from by
+        rw [show binom (M:ℚ) (M:ℤ) = (M.choose M : ℚ) from hbinomNat M M, Nat.choose_self]
+        norm_num]
+    · rcases le_or_lt q (M:ℤ) with hqM | hqM
+      · obtain ⟨qt, rfl⟩ : ∃ qt : ℕ, q = qt := ⟨q.toNat, by omega⟩
+        rw [show binom (M:ℚ) ((qt:ℕ):ℤ) = (M.choose qt : ℚ) from hbinomNat M qt]
+        rw [show ((M:ℤ) - (qt:ℤ)) = ((M - qt : ℕ) : ℤ) by omega]
+        rw [show binom (M:ℚ) (((M - qt : ℕ) : ℤ)) = (M.choose (M - qt) : ℚ) from hbinomNat M (M - qt)]
+        congr 1
+        exact (Nat.choose_symm (by omega)).symm
+      · rw [hzero_lt M _ hqM]
+        rw [hbneg _ _ (by omega : ((M:ℤ) - q) < 0)]
+  have hdivNat : ∀ (m n : ℕ), ∃ z : ℤ, fa (m:ℚ) (n:ℤ) 1 = (n.factorial : ℚ) * (z:ℚ) := by
+    intro m n
+    rw [show fa (m:ℚ) (n:ℤ) 1 = ∏ j ∈ Finset.range n, ((m:ℚ) - (j:ℚ)) from hprod m n]
+    rcases le_or_lt n m with h | h
+    · refine ⟨(m.choose n : ℤ), ?_⟩
+      rw [show (∏ j ∈ Finset.range n, ((m:ℚ) - (j:ℚ))) = ((∏ j ∈ Finset.range n, (m - j) : ℕ) : ℚ) by
+        rw [Nat.cast_prod]
+        apply Finset.prod_congr rfl
+        intro j hj
+        rw [Finset.mem_range] at hj
+        rw [Nat.cast_sub (by omega : j ≤ m)]]
+      rw [← Nat.descFactorial_eq_prod_range, Nat.descFactorial_eq_factorial_mul_choose]
+      push_cast
+      ring
+    · refine ⟨0, ?_⟩
+      rw [show (∏ j ∈ Finset.range n, ((m:ℚ) - (j:ℚ))) = 0 from
+        Finset.prod_eq_zero (i := m) (Finset.mem_range.mpr h) (by simp)]
+      norm_num
+
+  have hdivGen : ∀ (M : ℤ) (t : ℕ), ∃ z : ℤ, fa (M:ℚ) (t:ℤ) 1 = (t.factorial : ℚ) * (z:ℚ) := by
+    intro M t
+    rcases lt_or_ge M 0 with hM | hM
+    · have hneg : fa (M:ℚ) (t:ℤ) 1 = (-1)^t * (∏ k ∈ Finset.range t, ((k:ℚ) - (M:ℚ))) := by
+        rw [show fa (M:ℚ) (t:ℤ) 1 = ∏ k ∈ Finset.range t, ((M:ℚ) - (k:ℚ)) from hprod M t]
+        conv_lhs => rw [show (∏ k ∈ Finset.range t, ((M:ℚ) - (k:ℚ))) = ∏ k ∈ Finset.range t, (-((k:ℚ) - (M:ℚ))) by
+          apply Finset.prod_congr rfl
+          intro k _
+          ring]
+        rw [show (∏ k ∈ Finset.range t, (-((k:ℚ) - (M:ℚ)))) = (-1)^t * ∏ k ∈ Finset.range t, ((k:ℚ) - (M:ℚ)) by
+          rw [show (∏ k ∈ Finset.range t, (-((k:ℚ) - (M:ℚ)))) = ∏ k ∈ Finset.range t, ((-1) * ((k:ℚ) - (M:ℚ))) by
+            apply Finset.prod_congr rfl
+            intro k _
+            ring]
+          rw [Finset.prod_mul_distrib, Finset.prod_const, Finset.card_range]]
+      have hkey : (∏ k ∈ Finset.range t, ((k:ℚ) - (M:ℚ))) = ((((-M).toNat).ascFactorial t : ℕ) : ℚ) := by
+        rw [Nat.ascFactorial_eq_prod_range, Nat.cast_prod]
+        apply Finset.prod_congr rfl
+        intro k hk
+        rw [Finset.mem_range] at hk
+        rw [show ((-M).toNat + k) = ((-M) + (k:ℤ)).toNat by
+          have h1 : ((-M).toNat : ℤ) = -M := Int.toNat_of_nonneg (by omega)
+          have h2 : ((-M) + (k:ℤ)) = (((-M).toNat + k : ℕ) : ℤ) := by push_cast [h1]; ring
+          rw [h2, Int.toNat_natCast]]
+        rw [show ((((-M) + k).toNat : ℕ) : ℚ) = (-M + k : ℤ) by
+          have hh : ((((-M) + k).toNat : ℕ) : ℤ) = (-M) + k := Int.toNat_of_nonneg (by omega)
+          exact_mod_cast hh]
+        push_cast
+        ring
+      obtain ⟨c, hc⟩ := Nat.factorial_dvd_ascFactorial (-M).toNat t
+      refine ⟨(-1)^t * (c:ℤ), ?_⟩
+      have hneg' : fa (M:ℚ) (t:ℤ) 1 = (-1)^t * (∏ k ∈ Finset.range t, ((k:ℚ) - (M:ℚ))) := hneg
+      rw [hneg', hkey, hc]
+      push_cast
+      ring
+    · rw [show M = (M.toNat : ℤ) by rw [Int.toNat_of_nonneg hM]]
+      obtain ⟨z, hz⟩ := hdivNat M.toNat t
+      exact ⟨z, hz⟩
+
+  refine ⟨hrec1 x n, hrec2 x n, hpascal x n, ?_, ?_, hneg, ?_, ?_, ?_, ?_, ?_⟩
+  · intro hm
+    rw [ge_iff_le] at hm
+    rw [show x + (m:ℚ) = x + ((m.toNat):ℚ) by
+      rw [show (m:ℚ) = ((m.toNat):ℚ) by
+        have h : ((m.toNat : ℕ) : ℤ) = m := Int.toNat_of_nonneg hm
+        exact_mod_cast h.symm]]
+    exact hmain4 m.toNat
+  · intro hm
+    have hmq : (m : ℚ) = ((m.toNat) : ℚ) := by
+      have h : ((m.toNat : ℕ) : ℤ) = m := Int.toNat_of_nonneg hm
+      exact_mod_cast h.symm
+    have hmz : ((m.toNat : ℕ) : ℤ) = m := Int.toNat_of_nonneg hm
+    rw [show x + (m : ℚ) = x + ((m.toNat) : ℚ) by rw [hmq], show (m - 1 : ℤ) = ((m.toNat : ℕ) : ℤ) - 1 by
+      rw [hmz]]
+    exact hkey m.toNat
+  · intro hm
+    obtain ⟨M, rfl⟩ : ∃ M : ℕ, m = M := ⟨m.toNat, by rw [Int.toNat_of_nonneg hm]⟩
+    exact hint1 M n
+  · -- m arbitrary: binom (m:Q) n = fa (m:Q) (n:Z) 1 / n! = z for n >= 0, else 0
+    have hident : ∀ (M : ℤ) (t : ℕ), binom (M:ℚ) (t:ℤ) = fa (M:ℚ) (t:ℤ) 1 / (t.factorial : ℚ) :=
+      fun M t => hbpos M t
+    · by_cases hn : n < 0
+      · exact ⟨0, by rw [hbneg _ _ hn]; norm_num⟩
+      · by_cases h0 : n = 0
+        · subst h0
+          exact ⟨1, by rw [hbzero]; norm_num⟩
+        · obtain ⟨t, rfl⟩ : ∃ t : ℕ, n = t := ⟨n.toNat, by rw [Int.toNat_of_nonneg (by omega)]⟩
+          obtain ⟨z, hz⟩ := hdivGen m t
+          refine ⟨z, ?_⟩
+          rw [hident m t, hz]
+          have hf : ((t.factorial : ℚ)) ≠ 0 := by positivity
+          field_simp
+  · intro hn hnm
+    obtain ⟨N, rfl⟩ : ∃ N : ℕ, m = N := ⟨m.toNat, by rw [Int.toNat_of_nonneg (by omega : 0 ≤ m)]⟩
+    obtain ⟨qt, rfl⟩ : ∃ qt : ℕ, n = qt := ⟨n.toNat, by rw [Int.toNat_of_nonneg hn]⟩
+    have hqN : qt ≤ N := by exact_mod_cast hnm
+    have h2 := Nat.choose_mul_factorial_mul_factorial hqN
+    have hmain : binom (N:ℚ) (qt:ℤ)
+        = (N.factorial : ℚ) / (((N - qt).factorial : ℚ) * (qt.factorial : ℚ)) := by
+      rw [show binom (N:ℚ) (qt:ℤ) = (N.choose qt : ℚ) from binom_nat_eq_choose N qt]
+      have h3 : (N.choose qt : ℚ) * ((N - qt).factorial : ℚ) * (qt.factorial : ℚ) = (N.factorial : ℚ) := by
+        rw [← Nat.cast_mul, ← Nat.cast_mul,
+          show N.choose qt * (N - qt).factorial * qt.factorial = N.factorial by
+            rw [← h2]; ring]
+      have hq : ((qt.factorial : ℚ)) ≠ 0 := by positivity
+      have hNq : (((N - qt).factorial : ℚ)) ≠ 0 := by positivity
+      field_simp
+      rw [← h3]
+      ring
+    have hmainZ : binom (N:ℚ) (qt:ℤ) = ((N.choose qt : ℕ) : ℚ) := binom_nat_eq_choose N qt
+    rw [show ((N:ℤ)).toNat = N from by omega,
+      show ((N:ℤ) - (qt:ℤ)).toNat = N - qt from by omega,
+      show ((qt:ℤ)).toNat = qt from by omega]
+    have hstep1 : (∃ z : ℕ, 0 < z ∧ binom (N:ℚ) (qt:ℤ)
+        = ((N.factorial : ℚ) / (((N - qt).factorial : ℚ) * (qt.factorial : ℚ))) ∧ binom (N:ℚ) (qt:ℤ) = (z:ℚ)) :=
+      ⟨N.choose qt, Nat.choose_pos hqN, hmain, by rw [hmainZ]⟩
+    have hstep2 : ∃ z : ℤ, binom (N:ℚ) (qt:ℤ) = (z:ℚ) :=
+      ⟨(N.choose qt : ℤ), by rw [hmainZ]; push_cast; ring⟩
+    have hz : binom (N:ℚ) (qt:ℤ) = (N.choose qt : ℚ) := binom_nat_eq_choose N qt
+    have hz2 : binom (((N:ℤ)).toNat : ℚ) (qt:ℤ) = (N.choose qt : ℚ) := by
+      rw [show ((N:ℤ)).toNat = N from by omega]
+      exact hz
+    refine ⟨N.choose qt, Nat.choose_pos hqN, hmain, ?_⟩
+    exact hz2
+  · intro hm hmn
+    obtain ⟨M, rfl⟩ : ∃ M : ℕ, m = M := ⟨m.toNat, by rw [Int.toNat_of_nonneg hm]⟩
+    exact hzero_lt M n (by exact_mod_cast hmn)
+  · intro hm
+    obtain ⟨M, rfl⟩ : ∃ M : ℕ, m = M := ⟨m.toNat, by rw [Int.toNat_of_nonneg hm]⟩
+    exact hsymm M n
+
+/-- 16. Theorem: the binomial-type convolution for commuting matrices:
+`fa (x + y) m h = ∑ binom m i * fa x (m - i) h * fa y i h`. -/
+theorem fa_add_convolution {R : Type*} [CommRing R] (s : ℕ) (x y h : Matrix (Fin s) (Fin s) R)
+    (hxh : x * h = h * x) (hyh : y * h = h * y) (hxy : x * y = y * x) (m : ℕ) :
+    fa (x + y) (m : ℤ) h
+      = ∑ i ∈ Finset.range (m + 1), (Nat.choose m i : R) • (fa x ((m : ℤ) - i) h * fa y i h) := by
+  sorry
+
+/-- 17. Theorem (Zhū--Vandermonde identity): for numbers `x`, `y` and nonnegative `m`,
+`binom (x + y) m = ∑ binom x (m - i) * binom y i`. -/
+theorem binom_add (x y : ℚ) (m : ℕ) :
+    binom (x + y) (m : ℤ)
+      = ∑ i ∈ Finset.range (m + 1), binom x ((m : ℤ) - i) * binom y i := by
+  sorry
+
+/-- 18. Theorem (binomial expansion): for commuting square matrices,
+`(x + y) ^ m = ∑ binom m i • (x ^ (m - i) * y ^ i)`. -/
+theorem matPow_add {R : Type*} [CommRing R] (s : ℕ) (x y : Matrix (Fin s) (Fin s) R)
+    (hxy : x * y = y * x) (m : ℕ) :
+    matPow (x + y) m
+      = ∑ i ∈ Finset.range (m + 1), (Nat.choose m i : R) • (matPow x (m - i) * matPow y i) := by
+  simp only [matPow_eq_pow]
+  rw [(show Commute x y from hxy).add_pow]
+  have h : ∀ i ∈ Finset.range (m + 1),
+      (Nat.choose m i : R) • (x ^ (m - i) * y ^ i)
+        = x ^ (m - i) * y ^ i * (Nat.choose m i : Matrix (Fin s) (Fin s) R) := by
+    intro i hi
+    rw [Matrix.smul_eq_mul_diagonal]
+    congr 2
+  rw [Finset.sum_congr rfl h]
+  have key : (∑ i ∈ Finset.range (m + 1),
+      x ^ (m - i) * y ^ i * (Nat.choose m i : Matrix (Fin s) (Fin s) R))
+      = ∑ i ∈ Finset.range (m + 1),
+      x ^ i * y ^ (m - i) * (Nat.choose m i : Matrix (Fin s) (Fin s) R) := by
+    have := Finset.sum_range_reflect
+      (fun j => x ^ j * y ^ (m - j) * (Nat.choose m j : Matrix (Fin s) (Fin s) R)) (m + 1)
+    rw [show (m + 1) - 1 = m by omega] at this
+    rw [← this]
+    apply Finset.sum_congr rfl
+    intro i hi
+    rw [Finset.mem_range] at hi
+    rw [show m - (m - i) = i by omega, Nat.choose_symm (by omega : i ≤ m)]
+  rw [key]
+
+/-- 19. Example: expanding `(A + B) ^ 2` by the binomial formula works exactly when
+`A B = B A`; the difference from the expansion is `B A - A B`. -/
+theorem matPow_add_two {R : Type*} [CommRing R] (s : ℕ) (A B : Matrix (Fin s) (Fin s) R) :
+    matPow (A + B) 2 - ((Nat.choose 2 0 : R) • (matPow A 2 * matPow B 0)
+      + (Nat.choose 2 1 : R) • (matPow A 1 * matPow B 1)
+      + (Nat.choose 2 2 : R) • (matPow A 0 * matPow B 2)) = B * A - A * B := by
+  simp only [matPow_eq_pow]
+  norm_num [Nat.choose, pow_two, pow_one, pow_zero]
+  rw [Matrix.add_mul, Matrix.mul_add, Matrix.mul_add, two_smul]
+  abel
+
+/-- 20. Theorem: in each column of the triangle, entries are nondecreasing. -/
+theorem binom_mono_col (m n : ℕ) : binom (m : ℚ) (n : ℤ) ≤ binom (m + 1 : ℚ) (n : ℤ) := by
+  have h' : ((m + 1 : ℕ) : ℚ) = ((m : ℕ) : ℚ) + 1 := by push_cast; ring
+  rw [binom_nat_eq_choose]
+  rw [show binom ((m : ℚ) + 1) (n : ℤ) = (m + 1).choose n by rw [← h']; exact binom_nat_eq_choose _ _]
+  exact_mod_cast Nat.choose_le_succ m n
+
+/-- 21. Theorem: in each row of the triangle, entries first increase then decrease. -/
+theorem binom_row_unimodal (m n : ℕ) (hm : 0 < m) (hn : 0 < n) :
+    (1 ≤ n → 2 * n < m + 1 → binom (m : ℚ) ((n : ℤ) - 1) < binom (m : ℚ) n) ∧
+    (2 * n = m + 1 → binom (m : ℚ) ((n : ℤ) - 1) = binom (m : ℚ) n) ∧
+    (m + 1 < 2 * n → n ≤ m → binom (m : ℚ) ((n : ℤ) - 1) > binom (m : ℚ) n) ∧
+    (m < n → binom (m : ℚ) n = 0) := by
+  have hlast : ∀ (m n : ℕ), m < n → binom (m : ℚ) (n : ℤ) = 0 := by
+    intro m n hmn
+    rw [binom, if_neg (by omega), if_pos (by omega)]
+    have hfa : fa (m : ℚ) (n : ℤ) 1 = (∏ k ∈ Finset.range n, ((m : ℚ) - (k : ℚ))) := by
+      rw [fa_eq_prod]
+      apply Finset.prod_congr rfl
+      intro k _
+      rw [mul_one]
+    rw [hfa]
+    have hz : (∏ k ∈ Finset.range n, ((m : ℚ) - (k : ℚ))) = 0 :=
+      Finset.prod_eq_zero (i := m) (Finset.mem_range.mpr hmn) (by simp)
+    rw [hz, zero_div]
+  have heq : ∀ (m n : ℕ), 0 < n → binom (m : ℚ) ((n : ℤ) - 1) = binom (m : ℚ) ((n - 1 : ℕ) : ℤ) := by
+    intro m n hn
+    congr 1
+    omega
+  have ratio : ∀ (m n : ℕ), 0 < n → (m.choose n) * n = m.choose (n-1) * (m - (n-1)) := by
+    intro m n hn
+    have hsub : n - 1 + 1 = n := Nat.sub_add_cancel hn
+    conv_lhs => rw [← hsub]
+    exact Nat.choose_succ_right_eq m (n-1)
+  refine ⟨?_, ?_, ?_, hlast m n⟩
+  · intro h1 h2
+    rw [heq m n hn]
+    rw [binom_nat_eq_choose, binom_nat_eq_choose]
+    have key := ratio m n hn
+    have hgt : n < m - (n - 1) := by omega
+    have hpos : 0 < m.choose (n-1) := Nat.choose_pos (by omega)
+    have h3 : m.choose (n-1) < m.choose n := by nlinarith [key, hpos]
+    exact_mod_cast h3
+  · intro h2
+    rw [heq m n hn]
+    rw [binom_nat_eq_choose, binom_nat_eq_choose]
+    have key := ratio m n hn
+    have heq2 : m - (n-1) = n := by omega
+    rw [heq2] at key
+    have h2' : m.choose (n-1) = m.choose n := Nat.eq_of_mul_eq_mul_right (by omega) key.symm
+    exact_mod_cast h2'
+  · intro h1 h2
+    rw [heq m n hn]
+    rw [binom_nat_eq_choose, binom_nat_eq_choose]
+    have key := ratio m n hn
+    have hlt : m - (n - 1) < n := by omega
+    have hpos : 0 < m.choose n := Nat.choose_pos (by omega)
+    have h3 : m.choose n < m.choose (n-1) := by nlinarith [key, hpos]
+    exact_mod_cast h3
+
+/-- 22. Theorem: the sum of the nonzero entries in row `m + 1` of the triangle is `2 ^ m`. -/
+theorem binom_row_sum (m : ℕ) :
+    ∑ i ∈ Finset.range (m + 1), binom (m : ℚ) i = (2 : ℚ) ^ m := by
+  rw [Finset.sum_congr rfl (g := fun i => ((m.choose i : ℕ) : ℚ)) ?_]
+  · rw [← Nat.cast_sum, Nat.sum_range_choose, Nat.cast_pow, Nat.cast_ofNat]
+  · intro i hi
+    rw [Finset.mem_range] at hi
+    rw [binom_nat_eq_choose]
+
+/-- 23. Theorem: the alternating-sum identity
+`∑_{i < k} (-1)^i binom x i = (-1)^(k-1) binom (x-1) (k-1)`, and hence the alternating
+row sums of the triangle. -/
+theorem binom_alternating_sum (x : ℚ) (k : ℕ) :
+    ∑ i ∈ Finset.range k, ((-1 : ℚ) ^ i) * binom x i
+      = ((-1 : ℚ) ^ (k - 1)) * binom (x - 1) ((k : ℤ) - 1) ∧
+    ∑ i ∈ Finset.range k, ((-1 : ℚ) ^ i) * binom (k : ℚ) i
+      = ((-1 : ℚ) ^ (k - 1)) * binom ((k : ℚ) - 1) ((k : ℤ) - 1) ∧
+    (1 ≤ k → ∑ i ∈ Finset.range (k + 1), ((-1 : ℚ) ^ i) * binom (k : ℚ) i = 0) := by
+  have hb0 : ∀ y : ℚ, binom y 0 = 1 := fun y => by rw [binom, if_pos rfl]
+  have hbneg : ∀ y : ℚ, binom y (-1) = 0 := fun y => by
+    rw [binom, if_neg (by norm_num), if_neg (by norm_num)]
+  have hP : ∀ (y : ℚ) (j : ℕ), ∑ i ∈ Finset.range (j + 1), ((-1 : ℚ) ^ i) * binom y i
+      = (-1) ^ j * binom (y - 1) (j : ℤ) := by
+    intro y j
+    have hpas : ∀ u : ℤ, binom y (u + 1) = binom (y - 1) u + binom (y - 1) (u + 1) := by
+      intro u
+      have h3 := (binom_properties (y - 1) 0 (u + 1)).2.2.1
+      rw [show (y - 1) + 1 = y by ring, show (u + 1) - 1 = u by ring] at h3
+      linarith [h3]
+    induction j with
+    | zero =>
+      rw [Finset.range_one, Finset.sum_singleton, pow_zero, one_mul,
+        show ((0:ℕ):ℤ) = 0 by rfl, hb0, hb0]
+      norm_num
+    | succ j ih =>
+      rw [Finset.sum_range_succ, ih]
+      rw [show ((-1 : ℚ) ^ (j + 1)) = (-1) ^ j * (-1) by ring]
+      rw [show (((j+1 : ℕ)) : ℤ) = (j : ℤ) + 1 by push_cast; ring]
+      rw [hpas (j : ℤ)]
+      ring
+  constructor
+  · rcases Nat.eq_zero_or_pos k with hk | hk
+    · subst hk
+      rw [Finset.range_zero, Finset.sum_empty, show ((0:ℕ):ℤ) - 1 = -1 by omega, hbneg,
+        mul_zero]
+    · have h := hP x (k - 1)
+      rw [Nat.sub_add_cancel hk] at h
+      convert h using 2
+      rw [Nat.cast_sub hk]
+      push_cast
+      ring
+  constructor
+  · rcases Nat.eq_zero_or_pos k with hk | hk
+    · subst hk
+      rw [Finset.range_zero, Finset.sum_empty, show ((0:ℕ):ℤ) - 1 = -1 by omega, hbneg,
+        mul_zero]
+    · have h := hP (k : ℚ) (k - 1)
+      rw [Nat.sub_add_cancel hk] at h
+      convert h using 2
+      rw [Nat.cast_sub hk]
+      push_cast
+      ring
+  · intro hk
+    have h := hP (k : ℚ) k
+    rw [h]
+    have hk1 : ((k : ℚ) - 1) = ((k - 1 : ℕ) : ℚ) := by
+      rw [Nat.cast_sub hk]; push_cast; ring
+    have hz : binom ((k : ℚ) - 1) (k : ℤ) = 0 := by
+      rw [hk1, show (k : ℤ) = ((k : ℕ) : ℤ) by rfl, binom_nat_eq_choose,
+        Nat.choose_eq_zero_of_lt (by omega)]
+      norm_num
+    rw [hz, mul_zero]
+/-- 24. Example: the convolution identity
+`∑_{i ≤ n} binom (x+i) i * binom (y+n-i) (n-i) = binom (x+y+n+1) n`. -/
+theorem binom_convolution_example (x y : ℚ) (n : ℕ) :
+    ∑ i ∈ Finset.range (n + 1), binom (x + i) i * binom (y + ((n : ℚ) - i)) ((n : ℤ) - i)
+      = binom (x + y + n + 1) n := by
+  sorry
+
+/-- 25. Example: `∑_{i < k} (-1)^i / (i+1) * binom x i = (1 - (-1)^k binom x k) / (x + 1)`
+for `x ≠ -1`, with `∑_{i < k} (-1)^i/(i+1) binom (-1) i = ∑_{j=1}^{k} 1/j`, and for a
+nonnegative integer `n`, `∑_{i ≤ n} (-1)^i/(i+1) binom n i = 1/(n+1)`. -/
+theorem binom_inv_sum_example (x : ℚ) (k : ℕ) :
+    (x = -1 → ∑ i ∈ Finset.range k, ((-1 : ℚ) ^ i) / (i + 1) * binom x i
+      = ∑ j ∈ Finset.range k, 1 / ((j : ℚ) + 1)) ∧
+    (x ≠ -1 → ∑ i ∈ Finset.range k, ((-1 : ℚ) ^ i) / (i + 1) * binom x i
+      = (1 - ((-1 : ℚ) ^ k) * binom x k) / (x + 1)) ∧
+    (∑ i ∈ Finset.range (k + 1), ((-1 : ℚ) ^ i) / (i + 1) * binom (k : ℚ) i
+      = 1 / ((k : ℚ) + 1)) := by
+  sorry
+
+/-- 26. Theorem: for positive `n`,
+`∑_{i=1}^n (-1)^(i-1)/i * binom n i = ∑_{l=1}^n 1/l`. -/
+theorem binom_harmonic (n : ℕ) (hn : 1 ≤ n) :
+    ∑ i ∈ Finset.Icc 1 n, ((-1 : ℚ) ^ (i - 1)) / (i : ℚ) * binom (n : ℚ) i
+      = ∑ l ∈ Finset.Icc 1 n, 1 / (l : ℚ) := by
+  sorry
+
+/-- 27. Theorem: the sum of the squares of the nonzero entries in row `m + 1` of the
+triangle is `binom (2m) m`. -/
+theorem binom_row_sq_sum (m : ℕ) :
+    ∑ i ∈ Finset.range (m + 1), (binom (m : ℚ) i) ^ 2 = binom (2 * m : ℚ) m := by
+  have h : (∑ i ∈ Finset.range (m + 1), (m.choose i) * (m.choose (m - i))) = (2 * m).choose m := by
+    rw [show 2 * m = m + m by ring, Nat.add_choose_eq]
+    rw [Finset.Nat.sum_antidiagonal_eq_sum_range_succ (fun a b => m.choose a * m.choose b)]
+  rw [show ∑ i ∈ Finset.range (m + 1), (binom (m : ℚ) i) ^ 2
+      = ∑ i ∈ Finset.range (m + 1), (((m.choose i) ^ 2 : ℕ) : ℚ) from
+    Finset.sum_congr rfl fun i _ => by rw [binom_nat_eq_choose]; push_cast; ring]
+  rw [show binom (2 * (m : ℚ)) (m : ℤ) = ((2 * m).choose m : ℚ) by
+    rw [show (2 * (m : ℚ)) = ((2 * m : ℕ) : ℚ) by push_cast; ring, binom_nat_eq_choose]]
+  rw [← h, ← Nat.cast_sum]
+  congr 1
+  apply Finset.sum_congr rfl
+  intro i hi
+  rw [Finset.mem_range] at hi
+  rw [pow_two, Nat.choose_symm (by omega : i ≤ m)]
+
+/-- 28. Theorem: for every positive `m`, `binom (2m) m / 2` is a positive integer. -/
+theorem binom_central_half (m : ℕ) (hm : 0 < m) :
+    ∃ z : ℕ, 0 < z ∧ binom (2 * m : ℚ) m / 2 = (z : ℚ) := by
+  rw [show binom (2 * m : ℚ) m = (((2 * m).choose m : ℕ) : ℚ) by
+    rw [show (2 * m : ℚ) = ((2 * m : ℕ) : ℚ) by push_cast; ring, binom_nat_eq_choose]]
+  have h := Nat.two_dvd_centralBinom_of_one_le hm
+  rw [Nat.centralBinom_eq_two_mul_choose] at h
+  obtain ⟨z, hz⟩ := h
+  have hpos : 0 < (2 * m).choose m := Nat.choose_pos (by omega)
+  refine ⟨z, by omega, ?_⟩
+  rw [hz]
+  push_cast
+  ring
+/-- 29. Theorem: for every `m`, `binom (2m) m / (m + 1)` is a positive integer. -/
+theorem binom_central_catalan (m : ℕ) :
+    ∃ z : ℕ, 0 < z ∧ binom (2 * m : ℚ) m / ((m : ℚ) + 1) = (z : ℚ) := by
+  rw [show binom (2 * m : ℚ) m = (((2 * m).choose m : ℕ) : ℚ) by
+    rw [show (2 * m : ℚ) = ((2 * m : ℕ) : ℚ) by push_cast; ring, binom_nat_eq_choose]]
+  obtain ⟨z, hz⟩ := Nat.succ_dvd_centralBinom m
+  rw [Nat.centralBinom_eq_two_mul_choose] at hz
+  have hpos : 0 < (2 * m).choose m := Nat.choose_pos (by omega)
+  have hzpos : 0 < z := by
+    rcases Nat.eq_zero_or_pos z with h0 | h
+    · rw [h0, mul_zero] at hz
+      omega
+    · exact h
+  refine ⟨z, hzpos, ?_⟩
+  rw [hz]
+  push_cast
+  field_simp
+
+/-- 30. Theorem: with `c m = binom (2m) m / (m + 1)`, `c (m+1) = ∑_{i ≤ m} c i * c (m-i)`. -/
+theorem catalan_recurrence (m : ℕ) :
+    binom (2 * (m + 1) : ℚ) (m + 1) / ((m : ℚ) + 2)
+      = ∑ i ∈ Finset.range (m + 1),
+          (binom (2 * i : ℚ) i / ((i : ℚ) + 1)) *
+          (binom (2 * (m - i) : ℚ) (m - i) / (((m - i) : ℚ) + 1)) := by
+  have hterm : ∀ i : ℕ, binom (2 * i : ℚ) i / ((i : ℚ) + 1) = (catalan i : ℚ) := by
+    intro i
+    rw [show binom (2 * i : ℚ) i = ((Nat.centralBinom i : ℕ) : ℚ) by
+      rw [show (2 * i : ℚ) = ((2 * i : ℕ) : ℚ) by push_cast; ring, binom_nat_eq_choose,
+        Nat.centralBinom_eq_two_mul_choose]]
+    rw [← Nat.cast_succ, catalan_eq_centralBinom_div,
+      Nat.cast_div (Nat.succ_dvd_centralBinom i) (by positivity)]
+  have hL : binom (2 * (m + 1) : ℚ) (m + 1) / ((m : ℚ) + 2) = (catalan (m + 1) : ℚ) := by
+    rw [show binom (2 * (m + 1) : ℚ) (m + 1) = ((Nat.centralBinom (m + 1) : ℕ) : ℚ) by
+      rw [show (2 * (m + 1) : ℚ) = ((2 * (m + 1) : ℕ) : ℚ) by push_cast; ring]
+      rw [show ((m : ℤ) + 1) = ((m + 1 : ℕ) : ℤ) by push_cast; ring]
+      rw [binom_nat_eq_choose, Nat.centralBinom_eq_two_mul_choose]]
+    rw [show ((m : ℚ) + 2) = (((m + 1 : ℕ)) : ℚ) + 1 by push_cast; ring,
+      ← Nat.cast_succ, catalan_eq_centralBinom_div,
+      Nat.cast_div (Nat.succ_dvd_centralBinom (m + 1)) (by positivity)]
+  rw [hL]
+  rw [show ∑ i ∈ Finset.range (m + 1),
+        (binom (2 * i : ℚ) i / ((i : ℚ) + 1))
+        * (binom (2 * (m - i) : ℚ) (m - i) / (((m - i) : ℚ) + 1))
+      = ∑ i ∈ Finset.range (m + 1), (catalan i : ℚ) * (catalan (m - i) : ℚ) by
+    apply Finset.sum_congr rfl
+    intro i hi
+    rw [Finset.mem_range] at hi
+    rw [hterm i]
+    rw [show binom (2 * (m - i) : ℚ) (m - i) / (((m - i) : ℚ) + 1)
+        = binom (2 * ((m - i : ℕ)) : ℚ) ((m - i : ℕ)) / (((m - i : ℕ) : ℚ) + 1) by
+      have hq : ((m - i : ℕ) : ℚ) = (m : ℚ) - (i : ℚ) := by
+        rw [Nat.cast_sub (by omega : i ≤ m)]
+      have hz : ((m - i : ℕ) : ℤ) = (m : ℤ) - (i : ℤ) := by
+        rw [Nat.cast_sub (by omega : i ≤ m)]
+      rw [hq, hz]]
+    rw [hterm (m - i)]]
+  rw [show ∑ i ∈ Finset.range (m + 1), (catalan i : ℚ) * (catalan (m - i) : ℚ)
+      = ((∑ i ∈ Finset.range (m + 1), catalan i * catalan (m - i) : ℕ) : ℚ) by
+    rw [Nat.cast_sum]
+    apply Finset.sum_congr rfl
+    intro i hi
+    push_cast
+    ring]
+  rw [← Finset.Nat.sum_antidiagonal_eq_sum_range_succ (fun x y => catalan x * catalan y),
+    ← catalan_succ']
+/-- 31. Theorem: `4 ^ m = ∑_{i ≤ m} binom (2i) i * binom (2(m-i)) (m-i)`. -/
+theorem four_pow_eq_sum (m : ℕ) :
+    (4 : ℚ) ^ m = ∑ i ∈ Finset.range (m + 1),
+      binom (2 * i : ℚ) i * binom (2 * (m - i) : ℚ) (m - i) := by
+  sorry
+
+/-- 32. Theorem: the hockey-stick sums `∑_{i < k} binom i n = binom k (n+1)` and
+`∑_{i < k} binom (n+i) n = binom (n+k) (n+1)`. -/
+theorem binom_hockey_stick (n k : ℕ) :
+    (∑ i ∈ Finset.range k, binom (i : ℚ) n = binom (k : ℚ) ((n : ℤ) + 1)) ∧
+    (∑ i ∈ Finset.range k, binom ((n + i : ℕ) : ℚ) n = binom ((n + k : ℕ) : ℚ) ((n : ℤ) + 1)) := by
+  constructor
+  · rw [show ∑ i ∈ Finset.range k, binom (i : ℚ) n = ∑ i ∈ Finset.range k, ((i.choose n : ℕ) : ℚ) from
+      Finset.sum_congr rfl fun i _ => binom_nat_eq_choose i n]
+    rw [← Nat.cast_sum, show ((n : ℤ) + 1) = ((n + 1 : ℕ) : ℤ) by push_cast; ring]
+    rw [binom_nat_eq_choose, Nat.cast_inj]
+    induction k with
+    | zero => simp
+    | succ k ih =>
+      rw [Finset.sum_range_succ, ih, Nat.choose_succ_succ, add_comm]
+  · rw [show ∑ i ∈ Finset.range k, binom ((n + i : ℕ) : ℚ) n
+        = ∑ i ∈ Finset.range k, (((n + i).choose n : ℕ) : ℚ) from
+      Finset.sum_congr rfl fun i _ => binom_nat_eq_choose _ _]
+    rw [show ((n : ℤ) + 1) = ((n + 1 : ℕ) : ℤ) by push_cast; ring]
+    rw [← Nat.cast_sum, binom_nat_eq_choose, Nat.cast_inj]
+    induction k with
+    | zero => rw [Finset.range_zero, Finset.sum_empty, Nat.choose_eq_zero_of_lt (by omega)]
+    | succ k ih =>
+      rw [Finset.sum_range_succ, ih, show n + (k + 1) = (n + k) + 1 by omega,
+        show (n + k) + 1 = (n + k).succ by omega, show n + 1 = n.succ by omega,
+        Nat.choose_succ_succ]
+      ring
+
+/-- 33. Theorem: the diagonal sum `∑_{j < k} binom (m+j) j = binom (m+k) (k-1)`. -/
+private lemma binom_zero (x : ℚ) : binom x 0 = 1 := by rw [binom, if_pos rfl]
+
+private lemma binom_neg_one (x : ℚ) : binom x (-1) = 0 := by
+  rw [binom, if_neg (by norm_num : (-1:ℤ) ≠ 0), if_neg (by norm_num : ¬ (0:ℤ) < -1)]
+
+theorem binom_diagonal_sum (m k : ℕ) :
+    ∑ j ∈ Finset.range k, binom ((m + j : ℕ) : ℚ) j = binom ((m + k : ℕ) : ℚ) ((k : ℤ) - 1) := by
+  induction k with
+  | zero =>
+    rw [Finset.range_zero, Finset.sum_empty, show ((0:ℕ):ℤ) - 1 = -1 by omega, binom_neg_one]
+  | succ k ih =>
+    rw [Finset.sum_range_succ, ih]
+    rcases Nat.eq_zero_or_pos k with hk | hk
+    · subst hk
+      rw [Nat.add_zero, show ((0:ℕ):ℤ) - 1 = -1 by omega, show ((1:ℕ):ℤ) - 1 = 0 by omega,
+        binom_neg_one]
+      simp [binom_zero]
+    · have hk' : ((k:ℤ) - 1) = ((k-1:ℕ):ℤ) := by omega
+      rw [show ((k+1:ℕ):ℤ) - 1 = k by omega, hk',
+        show m + (k + 1) = (m + k) + 1 by omega]
+      rw [binom_nat_eq_choose, binom_nat_eq_choose, binom_nat_eq_choose, ← Nat.cast_add]
+      congr 1
+      rw [show (m+k).choose k = (m+k).choose (k - 1 + 1) by rw [Nat.sub_add_cancel hk]]
+      rw [← Nat.choose_succ_succ' (m+k) (k-1)]
+      rw [Nat.sub_add_cancel hk]
+
+/-- 34. Theorem: the Fibonacci identity
+`∑_{i ≤ m} binom i (m-i) = ((1+√5)/2)^(m+1)/√5 - ((1-√5)/2)^(m+1)/√5`. -/
+theorem fibonacci_identity (m : ℕ) :
+    ((∑ i ∈ Finset.range (m + 1), binom (i : ℚ) ((m : ℤ) - i) : ℚ) : ℝ)
+      = (((1 + Real.sqrt 5) / 2 : ℝ) ^ (m + 1) - ((1 - Real.sqrt 5) / 2 : ℝ) ^ (m + 1))
+        / Real.sqrt 5 := by
+  have hterm : ∀ i ∈ Finset.range (m + 1), binom (i : ℚ) ((m : ℤ) - i) = (i.choose (m - i) : ℚ) := by
+    intro i hi
+    rw [Finset.mem_range] at hi
+    rcases le_or_lt i m with him | him
+    · rw [show ((m : ℤ) - (i : ℤ)) = ((m - i : ℕ) : ℤ) by rw [Nat.cast_sub him]]
+      exact binom_nat_eq_choose i (m - i)
+    · exact absurd him (by omega)
+  rw [Finset.sum_congr rfl hterm]
+  have hnat : (∑ i ∈ Finset.range (m + 1), (i.choose (m - i) : ℚ)) = (Nat.fib (m+1) : ℚ) := by
+    rw [← Finset.Nat.sum_antidiagonal_eq_sum_range_succ (fun x y => (x.choose y : ℚ)) m]
+    rw [← Nat.cast_sum, ← Nat.fib_succ_eq_sum_choose]
+  rw [hnat]
+  exact Real.coe_fib_eq (m+1)
+
+/-- 35. Theorem: `binom x k * binom k n = binom x n * binom (x-n) (k-n)`. -/
+theorem binom_mul_binom (x : ℚ) (k n : ℤ) :
+    binom x k * binom (k : ℚ) n = binom x n * binom (x - (n : ℚ)) (k - n) := by
+  have hfa : ∀ z : ℚ, ∀ t : ℕ, fa z (t : ℤ) 1 = ∏ j ∈ Finset.range t, (z - (j : ℚ)) := by
+    intro z t
+    rw [fa, if_pos (by positivity), Int.toNat_natCast]
+    induction t with
+    | zero => simp
+    | succ k ih =>
+      rw [Finset.prod_range_succ, ← ih]
+      simp
+  have hfact : ∀ t : ℕ, fa (t : ℚ) (t : ℤ) 1 = (t.factorial : ℚ) := by
+    intro t
+    rw [hfa]
+    have h1 : (∏ j ∈ Finset.range t, ((t : ℚ) - (j : ℚ)))
+        = ∏ j ∈ Finset.range t, (((j : ℚ) + 1)) := by
+      rw [← Finset.prod_range_reflect (fun j : ℕ => ((j : ℚ) + 1)) t]
+      apply Finset.prod_congr rfl
+      intro j hj
+      rw [Finset.mem_range] at hj
+      rw [show t - 1 - j = t - (j + 1) by omega, Nat.cast_sub (by omega : j + 1 ≤ t)]
+      push_cast
+      ring
+    rw [h1, show (∏ j ∈ Finset.range t, ((j : ℚ) + 1))
+        = ((∏ j ∈ Finset.range t, (j + 1) : ℕ) : ℚ) by
+      rw [Nat.cast_prod]
+      apply Finset.prod_congr rfl
+      intro j hj
+      push_cast
+      ring]
+    rw [Finset.prod_range_add_one_eq_factorial, Nat.cast_factorial]
+  have hnat : ∀ (a b c : ℕ), c ≤ b → binom (a : ℚ) (b : ℤ) * binom (b : ℚ) (c : ℤ)
+      = binom (a : ℚ) (c : ℤ) * binom ((a - c : ℕ) : ℚ) ((b - c : ℕ) : ℤ) := by
+    intro a b c hcb
+    rcases le_or_lt b a with hba | hba
+    · rw [binom_nat_eq_choose, binom_nat_eq_choose, binom_nat_eq_choose,
+        binom_nat_eq_choose]
+      rw [← Nat.cast_mul, ← Nat.cast_mul, Nat.choose_mul hba hcb]
+    · rw [binom_nat_eq_choose, binom_nat_eq_choose, binom_nat_eq_choose,
+        binom_nat_eq_choose]
+      have h1 : ((a : ℕ).choose b) = 0 := Nat.choose_eq_zero_of_lt hba
+      rw [h1]
+      rcases le_or_lt c a with hca | hca
+      · have h2 : ((a - c : ℕ).choose (b - c)) = 0 := Nat.choose_eq_zero_of_lt (by omega)
+        rw [h2]
+        ring
+      · rw [show ((a : ℕ).choose c) = 0 by exact Nat.choose_eq_zero_of_lt hca]
+        ring
+  have hbinom : ∀ (y : ℚ) (t : ℕ), 0 < t →
+      binom y (t : ℤ) = fa y (t : ℤ) 1 / (t.factorial : ℚ) := by
+    intro y t ht
+    rw [binom, if_neg (by omega : (t : ℤ) ≠ 0), if_pos (by exact_mod_cast ht),
+      show fa ((t : ℤ) : ℚ) (t : ℤ) 1 = (t.factorial : ℚ) from hfact t]
+  have hgen : ∀ (y : ℚ) (q : ℤ), q < 0 → binom y q = 0 := by
+    intro y q hq
+    rw [binom, if_neg (by omega : q ≠ 0), if_neg (by omega : ¬ (0:ℤ) < q)]
+  have hz : ∀ (a : ℕ) (q : ℤ), (a : ℤ) < q → binom (a : ℚ) q = 0 := by
+    intro a q hq
+    have hq0 : 0 < q := by omega
+    obtain ⟨qt, rfl⟩ : ∃ qt : ℕ, q = qt := ⟨q.toNat, by omega⟩
+    rw [binom, if_neg (by omega : (qt:ℤ) ≠ 0), if_pos (by omega : (0:ℤ) < qt), hfa, hfa]
+    rw [show (∏ j ∈ Finset.range qt, ((a:ℚ) - (j:ℚ))) = 0 from
+      Finset.prod_eq_zero (i := a) (Finset.mem_range.mpr (by omega)) (by ring)]
+    rw [zero_div]
+  rcases lt_trichotomy n 0 with hn | hn | hn
+  · rw [show binom (k : ℚ) n = 0 from hgen _ _ hn, mul_zero]
+    rw [show binom x n = 0 from hgen _ _ hn, zero_mul]
+  · subst hn
+    rw [show binom (k : ℚ) 0 = 1 from by rw [binom, if_pos rfl]]
+    rw [show binom x 0 = 1 from by rw [binom, if_pos rfl]]
+    rw [show k - (0:ℤ) = k by ring]
+    rw [show x - ((0:ℤ) : ℚ) = x by norm_num]
+    rw [mul_one, one_mul]
+  · rcases lt_trichotomy k 0 with hk | hk | hk
+    · rw [show binom x k = 0 from hgen _ _ hk, zero_mul]
+      rw [show binom (x - (n : ℚ)) (k - n) = 0 from hgen _ _ (by omega), mul_zero]
+    · subst hk
+      show binom x 0 * binom (↑(0:ℤ)) n = binom x n * binom (x - ↑n) (0 - n)
+      rw [show binom x 0 = 1 from by rw [binom, if_pos rfl]]
+      rw [show binom (↑(0:ℤ)) n = 0 from hz 0 n (by omega : (0:ℤ) < n)]
+      rw [show binom (x - ↑n) (0 - n) = 0 from hgen (x - ↑n) (0 - n) (by omega : (0:ℤ) - n < 0)]
+      rw [one_mul, mul_zero]
+    · rcases lt_trichotomy (k - n) 0 with hkn | hkn | hkn
+      · rw [show binom (x - (n : ℚ)) (k - n) = 0 from hgen _ _ hkn, mul_zero]
+        rw [show binom (k : ℚ) n = 0 from by
+          obtain ⟨kt, rfl⟩ : ∃ kt : ℕ, k = kt := ⟨k.toNat, by omega⟩
+          obtain ⟨nt, rfl⟩ : ∃ nt : ℕ, n = nt := ⟨n.toNat, by omega⟩
+          exact hz kt nt (by omega)]
+        rw [mul_zero]
+      · rw [show binom (x - (n : ℚ)) (k - n) = 1 from by
+            rw [show k - n = 0 by omega, binom, if_pos rfl]]
+        rw [show binom (k : ℚ) n = 1 from by
+          obtain ⟨kt, rfl⟩ : ∃ kt : ℕ, k = kt := ⟨k.toNat, by omega⟩
+          obtain ⟨nt, rfl⟩ : ∃ nt : ℕ, n = nt := ⟨n.toNat, by omega⟩
+          rw [show ((kt : ℤ) : ℚ) = (kt : ℚ) by push_cast; ring]
+          rw [binom_nat_eq_choose]
+          rw [show kt = nt by omega, Nat.choose_self]
+          norm_num]
+        rw [mul_one, mul_one]
+        rw [show binom x k = binom x n by rw [show k = n by omega]]
+      · obtain ⟨kt, rfl⟩ : ∃ kt : ℕ, k = kt := ⟨k.toNat, by omega⟩
+        obtain ⟨nt, rfl⟩ : ∃ nt : ℕ, n = nt := ⟨n.toNat, by omega⟩
+        have hkey : fa x (kt : ℤ) 1 = fa x (nt : ℤ) 1 * fa (x - (nt : ℚ)) ((kt - nt : ℕ) : ℤ) 1 := by
+          rw [hfa, hfa, hfa]
+          rw [show (∏ j ∈ Finset.range kt, (x - (j : ℚ)))
+              = ∏ j ∈ Finset.range (nt + (kt - nt)), (x - (j : ℚ)) by
+            rw [Nat.add_sub_cancel' (by omega)]]
+          rw [Finset.prod_range_add]
+          congr 1
+          apply Finset.prod_congr rfl
+          intro j hj
+          push_cast
+          ring
+        rw [show ((kt : ℤ) : ℚ) = (kt : ℚ) by push_cast; ring,
+          show ((nt : ℤ) : ℚ) = (nt : ℚ) by push_cast; ring]
+        rw [hbinom x kt (by omega)]
+        rw [hbinom (kt : ℚ) nt (by omega)]
+        rw [hbinom x nt (by omega)]
+        rw [show binom (x - (nt : ℚ)) ((kt : ℤ) - (nt : ℤ))
+            = fa (x - (nt : ℚ)) ((kt : ℤ) - (nt : ℤ)) 1 / ↑(kt - nt).factorial from by
+          rw [show ((kt : ℤ) - (nt : ℤ)) = (((kt - nt : ℕ)) : ℤ) by omega]
+          exact hbinom (x - (nt : ℚ)) (kt - nt) (by omega)]
+        rw [hkey]
+        have hfs : ((kt.factorial : ℕ) : ℚ)
+            = fa (kt : ℚ) (nt : ℤ) 1 * (((kt - nt).factorial : ℕ) : ℚ) := by
+          rw [← hfact kt, ← hfact (kt - nt), hfa, hfa, hfa]
+          rw [show (∏ j ∈ Finset.range kt, ((kt : ℚ) - (j : ℚ)))
+              = ∏ j ∈ Finset.range (nt + (kt - nt)), ((kt : ℚ) - (j : ℚ)) by
+            rw [Nat.add_sub_cancel' (by omega)]]
+          rw [Finset.prod_range_add]
+          congr 1
+          apply Finset.prod_congr rfl
+          intro j hj
+          rw [Nat.cast_sub (by omega : nt ≤ kt)]
+          push_cast
+          ring
+        have h1 : ((kt.factorial : ℕ) : ℚ) ≠ 0 := by positivity
+        have h2 : ((nt.factorial : ℕ) : ℚ) ≠ 0 := by positivity
+        have h3 : (((kt - nt).factorial : ℕ) : ℚ) ≠ 0 := by positivity
+        field_simp
+        rw [hfs]
+        rw [show (((kt - nt : ℕ)) : ℤ) = (kt : ℤ) - (nt : ℤ) by omega]
+        ring
+/-- 36. Theorem: the weighted descending diagonal sum
+`∑_{1 ≤ i ≤ m} m/i * binom i (m-i) = ((1+√5)/2)^m + ((1-√5)/2)^m`. -/
+theorem fib_weighted_diagonal (m : ℕ) (hm : 0 < m) :
+    ((∑ i ∈ Finset.Icc 1 m, (m : ℚ) / (i : ℚ) * binom (i : ℚ) ((m : ℤ) - i) : ℚ) : ℝ)
+      = ((1 + Real.sqrt 5) / 2 : ℝ) ^ m + ((1 - Real.sqrt 5) / 2 : ℝ) ^ m := by
+  sorry
+
+/-- 37. Theorem: the convolution
+`∑_{k ≤ m} binom m k * fa x (m-k) h * binom k n * fa y (k-n) h
+  = binom m n * fa (x+y) (m-n) h`. -/
+theorem fa_convolution (x y h : ℚ) (m n : ℕ) :
+    ∑ k ∈ Finset.range (m + 1),
+        binom (m : ℚ) k * fa x ((m : ℤ) - k) h * binom (k : ℚ) n * fa y ((k : ℤ) - n) h
+      = binom (m : ℚ) n * fa (x + y) ((m : ℤ) - n) h := by
+  sorry
+
+/-! ## Pascal-type matrices -/
+
+/-- Auxiliary: the lower-triangular Pascal matrix `[P]_{i,j} = binom i j`. -/
+noncomputable def Pmat (s : ℕ) : Matrix (Fin s) (Fin s) ℚ := fun i j => binom (i : ℚ) (j : ℤ)
+
+/-- Auxiliary: the signed Pascal matrix `[Q]_{i,j} = (-1)^(i-j) binom i j`. -/
+noncomputable def Qmat (s : ℕ) : Matrix (Fin s) (Fin s) ℚ :=
+  fun i j => ((-1 : ℚ) ^ ((i : ℤ) - (j : ℤ))) * binom (i : ℚ) (j : ℤ)
+
+/-- Auxiliary: the diagonal sign matrix `[D]_{i,j} = (-1)^j [1]_{i,j}`. -/
+noncomputable def Dmat (s : ℕ) : Matrix (Fin s) (Fin s) ℚ :=
+  fun i j => if i = j then (-1 : ℚ) ^ (j : ℕ) else 0
+
+/-- Auxiliary: the matrix `T(x;h;s)` with `[T]_{i,j} = binom i j * fa x (i-j) h`. -/
+noncomputable def Tmat (h : ℚ) (s : ℕ) (x : ℚ) : Matrix (Fin s) (Fin s) ℚ :=
+  fun i j => binom (i : ℚ) (j : ℤ) * fa x ((i : ℤ) - (j : ℤ)) h
+
+/-- Auxiliary: the matrix `P(s;t₀)` with `[P]_{i,j} = binom (i+t₀) j`. -/
+noncomputable def Pst (s : ℕ) (t0 : ℚ) : Matrix (Fin s) (Fin s) ℚ :=
+  fun i j => binom ((i : ℚ) + t0) (j : ℤ)
+
+/-- 38. Theorem: for `T(x;h;s)`: it is lower triangular, `det T = 1`, `T(x) T(y) = T(x+y)`,
+and `T(0) = I`. -/
+theorem Tmat_properties (h x y : ℚ) (s : ℕ) (hs : 0 < s) :
+    (∀ i j : Fin s, i < j → Tmat h s x i j = 0) ∧
+    (Tmat h s x).det = 1 ∧
+    Tmat h s x * Tmat h s y = Tmat h s (x + y) ∧
+    Tmat h s 0 = 1 := by
+  sorry
+
+/-- 39. Theorem: for `P`, `Q` and `D` as above, `P Q = Q P = 1`, `det P = det Q = 1`,
+`D D = 1` and `Q = D P D`. -/
+theorem Pmat_Qmat_Dmat (s : ℕ) (hs : 0 < s) :
+    Pmat s * Qmat s = 1 ∧ Qmat s * Pmat s = 1 ∧
+    (Pmat s).det = 1 ∧ (Qmat s).det = 1 ∧
+    Dmat s * Dmat s = 1 ∧ Qmat s = Dmat s * Pmat s * Dmat s := by
+  sorry
+
+/-- 40. Example: `[P Pᵀ]_{i,j} = binom (i+j) j`; the entries of `P Pᵀ` are again binomial
+coefficients. -/
+theorem Pmat_mul_transpose (s : ℕ) (i j : Fin s) :
+    (Pmat s * (Pmat s)ᵀ) i j = binom ((i : ℚ) + (j : ℚ)) (j : ℤ) := by
+  rw [Matrix.mul_apply]
+  simp only [Pmat, Matrix.transpose_apply]
+  rw [Finset.sum_fin_eq_sum_range]
+  have hterm : ∀ k ∈ Finset.range s,
+      binom (i : ℚ) (k : ℤ) * binom (j : ℚ) (k : ℤ)
+        = (((i : ℕ).choose k * (j : ℕ).choose k : ℕ) : ℚ) := by
+    intro k hk
+    rw [binom_nat_eq_choose, binom_nat_eq_choose, Nat.cast_mul]
+  rw [Finset.sum_congr rfl (fun k hk => by
+    rw [dif_pos (Finset.mem_range.mp hk)]
+    exact hterm k hk), ← Nat.cast_sum]
+  have hzero : ∀ k ∈ Finset.range s, k ∉ Finset.range (j + 1) →
+      (i : ℕ).choose k * (j : ℕ).choose k = 0 := by
+    intro k hk hk'
+    rw [Finset.mem_range] at hk hk'
+    have hlt : (j : ℕ) < k := by
+      simp only [Finset.mem_range, not_lt] at hk'
+      omega
+    rw [Nat.choose_eq_zero_of_lt hlt]
+    ring
+  have hj : (j : ℕ) < s := j.isLt
+  rw [← Finset.sum_subset (show Finset.range ((j : ℕ) + 1) ⊆ Finset.range s from by
+    intro k hk; rw [Finset.mem_range] at hk ⊢; omega)]
+  · rw [show binom ((i : ℚ) + (j : ℚ)) (j : ℤ)
+        = ((((i : ℕ) + (j : ℕ)).choose (j : ℕ) : ℕ) : ℚ) by
+      rw [show ((i : ℚ) + (j : ℚ)) = ((((i : ℕ) + (j : ℕ)) : ℕ) : ℚ) by push_cast; ring,
+        binom_nat_eq_choose]]
+    congr 1
+    rw [Nat.add_choose_eq (i : ℕ) (j : ℕ) (j : ℕ),
+      Finset.Nat.sum_antidiagonal_eq_sum_range_succ
+        (fun a b => (i : ℕ).choose a * (j : ℕ).choose b)]
+    apply Finset.sum_congr rfl
+    intro k hk
+    rw [Finset.mem_range] at hk
+    rw [Nat.choose_symm (by omega : k ≤ (j : ℕ))]
+  · intro k hk hk'
+    exact hzero k (by rw [Finset.mem_range] at hk ⊢; omega) hk'
+/-- 41. Example: `det (P(s;t₀)) = 1`; all entries are integers when `t₀` is an integer,
+and for `s > 1` the entries are all integers exactly when `t₀` is an integer. -/
+theorem Pst_det (s : ℕ) (t0 : ℚ) (hs : 0 < s) :
+    (Pst s t0).det = 1 ∧
+    ((∃ z : ℤ, t0 = z) → ∀ i j : Fin s, ∃ z : ℤ, Pst s t0 i j = z) ∧
+    (1 < s → ((∀ i j : Fin s, ∃ z : ℤ, Pst s t0 i j = z) ↔ ∃ z : ℤ, t0 = z)) := by
+  sorry
+
+/-- 42. Theorem: for the system `P(n+1;t₀) U = V`: if `V = 0` then `U = 0`, and if `t₀`
+and all `vᵢ` are integers then all `uᵢ` are integers. -/
+theorem Pst_linear_system (n : ℕ) (t0 : ℚ) (u v : Fin (n + 1) → ℚ)
+    (huv : Pst (n + 1) t0 *ᵥ u = v) :
+    ((∀ i, v i = 0) → ∀ i, u i = 0) ∧
+    ((∃ z : ℤ, t0 = z) → (∀ i, ∃ z : ℤ, v i = z) → ∀ i, ∃ z : ℤ, u i = z) := by
+  sorry
+
+/-! ## Newton series and finite differences -/
+
+/-- Auxiliary: the binomial polynomial `binom (x - x0) k` as an element of `ℚ[X]`. -/
+noncomputable def choosePoly (x0 : ℚ) (k : ℕ) : ℚ[X] :=
+  (∏ i ∈ Finset.range k, (X - C (x0 + (i : ℚ)))) / C ((k.factorial : ℕ) : ℚ)
+
+/-- 43. Theorem: any polynomial `f` of degree `≤ n` can be written
+`f(x) = ∑ bᵢ binom (x - x0) i`, and the coefficients are unique. -/
+theorem newton_expansion (x0 : ℚ) (n : ℕ) (f : ℚ[X]) (hf : f.natDegree ≤ n) :
+    (∃ b : ℕ → ℚ, f = ∑ i ∈ Finset.range (n + 1), C (b i) * choosePoly x0 i) ∧
+    (∀ b c : ℕ → ℚ,
+      (∀ x : ℚ, (∑ i ∈ Finset.range (n + 1), C (b i) * choosePoly x0 i).eval x
+        = (∑ i ∈ Finset.range (n + 1), C (c i) * choosePoly x0 i).eval x) →
+      ∀ i ≤ n, b i = c i) := by
+  sorry
+
+/-- 44. Theorem: if `f = ∑ bᵢ binom (x - x0) i` has degree `≤ n` and `f(x0 + i0 + i)` is an
+integer for `i = 0, …, n`, then `f(x0 + m)` is an integer for every integer `m`. -/
+theorem newton_integer_valued (x0 : ℚ) (i0 : ℤ) (n : ℕ) (b : ℕ → ℚ) (f : ℚ[X])
+    (hf : f = ∑ i ∈ Finset.range (n + 1), C (b i) * choosePoly x0 i)
+    (hdeg : f.natDegree ≤ n)
+    (hint : ∀ i ≤ n, ∃ z : ℤ, f.eval (x0 + (i0 : ℚ) + (i : ℚ)) = z) :
+    ∀ m : ℤ, ∃ z : ℤ, f.eval (x0 + (m : ℚ)) = z := by
+  sorry
+
+
+/-- 46. Definition: the difference `Δf(x) = f(x+1) - f(x)` and the `k`-th difference
+`Δ^k f` (`Δ^0 f = f`, `Δ^k f = Δ(Δ^{k-1} f)`). -/
+noncomputable def diffK (k : ℕ) (f : ℚ[X]) : ℚ[X] := (fun g : ℚ[X] => g.comp (X + 1) - g)^[k] f
+
+/-- 47. Example: the successive differences of `x^3`: `Δ(x^3) = 3x^2 + 3x + 1`,
+`Δ^2 = 6x + 6`, `Δ^3 = 6`, `Δ^4 = 0`, and `Δ^k = 0` for `k > 4`. -/
+theorem diffK_cube :
+    diffK 1 (X ^ 3) = 3 * X ^ 2 + 3 * X + 1 ∧
+    diffK 2 (X ^ 3) = 6 * X + 6 ∧
+    diffK 3 (X ^ 3) = 6 ∧
+    diffK 4 (X ^ 3) = 0 ∧
+    ∀ k : ℕ, 4 < k → diffK k (X ^ 3) = 0 := by
+  have h1 : diffK 1 (X ^ 3) = 3 * X ^ 2 + 3 * X + 1 := by
+    apply Polynomial.funext
+    intro x
+    simp only [diffK, Function.iterate_one, eval_sub, eval_comp, eval_add, eval_pow, eval_X,
+      eval_one, eval_mul, eval_ofNat]
+    ring
+  have h2 : diffK 2 (X ^ 3) = 6 * X + 6 := by
+    apply Polynomial.funext
+    intro x
+    simp only [diffK, Function.iterate_succ_apply', Function.iterate_one, Function.iterate_zero,
+      id_eq, eval_sub, eval_comp, eval_add, eval_pow, eval_X, eval_one, eval_mul, eval_ofNat]
+    ring
+  have h3 : diffK 3 (X ^ 3) = 6 := by
+    apply Polynomial.funext
+    intro x
+    simp only [diffK, Function.iterate_succ_apply', Function.iterate_one, Function.iterate_zero,
+      id_eq, eval_sub, eval_comp, eval_add, eval_pow, eval_X, eval_one, eval_mul, eval_ofNat]
+    ring
+  have h4 : diffK 4 (X ^ 3) = 0 := by
+    apply Polynomial.funext
+    intro x
+    simp only [diffK, Function.iterate_succ_apply', Function.iterate_one, Function.iterate_zero,
+      id_eq, eval_sub, eval_comp, eval_add, eval_pow, eval_X, eval_one, eval_mul, eval_ofNat,
+      eval_zero]
+    ring
+  refine ⟨h1, h2, h3, h4, ?_⟩
+  intro k hk
+  have hdiff : diffK k (X ^ 3) = (fun g : ℚ[X] => g.comp (X + 1) - g)^[k - 4] (diffK 4 (X ^ 3)) := by
+    have h : k = (k - 4) + 4 := by omega
+    conv_lhs => rw [h]
+    rw [diffK, diffK, Function.iterate_add_apply]
+  rw [hdiff, h4]
+  clear h1 h2 h3 h4 hdiff
+  induction k - 4 with
+  | zero => rfl
+  | succ t ih =>
+    rw [Function.iterate_succ_apply', ih]
+    simp
+
+/-- 48. Example: differences of binomial coefficients: `Δ binom x n = binom x (n-1)`, and
+generally `Δ^k binom x n = binom x (n-k)`. -/
+private lemma prod_comp_shift (j : ℕ) :
+    (∏ i ∈ Finset.range (j+1), ((X : ℚ[X]) - C (i : ℚ))).comp (X + 1)
+      = (X + 1) * ∏ i ∈ Finset.range j, (X - C (i : ℚ)) := by
+  rw [Finset.prod_range_succ']
+  simp only [mul_comp, prod_comp, sub_comp, X_comp, C_comp, Nat.cast_zero, sub_zero, Nat.cast_add,
+    Nat.cast_one]
+  rw [show (X : ℚ[X]) + 1 - C 0 = X + 1 by rw [map_zero]; ring]
+  have h1 : ∀ i : ℕ, ((X : ℚ[X]) + 1 - C ((i:ℚ) + 1)) = X - C (i:ℚ) := by
+    intro i
+    rw [map_add, map_one]
+    ring
+  simp only [h1]
+  rw [mul_comm]
+
+private lemma choosePoly_eq' (j : ℕ) :
+    choosePoly 0 j = C (((j.factorial : ℕ) : ℚ))⁻¹ * ∏ i ∈ Finset.range j,
+      ((X : ℚ[X]) - C (i : ℚ)) := by
+  rw [choosePoly, div_C]
+  have h : (∏ i ∈ Finset.range j, (X - C (0 + (i:ℚ)))) = ∏ i ∈ Finset.range j, (X - C (i:ℚ)) := by
+    apply Finset.prod_congr rfl
+    intro i hi
+    congr 1
+    ring
+  rw [h, mul_comm]
+
+private lemma choosePoly_diff (m : ℕ) :
+    (fun g : ℚ[X] => g.comp (X + 1) - g) (choosePoly 0 (m+1)) = choosePoly 0 m := by
+  rw [choosePoly_eq', choosePoly_eq']
+  set R := ∏ i ∈ Finset.range m, ((X : ℚ[X]) - C (i : ℚ)) with hR
+  have hfac : (∏ i ∈ Finset.range (m+1), ((X : ℚ[X]) - C (i : ℚ))) = R * (X - C (m:ℚ)) := by
+    rw [hR, Finset.prod_range_succ]
+  rw [hfac]
+  have hfac' : (∏ i ∈ Finset.range (m+1), ((X : ℚ[X]) - C (i : ℚ))) = R * (X - C (m:ℚ)) := hfac
+  show (C (((m + 1).factorial : ℕ) : ℚ)⁻¹ * (R * (X - C (m:ℚ)))).comp (X+1)
+      - C (((m + 1).factorial : ℕ) : ℚ)⁻¹ * (R * (X - C (m:ℚ))) = _
+  have hcomp : (R * (X - C (m:ℚ))).comp (X + 1) = (X + 1) * R := by
+    have hcalc : (R * (X - C (m:ℚ))).comp (X + 1)
+        = (∏ i ∈ Finset.range (m+1), ((X : ℚ[X]) - C (i : ℚ))).comp (X + 1) := by rw [hfac']
+    rw [hcalc, prod_comp_shift]
+  rw [mul_comp, C_comp, hcomp]
+  have hstep : (X + 1) * R - R * (X - C (m:ℚ)) = R * C ((m:ℚ)+1) := by
+    have h2 : (X + 1 : ℚ[X]) - (X - C (m:ℚ)) = C ((m:ℚ)+1) := by
+      rw [map_add, map_one]
+      ring
+    calc (X + 1) * R - R * (X - C (m:ℚ))
+        = R * ((X + 1) - (X - C (m:ℚ))) := by rw [mul_sub]; ring
+      _ = R * C ((m:ℚ)+1) := by rw [h2]
+  rw [show C (((m + 1).factorial : ℕ) : ℚ)⁻¹ * ((X + 1) * R) - C (((m + 1).factorial : ℕ) : ℚ)⁻¹
+      * (R * (X - C (m:ℚ)))
+      = C (((m + 1).factorial : ℕ) : ℚ)⁻¹ * ((X + 1) * R - R * (X - C (m:ℚ))) by ring]
+  rw [hstep]
+  have hc : ((m+1).factorial : ℚ)⁻¹ * ((m:ℚ)+1) = ((m.factorial : ℕ) : ℚ)⁻¹ := by
+    rw [Nat.factorial_succ, Nat.cast_mul]
+    push_cast
+    have h1 : (((m:ℕ):ℚ) + 1) ≠ 0 := by positivity
+    have h2 : ((m.factorial : ℕ) : ℚ) ≠ 0 := by exact_mod_cast Nat.factorial_ne_zero m
+    field_simp
+  rw [show C (↑(m+1).factorial : ℚ)⁻¹ * (R * C ((↑m:ℚ)+1))
+      = R * (C ((↑(m+1).factorial : ℕ) : ℚ)⁻¹ * C ((↑m:ℚ)+1)) by ring]
+  rw [← map_mul, hc]
+  rw [mul_comm]
+
+theorem diffK_choosePoly (n k : ℕ) :
+    diffK k (choosePoly 0 n) = if k ≤ n then choosePoly 0 (n - k) else 0 := by
+  induction k generalizing n with
+  | zero =>
+    rw [diffK, Function.iterate_zero, id_eq, if_pos (Nat.zero_le n), Nat.sub_zero]
+  | succ k ih =>
+    have hsucc : diffK (k+1) (choosePoly 0 n)
+        = (diffK k (choosePoly 0 n)).comp (X + 1) - diffK k (choosePoly 0 n) := by
+      rw [diffK, Function.iterate_succ_apply']
+      rfl
+    rw [hsucc]
+    rcases lt_or_ge n k with hn | hn
+    · have h0 : diffK k (choosePoly 0 n) = 0 := by
+        rw [ih]
+        rw [if_neg (by omega)]
+      rw [h0]
+      rw [show ((0 : ℚ[X]).comp (X + 1) - 0) = 0 by simp]
+      rw [if_neg (by omega)]
+    · rw [ih, if_pos (by omega : k ≤ n)]
+      rcases Nat.eq_or_lt_of_le hn with hnk | hnk
+      · subst hnk
+        rw [Nat.sub_self]
+        have h0 : choosePoly 0 0 = 1 := by rw [choosePoly_eq']; simp
+        rw [h0]
+        rw [show comp (1 : ℚ[X]) (X + 1) - 1 = 0 by
+          rw [one_comp, sub_self]]
+        rw [if_neg (by omega)]
+      · rw [show n - k = (n - k - 1) + 1 by omega]
+        rw [show ∀ m : ℕ, (choosePoly 0 (m+1)).comp (X + 1) - choosePoly 0 (m+1) = choosePoly 0 m
+          from fun m => choosePoly_diff m]
+        rw [if_pos (by omega : k + 1 ≤ n)]
+        rw [show n - k - 1 = n - (k + 1) by omega]
+
+
+private lemma diffK_succ' (k : ℕ) (f : ℚ[X]) : diffK (k+1) f = (diffK k f).comp (X + 1) - diffK k f := by
+  rw [diffK, Function.iterate_succ_apply']
+  rfl
+
+private lemma diffK_zero (k : ℕ) : diffK k (0 : ℚ[X]) = 0 := by
+  induction k with
+  | zero => rfl
+  | succ k ih =>
+    rw [diffK_succ', ih]
+    simp
+
+private lemma diffK_add' (k : ℕ) (f g : ℚ[X]) : diffK k (f + g) = diffK k f + diffK k g := by
+  induction k with
+  | zero => rfl
+  | succ k ih =>
+    rw [diffK_succ', ih, diffK_succ', diffK_succ', add_comp]
+    abel
+
+private lemma diffK_C_mul (k : ℕ) (c : ℚ) (f : ℚ[X]) : diffK k (C c * f) = C c * diffK k f := by
+  induction k with
+  | zero => rfl
+  | succ k ih =>
+    rw [diffK_succ', ih, diffK_succ']
+    rw [mul_comp, C_comp, ← mul_sub]
+
+private lemma diffK_sum' (k : ℕ) (s : Finset ℕ) (f : ℕ → ℚ[X]) :
+    diffK k (∑ i ∈ s, f i) = ∑ i ∈ s, diffK k (f i) := by
+  induction s using Finset.induction with
+  | empty => rw [Finset.sum_empty, Finset.sum_empty]; exact diffK_zero k
+  | insert a s ha ih =>
+    rw [Finset.sum_insert ha, Finset.sum_insert ha, diffK_add', ih]
+/-- 49. Example: differences of `f = ∑ bᵢ binom x i`: `Δ^k f = ∑_{k ≤ i ≤ n} bᵢ binom x (i-k)`
+for `k ≤ n`, and `0` for `k > n`. -/
+theorem diffK_newton_series (n : ℕ) (b : ℕ → ℚ) (k : ℕ) :
+    (let f : ℚ[X] := ∑ i ∈ Finset.range (n + 1), C (b i) * choosePoly 0 i
+     (k ≤ n → diffK k f
+        = ∑ i ∈ Finset.range (n + 1), if k ≤ i then C (b i) * choosePoly 0 (i - k) else 0) ∧
+    (n < k → diffK k f = 0)) := by
+  dsimp only
+  constructor
+  · intro hk
+    rw [diffK_sum']
+    apply Finset.sum_congr rfl
+    intro i hi
+    rw [Finset.mem_range] at hi
+    rw [diffK_C_mul]
+    by_cases hki : k ≤ i
+    · rw [if_pos hki]
+      rw [show diffK k (choosePoly 0 i) = choosePoly 0 (i - k) from by
+        rw [diffK_choosePoly, if_pos hki]]
+    · rw [if_neg hki]
+      rw [show diffK k (choosePoly 0 i) = 0 from by
+        rw [diffK_choosePoly, if_neg hki]]
+      rw [mul_zero]
+  · intro hnk
+    rw [diffK_sum']
+    apply Finset.sum_eq_zero
+    intro i hi
+    rw [Finset.mem_range] at hi
+    rw [diffK_C_mul]
+    rw [show diffK k (choosePoly 0 i) = 0 from by
+      rw [diffK_choosePoly, if_neg (by omega)]]
+    rw [mul_zero]
+
+/-- 50. Theorem: `Δ^k f(x) = ∑_{i ≤ k} (-1)^i binom k i f(x + k - i)`. -/
+theorem diffK_formula (f : ℚ[X]) (k : ℕ) :
+    diffK k f = ∑ i ∈ Finset.range (k + 1),
+      C (((-1 : ℚ) ^ i) * (Nat.choose k i : ℚ)) * f.comp (X + C ((k - i : ℕ) : ℚ)) := by
+  sorry
+
+/-- 51. Theorem (Newton's formula): if `f` has degree `≤ n`, then
+`f(x) = f(0) binom x 0 + Δf(0) binom x 1 + … + Δ^n f(0) binom x n`. -/
+theorem newton_formula (n : ℕ) (f : ℚ[X]) (hf : f.natDegree ≤ n) :
+    f = ∑ i ∈ Finset.range (n + 1), C ((diffK i f).eval 0) * choosePoly 0 i := by
+  sorry
+
+/-- 52. Example: `∑_{i<m} (a-i)(b-i) = a b binom m 1 + (1-a-b) binom m 2 + 2 binom m 3`;
+for `a = b = n` and `m = n+1` this gives `∑ (n-i)^2 = n(n+1)(2n+1)/6`. -/
+theorem sum_quadratic_example (a b : ℚ) (m : ℕ) :
+    (∑ i ∈ Finset.range m, (a - i) * (b - i)
+      = a * b * binom (m : ℚ) 1 + (1 - a - b) * binom (m : ℚ) 2 + 2 * binom (m : ℚ) 3) ∧
+    (∑ i ∈ Finset.range (m + 1), ((m : ℚ) - i) ^ 2
+      = (m : ℚ) * ((m : ℚ) + 1) * (2 * (m : ℚ) + 1) / 6) := by
+  have hc1 : ∀ t : ℕ, binom (t : ℚ) 1 = (t : ℚ) := by
+    intro t
+    rw [binom, if_neg (by norm_num : (1:ℤ) ≠ 0), if_pos (by norm_num : (0:ℤ) < 1)]
+    norm_num [fa, Int.toNat]
+  have hc2 : ∀ t : ℕ, binom (t : ℚ) 2 = (t : ℚ) * ((t : ℚ) - 1) / 2 := by
+    intro t
+    rw [binom, if_neg (by norm_num : (2:ℤ) ≠ 0), if_pos (by norm_num : (0:ℤ) < 2)]
+    norm_num [fa, Int.toNat]
+  have hc3 : ∀ t : ℕ, binom (t : ℚ) 3 = (t : ℚ) * ((t : ℚ) - 1) * ((t : ℚ) - 2) / 6 := by
+    intro t
+    rw [binom, if_neg (by norm_num : (3:ℤ) ≠ 0), if_pos (by norm_num : (0:ℤ) < 3)]
+    norm_num [fa, Int.toNat]
+  constructor
+  · induction m with
+    | zero => norm_num [binom, fa, Int.toNat]
+    | succ m ih =>
+      rw [Finset.sum_range_succ, ih, hc1, hc2, hc3]
+      have h1 : binom (((m + 1 : ℕ)) : ℚ) 1 = binom (m : ℚ) 1 + 1 := by
+        rw [hc1, hc1]; push_cast; ring
+      have h2 : binom (((m + 1 : ℕ)) : ℚ) 2 = binom (m : ℚ) 2 + binom (m : ℚ) 1 := by
+        rw [hc2, hc2, hc1]; push_cast; ring
+      have h3 : binom (((m + 1 : ℕ)) : ℚ) 3 = binom (m : ℚ) 3 + binom (m : ℚ) 2 := by
+        rw [hc3, hc3, hc2]; push_cast; ring
+      rw [h1, h2, h3, hc1, hc2, hc3]
+      ring
+  · have hsq : ∀ t : ℕ, (∑ j ∈ Finset.range t, (j : ℚ) ^ 2)
+        = (t : ℚ) * ((t : ℚ) - 1) * (2 * (t : ℚ) - 1) / 6 := by
+      intro t
+      induction t with
+      | zero => simp
+      | succ t ih =>
+        rw [Finset.sum_range_succ, ih]
+        push_cast
+        ring
+    rw [show ∑ i ∈ Finset.range (m + 1), ((m : ℚ) - i) ^ 2
+        = ∑ j ∈ Finset.range (m + 1), (j : ℚ) ^ 2 from by
+      rw [← Finset.sum_range_reflect (fun j : ℕ => (j : ℚ) ^ 2) (m + 1)]
+      apply Finset.sum_congr rfl
+      intro i hi
+      rw [Finset.mem_range] at hi
+      have hle : i ≤ m := by omega
+      have hcast : ((m + 1 - 1 - i : ℕ) : ℚ) = (m : ℚ) - (i : ℚ) := by
+        rw [show m + 1 - 1 - i = m - i by omega, Nat.cast_sub hle]
+      rw [hcast]]
+    rw [hsq]
+    push_cast
+    ring_nf
+/-- 53. Theorem: if `f(x) = ∑ aᵢ x^i` has degree `≤ n` and vanishes at `n+1` distinct
+points `x₀, …, xₙ`, then all `aᵢ = 0`. -/
+theorem poly_eq_zero_of_roots (n : ℕ) (a : ℕ → ℚ) (xs : Fin (n + 1) → ℚ)
+    (hxs : Function.Injective xs)
+    (hroot : ∀ i : Fin (n + 1), (∑ j ∈ Finset.range (n + 1), a j * (xs i) ^ j) = 0) :
+    ∀ j ∈ Finset.range (n + 1), a j = 0 := by
+  set p : ℚ[X] := ∑ j ∈ Finset.range (n + 1), C (a j) * X ^ j with hp
+  have hdeg : p.natDegree ≤ n := by
+    refine le_trans (natDegree_sum_le _ _) ?_
+    rw [Finset.fold_max_le]
+    constructor
+    · exact Nat.zero_le n
+    · intro j hj
+      rw [Function.comp_apply]
+      refine le_trans (natDegree_C_mul_le _ _) ?_
+      rw [natDegree_X_pow]
+      exact Nat.lt_succ_iff.mp (Finset.mem_range.mp hj)
+  have hroot' : ∀ i : Fin (n + 1), eval (xs i) p = 0 := by
+    intro i
+    rw [hp, eval_finset_sum]
+    simp only [eval_mul, eval_C, eval_pow, eval_X]
+    exact hroot i
+  have hzero : p = 0 :=
+    eq_zero_of_natDegree_lt_card_of_eval_eq_zero p hxs hroot' (by
+      rw [Fintype.card_fin]
+      exact lt_of_le_of_lt hdeg (Nat.lt_succ_self n))
+  intro j hj
+  have hcoeff : p.coeff j = 0 := by rw [hzero]; simp
+  rw [hp, finset_sum_coeff] at hcoeff
+  simp only [coeff_C_mul, coeff_X_pow] at hcoeff
+  rw [Finset.sum_congr rfl ?_] at hcoeff
+  · rw [Finset.sum_ite_eq (Finset.range (n + 1)) j a, if_pos hj] at hcoeff
+    exact hcoeff
+  · intro x hx
+    by_cases hxj : j = x
+    · simp [hxj]
+    · simp [hxj]
+
+/-- 54. Theorem: if `f(x) = ∑ aᵢ x^i`, `g(x) = ∑ bᵢ x^i` with `n ≥ m ≥ 0` agree at `n+1`
+distinct points, then `aᵢ = bᵢ` for `i ≤ m` and `aᵢ = 0` for `m < i ≤ n`. -/
+theorem poly_eq_of_values (n m : ℕ) (hmn : m ≤ n) (a b : ℕ → ℚ) (xs : Fin (n + 1) → ℚ)
+    (hxs : Function.Injective xs)
+    (h : ∀ i : Fin (n + 1), (∑ j ∈ Finset.range (n + 1), a j * (xs i) ^ j)
+      = (∑ j ∈ Finset.range (m + 1), b j * (xs i) ^ j)) :
+    (∀ i ∈ Finset.range (m + 1), a i = b i) ∧
+    (∀ i ∈ Finset.range (n + 1), m < i → a i = 0) := by
+  set c : ℕ → ℚ := fun j => if j ∈ Finset.range (m + 1) then a j - b j else a j with hc
+  have hroot : ∀ i : Fin (n + 1), (∑ j ∈ Finset.range (n + 1), c j * (xs i) ^ j) = 0 := by
+    intro i
+    have hsum : (∑ j ∈ Finset.range (n + 1), c j * (xs i) ^ j)
+        = (∑ j ∈ Finset.range (n + 1), a j * (xs i) ^ j)
+          - (∑ j ∈ Finset.range (m + 1), b j * (xs i) ^ j) := by
+      have h1 : (∑ j ∈ Finset.range (m + 1), b j * (xs i) ^ j)
+          = ∑ j ∈ Finset.range (n + 1), if j ∈ Finset.range (m + 1)
+              then b j * (xs i) ^ j else 0 := by
+        rw [Finset.sum_ite_mem,
+          Finset.inter_eq_right.mpr (Finset.range_subset.mpr (by omega))]
+      have hmain : ∀ j ∈ Finset.range (n + 1), c j * (xs i) ^ j
+          = a j * (xs i) ^ j
+            - (if j ∈ Finset.range (m + 1) then b j * (xs i) ^ j else 0) := by
+        intro j hj
+        by_cases hjm : j ∈ Finset.range (m + 1)
+        · simp only [hc, hjm, if_true]; ring
+        · simp only [hc, hjm, if_false]; ring
+      calc (∑ j ∈ Finset.range (n + 1), c j * (xs i) ^ j)
+          = ∑ j ∈ Finset.range (n + 1), (a j * (xs i) ^ j
+              - (if j ∈ Finset.range (m + 1) then b j * (xs i) ^ j else 0)) :=
+            Finset.sum_congr rfl hmain
+        _ = (∑ j ∈ Finset.range (n + 1), a j * (xs i) ^ j)
+              - (∑ j ∈ Finset.range (n + 1), if j ∈ Finset.range (m + 1)
+                  then b j * (xs i) ^ j else 0) := Finset.sum_sub_distrib
+        _ = (∑ j ∈ Finset.range (n + 1), a j * (xs i) ^ j)
+              - (∑ j ∈ Finset.range (m + 1), b j * (xs i) ^ j) := by rw [h1]
+    rw [hsum, h i, sub_self]
+  constructor
+  · intro i hi
+    have hi' : i ∈ Finset.range (n + 1) := by
+      rw [Finset.mem_range] at hi ⊢; omega
+    have hci := poly_eq_zero_of_roots n c xs hxs hroot i hi'
+    rw [hc] at hci
+    simp [hi] at hci
+    linarith
+  · intro i hi hmi
+    have hci := poly_eq_zero_of_roots n c xs hxs hroot i hi
+    rw [hc] at hci
+    have hnot : i ∉ Finset.range (m + 1) := by
+      rw [Finset.mem_range]; omega
+    simp [hnot] at hci
+    exact hci
+
+/-- 55. Theorem: `∑_{i ≤ m} (-1)^i binom x i binom x (m-i)` equals
+`(-1)^(m/2) binom x (m/2)` for even `m` and `0` for odd `m`. -/
+theorem binom_alternating_sq (x : ℚ) (m : ℕ) :
+    (Even m → (∑ i ∈ Finset.range (m + 1), ((-1 : ℚ) ^ i) * binom x i * binom x ((m : ℤ) - i))
+      = ((-1 : ℚ) ^ (m / 2)) * binom x (m / 2)) ∧
+    (Odd m → (∑ i ∈ Finset.range (m + 1), ((-1 : ℚ) ^ i) * binom x i * binom x ((m : ℤ) - i))
+      = 0) := by
+  sorry
+
+/-- 45. Theorem: summation of Newton series: for `g = ∑ bᵢ binom (x - x0) (i+1)`,
+`g(x+1) - g(x) = f(x)` and `∑_{i < m} f(i) = g(m) - g(0)`. -/
+theorem newton_series_sum (x0 : ℚ) (n : ℕ) (b : ℕ → ℚ) :
+    (let f : ℚ[X] := ∑ i ∈ Finset.range (n + 1), C (b i) * choosePoly x0 i
+     let g : ℚ[X] := ∑ i ∈ Finset.range (n + 1), C (b i) * choosePoly x0 (i + 1)
+     g.comp (X + 1) - g = f ∧
+     ∀ m : ℕ, (∑ i ∈ Finset.range m, f.eval (i : ℚ)) = g.eval (m : ℚ) - g.eval 0) := by
+  dsimp only
+  have hcomp : ∀ k : ℕ, choosePoly x0 k = (choosePoly 0 k).comp (X - C x0) := by
+    intro k
+    have hprod : (∏ i ∈ Finset.range k, ((X : ℚ[X]) - C (x0 + (i : ℚ))))
+        = (∏ i ∈ Finset.range k, ((X : ℚ[X]) - C (i : ℚ))).comp (X - C x0) := by
+      rw [prod_comp]
+      apply Finset.prod_congr rfl
+      intro i hi
+      rw [sub_comp, X_comp, C_comp]
+      rw [map_add]
+      ring
+    have hpoly : (∏ i ∈ Finset.range k, ((X : ℚ[X]) - C (i : ℚ))) = ∏ i ∈ Finset.range k,
+        ((X : ℚ[X]) - C (0 + (i : ℚ))) := by
+      apply Finset.prod_congr rfl
+      intro i hi
+      rw [zero_add]
+    have hmain := hprod
+    rw [hpoly] at hmain
+    rw [choosePoly, choosePoly, hmain, div_C, div_C, mul_comp, C_comp]
+  have hdiff : ∀ k : ℕ,
+      (choosePoly x0 (k + 1)).comp (X + 1) - choosePoly x0 (k + 1) = choosePoly x0 k := by
+    intro k
+    rw [hcomp (k + 1), hcomp k]
+    have hY1 : (X - C x0 : ℚ[X]).comp (X + 1) = (X + 1).comp (X - C x0) := by
+      rw [sub_comp, X_comp, C_comp, add_comp, X_comp, one_comp]
+      ring
+    calc ((choosePoly 0 (k + 1)).comp (X - C x0)).comp (X + 1)
+          - (choosePoly 0 (k + 1)).comp (X - C x0)
+        = (choosePoly 0 (k + 1)).comp ((X - C x0).comp (X + 1))
+          - (choosePoly 0 (k + 1)).comp (X - C x0) := by rw [comp_assoc]
+      _ = (choosePoly 0 (k + 1)).comp ((X + 1).comp (X - C x0))
+          - (choosePoly 0 (k + 1)).comp (X - C x0) := by rw [hY1]
+      _ = ((choosePoly 0 (k + 1)).comp (X + 1)).comp (X - C x0)
+          - (choosePoly 0 (k + 1)).comp (X - C x0) := by rw [← comp_assoc]
+      _ = ((choosePoly 0 (k + 1)).comp (X + 1) - choosePoly 0 (k + 1)).comp (X - C x0) := by
+            rw [← sub_comp]
+      _ = (choosePoly 0 k).comp (X - C x0) :=
+            congrArg (fun p => p.comp (X - C x0)) (choosePoly_diff k)
+  have hfg : (∑ i ∈ Finset.range (n + 1), C (b i) * choosePoly x0 (i + 1)).comp (X + 1)
+      - (∑ i ∈ Finset.range (n + 1), C (b i) * choosePoly x0 (i + 1))
+      = ∑ i ∈ Finset.range (n + 1), C (b i) * choosePoly x0 i := by
+    have hsum : ∀ s : Finset ℕ,
+        (∑ i ∈ s, C (b i) * choosePoly x0 (i + 1)).comp (X + 1)
+        = ∑ i ∈ s, (C (b i) * choosePoly x0 (i + 1)).comp (X + 1) := by
+      intro s
+      induction s using Finset.induction with
+      | empty => simp
+      | insert a s ha ih =>
+        rw [Finset.sum_insert ha, Finset.sum_insert ha, add_comp, ih]
+    rw [hsum, ← Finset.sum_sub_distrib]
+    apply Finset.sum_congr rfl
+    intro i hi
+    rw [mul_comp, C_comp, ← mul_sub, hdiff i]
+  refine ⟨hfg, ?_⟩
+  intro m
+  induction m with
+  | zero => simp
+  | succ m ih =>
+    rw [Finset.sum_range_succ, ih]
+    have hfm : (∑ i ∈ Finset.range (n + 1), C (b i) * choosePoly x0 i).eval (m : ℚ)
+        = (∑ i ∈ Finset.range (n + 1), C (b i) * choosePoly x0 (i + 1)).eval ((m : ℚ) + 1)
+          - (∑ i ∈ Finset.range (n + 1), C (b i) * choosePoly x0 (i + 1)).eval (m : ℚ) := by
+      have h := congrArg (fun p : ℚ[X] => p.eval (m : ℚ)) hfg
+      simp only [eval_sub, eval_comp, eval_add, eval_X, eval_one] at h
+      exact h.symm
+    rw [hfm]
+    push_cast
+    ring
+
+end Det

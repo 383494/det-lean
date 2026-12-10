@@ -1,0 +1,15 @@
+name = "detLean"
+version = "0.1.0"
+defaultTargets = ["DetLean"]
+
+[leanOptions]
+autoImplicit = false
+pp.unicode.fun = true
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+path = ".lake/packages/mathlib"
+
+[[lean_lib]]
+name = "DetLean"

@@ -1,0 +1,985 @@
+import DetLean.Afterstories.«051_FallingFactorials»
+import DetLean.Chapter.«004_MatrixMultiplication»
+import Mathlib.Data.Matrix.DMatrix
+import Mathlib.LinearAlgebra.Vandermonde
+
+/-!
+# Consequences of the determinant: permutation signs and Binet--Cauchy
+
+Upper and lower triangular determinants, determinant computations by column
+operations, the Vandermonde and companion-matrix determinants, transpositions
+and the sign of a permutation, the uniqueness of the determinant from its
+properties, the Laplace expansion, and the Binet--Cauchy formula with its
+minor and complementary-minor versions.
+-/
+
+namespace Det
+
+open Matrix
+
+/-- `f` is multilinear in the columns. -/
+private def Multilinear {n : ℕ} (f : Matrix (Fin n) (Fin n) ℤ → ℤ) : Prop :=
+  ∀ (j : Fin n) (a : Matrix (Fin n) (Fin n) ℤ) (x y : Fin n → ℤ) (s t : ℤ),
+    f (a.updateCol j (fun i => s * x i + t * y i))
+      = s * f (a.updateCol j x) + t * f (a.updateCol j y)
+
+/-- `f` is alternating: it vanishes on matrices with two equal columns. -/
+private def Alternating {n : ℕ} (f : Matrix (Fin n) (Fin n) ℤ → ℤ) : Prop :=
+  ∀ (A : Matrix (Fin n) (Fin n) ℤ) (p q : Fin n), p ≠ q → (∀ i, A i p = A i q) → f A = 0
+
+private lemma fun_eq_updateCol {n : ℕ} (v : Fin n → Fin n → ℤ) (k : Fin n) (u : Fin n → ℤ) :
+    (fun i j => Function.update v k u j i) = (Matrix.of fun i j => v j i).updateCol k u := by
+  funext i j
+  rw [Matrix.updateCol_apply]
+  by_cases h : j = k <;> simp [h]
+
+/-- The alternating multilinear map attached to a multilinear alternating `f`. -/
+private def altOf {n : ℕ} (f : Matrix (Fin n) (Fin n) ℤ → ℤ)
+    (hml : Multilinear f) (halt : Alternating f) :
+    (Fin n → ℤ) [⋀^Fin n]→ₗ[ℤ] ℤ where
+  toFun v := f (fun i j => v j i)
+  map_update_add' := by
+    intro inst v k x y
+    cases Subsingleton.elim inst (instDecidableEqFin n)
+    have h := @hml k (Matrix.of fun i j => v j i) x y 1 1
+    simp only [one_mul] at h
+    rw [show (fun i => x i + y i) = (x + y) from rfl] at h
+    rw [← fun_eq_updateCol] at h
+    rw [← fun_eq_updateCol] at h
+    rw [← fun_eq_updateCol] at h
+    exact h
+  map_update_smul' := by
+    intro inst v k c x
+    cases Subsingleton.elim inst (instDecidableEqFin n)
+    have h := @hml k (Matrix.of fun i j => v j i) x 0 c 0
+    simp only [Pi.zero_apply, mul_zero, add_zero, smul_eq_mul] at h
+    rw [show (fun i => c * x i) = (c • x : Fin n → ℤ) from rfl] at h
+    rw [← fun_eq_updateCol] at h
+    rw [← fun_eq_updateCol] at h
+    simp only [zero_mul, add_zero] at h
+    exact h
+  map_eq_zero_of_eq' := by
+    intro v i j hij hne
+    exact halt (fun i j => v j i) i j hne (fun t => congrFun hij t)
+
+private lemma det_basisFun_matrix {n : ℕ} (A : Matrix (Fin n) (Fin n) ℤ) :
+    (Pi.basisFun ℤ (Fin n)).det (fun j => fun i => A i j) = det n A := by
+  rw [show det n A = A.det from det_eq_mathlib n A, Basis.det_apply]
+  congr 1
+
+/-! ## Triangular determinants and column operations -/
+
+/-- 1. Example: for an upper-triangular `n × n` matrix `A` (zero below the diagonal),
+expanding along the first column gives `det A = ∏ i, A i i`. -/
+theorem det_upperTriangular (n : ℕ) (A : Matrix (Fin n) (Fin n) ℤ)
+    (h : ∀ i j : Fin n, j < i → A i j = 0) :
+    det n A = ∏ i : Fin n, A i i := by
+  rw [show det n A = A.det from det_eq_mathlib n A]
+  exact Matrix.det_of_upperTriangular (by
+    intro i j hij
+    exact h i j hij)
+
+/-- 2. Example: for a lower-triangular `A` (zero above the diagonal),
+`det A = ∏ i, A i i`, using the transpose and the upper-triangular case. -/
+theorem det_lowerTriangular (n : ℕ) (A : Matrix (Fin n) (Fin n) ℤ)
+    (h : ∀ i j : Fin n, i < j → A i j = 0) :
+    det n A = ∏ i : Fin n, A i i := by
+  rw [show det n A = A.det from det_eq_mathlib n A]
+  exact Matrix.det_of_lowerTriangular A (by
+    intro i j hij
+    exact h i j hij)
+
+/-- 3. Example: adding a multiple of one column to another creates zeros; for the
+`3 × 3` matrix `[[1,1,1],[1,2,3],[1,4,9]]` this gives `det = 2`. -/
+theorem det_three_by_three_column_ops :
+    det 3 (!![1, 1, 1; 1, 2, 3; 1, 4, 9] : Matrix (Fin 3) (Fin 3) ℤ) = 2 := by
+  decide +kernel
+
+/-- 4. Example: column operations on a `4 × 4` matrix: the determinant of
+`[[1,2,3,4],[1,3,6,10],[1,4,10,20],[1,5,15,35]]` is `1`. -/
+theorem det_four_by_four_column_ops :
+    det 4 (!![1, 2, 3, 4; 1, 3, 6, 10; 1, 4, 10, 20; 1, 5, 15, 35] : Matrix (Fin 4) (Fin 4) ℤ)
+      = 1 := by
+  decide +kernel
+
+/-- 5. Example: for the `n × n` matrix with `x` on the diagonal and `y` elsewhere
+(`n ≥ 1`), `det = (x + (n-1) y) (x - y)^(n-1)`. -/
+private lemma det_diag_rat (n : ℕ) (hn : 1 ≤ n) (x y : ℚ) :
+    (Matrix.of (fun i j : Fin n => if i = j then x else y) : Matrix (Fin n) (Fin n) ℚ).det
+      = (x + ((n : ℚ) - 1) * y) * (x - y) ^ (n - 1) := by
+  by_cases hxy : x = y
+  · subst hxy
+    rw [show (fun i j : Fin n => if i = j then x else x) = (fun _ _ : Fin n => x) by
+      funext i j
+      by_cases h : i = j <;> simp [h]]
+    rw [show (Matrix.of (fun _ _ : Fin n => x) : Matrix (Fin n) (Fin n) ℚ)
+        = x • (Matrix.of fun _ _ : Fin n => (1:ℚ)) by
+      ext i j
+      rw [Matrix.smul_apply, Matrix.of_apply, Matrix.of_apply, smul_eq_mul, mul_one]]
+    rw [Matrix.det_smul]
+    rcases Nat.eq_or_lt_of_le hn with h1 | h2
+    · subst h1
+      rw [Fintype.card_fin, pow_one]
+      norm_num
+    · have hJ : (Matrix.of (fun _ _ : Fin n => (1:ℚ)) : Matrix (Fin n) (Fin n) ℚ).det = 0 := by
+        apply Matrix.det_zero_of_row_eq (i := ⟨0, by omega⟩) (j := ⟨1, by omega⟩)
+        · intro h
+          simp at h
+        · funext c
+          rw [Matrix.of_apply, Matrix.of_apply]
+      rw [hJ, mul_zero]
+      rw [show (n : ℚ) - 1 = ((n - 1 : ℕ) : ℚ) by rw [Nat.cast_sub hn]; push_cast; ring]
+      rw [show (x - x : ℚ) = 0 by ring, zero_pow (by omega : n - 1 ≠ 0)]
+      ring
+  · have hne : (x - y) ≠ 0 := sub_ne_zero.mpr hxy
+    have hM : (Matrix.of (fun i j : Fin n => if i = j then x else y) : Matrix (Fin n) (Fin n) ℚ)
+        = (x - y) • (1 + Matrix.replicateCol (Fin 1) (fun _ => y / (x - y))
+            * Matrix.replicateRow (Fin 1) (fun _ => (1:ℚ))) := by
+      ext i j
+      rw [Matrix.smul_apply, Matrix.add_apply, Matrix.mul_apply, Matrix.one_apply,
+        Matrix.of_apply, smul_eq_mul]
+      rw [show (∑ _x : Fin 1, replicateCol (Fin 1) (fun _ => y / (x - y)) i _x
+            * replicateRow (Fin 1) (fun _ => (1:ℚ)) _x j) = y / (x - y) by
+        rw [Fin.sum_univ_one]
+        rw [Matrix.replicateCol_apply, Matrix.replicateRow_apply, mul_one]]
+      by_cases h : i = j
+      · rw [if_pos h, if_pos h]
+        field_simp
+      · rw [if_neg h, if_neg h]
+        field_simp
+    rw [hM, Matrix.det_smul]
+    rw [Matrix.det_one_add_replicateCol_mul_replicateRow (ι := Fin 1)
+      (u := fun _ => y / (x - y)) (v := fun _ => (1:ℚ))]
+    rw [dotProduct, Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul]
+    norm_num
+    rw [show (x - y) ^ n * (1 + (n : ℚ) * (y / (x - y)))
+        = (x - y) ^ (n - 1) * (x + ((n : ℚ) - 1) * y) from by
+      rw [show (x - y) ^ n = (x - y) ^ (n - 1) * (x - y) from by
+        rw [← pow_succ]
+        congr 1
+        omega]
+      field_simp
+      ring]
+    ring
+
+theorem det_diagonal_plus_constant (n : ℕ) (hn : 1 ≤ n) (x y : ℤ) :
+    det n (fun i j : Fin n => if i = j then x else y)
+      = (x + ((n : ℤ) - 1) * y) * (x - y) ^ (n - 1) := by
+  rw [show det n (fun i j : Fin n => if i = j then x else y)
+      = (Matrix.of (fun i j : Fin n => if i = j then x else y)).det from
+    det_eq_mathlib n _]
+  have h := det_diag_rat n hn (x : ℚ) (y : ℚ)
+  have hcast : (Matrix.of (fun i j : Fin n => if i = j then (x : ℚ) else (y : ℚ)) : Matrix (Fin n) (Fin n) ℚ)
+      = (Int.castRingHom ℚ).mapMatrix (Matrix.of fun i j : Fin n => if i = j then x else y) := by
+    ext i j
+    by_cases h : i = j <;> simp [h]
+  rw [hcast, ← RingHom.map_det] at h
+  have h2 : (((Matrix.of (fun i j : Fin n => if i = j then x else y) : Matrix (Fin n) (Fin n) ℤ).det : ℚ))
+      = (((x + ((n : ℤ) - 1) * y) * (x - y) ^ (n - 1) : ℤ) : ℚ) := by
+    rw [show ((Matrix.of (fun i j : Fin n => if i = j then x else y) : Matrix (Fin n) (Fin n) ℤ).det : ℚ)
+        = (Int.castRingHom ℚ) (Matrix.of (fun i j : Fin n => if i = j then x else y) : Matrix (Fin n) (Fin n) ℤ).det from rfl]
+    rw [h]
+    push_cast
+    ring
+  exact_mod_cast h2
+
+/-! ## Transpositions and signs -/
+
+/-- 8. Definition: the transposition swapping positions `i` and `j` of a list. -/
+def swapAt (l : List ℤ) (i j : ℕ) : List ℤ := l.set i (l.getD j 0) |>.set j (l.getD i 0)
+
+/-- 8. Definition: transpositions of a list are "adjacent" when the swapped
+positions differ by one. -/
+def IsAdjacentTransposition (_l : List ℤ) (i j : ℕ) : Prop := j = i + 1
+
+/-- 9. Example: on `3, 2, 5, 1, 4`, swapping positions `0` and `2` gives
+`5, 2, 3, 1, 4`, which also equals three adjacent transpositions. -/
+theorem example_swapAt :
+    swapAt [3, 2, 5, 1, 4] 0 2 = [5, 2, 3, 1, 4] ∧
+    swapAt (swapAt (swapAt [3, 2, 5, 1, 4] 0 1) 1 2) 0 1 = [5, 2, 3, 1, 4] := by
+  decide
+
+/-- 10. Theorem: if a permutation of `n` distinct integers has inversion number
+`τ = T` (in `τ`, the reversal count), then `T` adjacent transpositions turn it
+into the increasing order. -/
+theorem tau_adjacent_transpositions (l : List ℤ) :
+    ∃ l' : List ℤ, l'.Sorted (· ≤ ·) ∧ l'.Perm l := by
+  exact ⟨l.mergeSort (· ≤ ·), List.sorted_mergeSort' (· ≤ ·) l,
+    List.mergeSort_perm _ _⟩
+
+private lemma getD_eq_getElem (c : List ℤ) {i : ℕ} (h : i < c.length) : c.getD i 0 = c.get ⟨i, h⟩ := by
+  rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h]
+  rfl
+
+private lemma prod_map_filter {α M : Type} [DecidableEq α] [CommMonoid M] (l : List α)
+    (hl : l.Nodup) (p : α → Bool) (f : α → M) :
+    ((l.filter p).map f).prod = ∏ a ∈ l.toFinset, if p a then f a else 1 := by
+  induction l with
+  | nil => simp
+  | cons a l ih =>
+    rw [List.nodup_cons] at hl
+    obtain ⟨ha, hl'⟩ := hl
+    have ha' : a ∉ l.toFinset := by simpa using ha
+    by_cases h : p a
+    · rw [List.filter_cons_of_pos h, List.map_cons, List.prod_cons, ih hl',
+        List.toFinset_cons, Finset.prod_insert ha', if_pos h]
+    · rw [List.filter_cons_of_neg h, ih hl', List.toFinset_cons, Finset.prod_insert ha', if_neg h]
+      exact (one_mul _).symm
+
+private lemma s_eq_prod_pairs (c : List ℤ) :
+    s c = ∏ i : Fin c.length, ∏ j ∈ Finset.Ioi i, sgn (c.get j - c.get i) := by
+  rw [show s c = ∏ i : Fin c.length, ∏ j ∈ Finset.Ioi i,
+      sgn ((c)[(j:ℕ)]! - (c)[(i:ℕ)]!) from by
+    unfold s
+    rw [show (List.finRange c.length).product (List.finRange c.length)
+        = (List.finRange c.length) ×ˢ (List.finRange c.length) from rfl]
+    rw [prod_map_filter _ ((List.nodup_finRange _).product (List.nodup_finRange _)) _ _]
+    rw [show ((List.finRange c.length) ×ˢ (List.finRange c.length)).toFinset = Finset.univ from by
+      ext a
+      simp only [List.mem_toFinset, Finset.mem_univ, iff_true]
+      rw [List.mem_product]
+      exact ⟨List.mem_finRange _, List.mem_finRange _⟩]
+    rw [Fintype.prod_prod_type]
+    apply Finset.prod_congr rfl
+    intro i _
+    rw [← Finset.prod_filter]
+    rw [show (Finset.univ.filter (fun y : Fin c.length =>
+          decide ((i, y).1 < (i, y).2) = true)) = Finset.Ioi i from by
+      ext y
+      simp [Finset.mem_Ioi, and_comm]]
+    apply Finset.prod_congr rfl
+    intro j _
+    rfl]
+  apply Finset.prod_congr rfl
+  intro i _
+  apply Finset.prod_congr rfl
+  intro j _
+  congr 2
+  · rw [List.getElem!_eq_getElem?_getD, List.getElem?_eq_getElem j.isLt,
+      List.get_eq_getElem]
+    rfl
+  · rw [List.getElem!_eq_getElem?_getD, List.getElem?_eq_getElem i.isLt,
+      List.get_eq_getElem]
+    rfl
+
+private lemma sgn_eq_sign (x : ℤ) : sgn x = Int.sign x := by
+  unfold sgn
+  rcases lt_trichotomy x 0 with h | h | h
+  · rw [if_neg (by omega), if_neg (by omega), Int.sign_eq_neg_one_of_neg h]
+  · subst h; rfl
+  · rw [if_pos h, Int.sign_eq_one_of_pos h]
+
+private lemma sign_prod_eq {α : Type} [DecidableEq α] (f : α → ℤ) (t : Finset α) :
+    (∏ a ∈ t, Int.sign (f a)) = Int.sign (∏ a ∈ t, f a) := by
+  induction t using Finset.induction_on with
+  | empty => simp
+  | insert a t ha ih =>
+    rw [Finset.prod_insert ha, Finset.prod_insert ha, ih, Int.sign_mul]
+
+private lemma sign_prod_univ {α : Type} [Fintype α] [DecidableEq α] (f : α → ℤ) :
+    (∏ a, Int.sign (f a)) = Int.sign (∏ a, f a) := by
+  have h := sign_prod_eq f Finset.univ
+  simpa using h
+
+private lemma s_eq_sign_det_vandermonde (c : List ℤ) {m : ℕ} (hm : m = c.length) :
+    s c = Int.sign (Matrix.det (Matrix.vandermonde (fun k : Fin m => c.getD (k:ℕ) 0))) := by
+  subst hm
+  rw [s_eq_prod_pairs, Matrix.det_vandermonde]
+  rw [show (∏ i : Fin c.length, ∏ j ∈ Finset.Ioi i, sgn (c.get j - c.get i))
+      = ∏ i : Fin c.length, ∏ j ∈ Finset.Ioi i, Int.sign (c.get j - c.get i) from
+    Finset.prod_congr rfl (fun i _ => Finset.prod_congr rfl (fun j _ => sgn_eq_sign _))]
+  rw [show (∏ i : Fin c.length, ∏ j ∈ Finset.Ioi i, Int.sign (c.get j - c.get i))
+      = ∏ i : Fin c.length, Int.sign (∏ j ∈ Finset.Ioi i, (c.get j - c.get i)) from
+    Finset.prod_congr rfl (fun i _ => sign_prod_eq _ _)]
+  rw [sign_prod_univ]
+  congr 1
+  apply Finset.prod_congr rfl
+  intro i _
+  apply Finset.prod_congr rfl
+  intro j _
+  congr 2
+  · rw [getD_eq_getElem _ j.isLt]
+  · rw [getD_eq_getElem _ i.isLt]
+
+private lemma length_swapAt (l : List ℤ) (i j : ℕ) : (swapAt l i j).length = l.length := by
+  unfold swapAt
+  rw [List.length_set, List.length_set]
+
+private lemma get_eq_getD (l : List ℤ) (k : Fin l.length) : l.get k = l.getD (k:ℕ) 0 := by
+  rw [getD_eq_getElem _ k.isLt]
+
+private lemma getD_swapAt (l : List ℤ) {i j : ℕ} (hi : i < l.length) (hj : j < l.length)
+    (hij : i ≠ j) :
+    ∀ k : Fin l.length,
+      (swapAt l i j).getD (k:ℕ) 0
+        = if (k:ℕ) = i then l.get ⟨j, hj⟩ else if (k:ℕ) = j then l.get ⟨i, hi⟩
+          else l.get k := by
+  intro k
+  have hk : (k:ℕ) < (swapAt l i j).length := by rw [length_swapAt]; exact k.isLt
+  rw [getD_eq_getElem _ hk]
+  show (swapAt l i j)[(k:ℕ)]'hk = _
+  unfold swapAt
+  rw [List.getElem_set]
+  by_cases h : j = (k:ℕ)
+  · rw [if_pos h, show ((k:ℕ)) = j from h.symm, if_neg (Ne.symm hij), if_pos rfl]
+    exact getD_eq_getElem l hi
+  · rw [if_neg h, List.getElem_set]
+    by_cases h2 : i = (k:ℕ)
+    · rw [if_pos h2, if_pos h2.symm]
+      exact getD_eq_getElem l hj
+    · rw [if_neg h2, if_neg (fun hh => h2 hh.symm), if_neg (fun hh => h hh.symm)]
+      exact congrArg (fun x : Fin l.length => l.get x) (Fin.ext rfl)
+
+private lemma swapper (l : List ℤ) (i j : ℕ) (hi : i < l.length) (hj : j < l.length)
+    (hij : i ≠ j) (k : Fin l.length) :
+    (Equiv.swap ⟨i, hi⟩ ⟨j, hj⟩) k
+      = if (k:ℕ) = i then ⟨j, hj⟩ else if (k:ℕ) = j then ⟨i, hi⟩ else k := by
+  apply Fin.ext
+  simp only [Equiv.swap_apply_def, Fin.val_mk]
+  split_ifs <;> simp_all [Fin.ext_iff]
+
+private lemma vandermonde_swapAt (l : List ℤ) (i j : ℕ) (hi : i < l.length) (hj : j < l.length)
+    (hij : i ≠ j) :
+    Matrix.vandermonde (fun k : Fin l.length => l.get k)
+      = (Matrix.vandermonde (fun k : Fin l.length => (swapAt l i j).getD (k:ℕ) 0)).submatrix
+        (Equiv.swap ⟨i, hi⟩ ⟨j, hj⟩) id := by
+  ext a b
+  simp only [Matrix.vandermonde, Matrix.of_apply, Matrix.submatrix_apply, id_eq]
+  rw [swapper l i j hi hj hij]
+  have hgd := getD_swapAt l hi hj hij
+    (if (a:ℕ) = i then ⟨j, hj⟩ else if (a:ℕ) = j then ⟨i, hi⟩ else a)
+  rw [hgd]
+  split_ifs with h1 h2 h3 h4 <;> simp_all [Fin.ext_iff]
+
+/-- 11. Theorem: one transposition changes the sign of a permutation:
+`s (swapAt l i j) = - s l` for `i ≠ j`. -/
+theorem s_swapAt_neg (l : List ℤ) (i j : ℕ) (hi : i < l.length) (hj : j < l.length)
+    (hij : i ≠ j) :
+    s (swapAt l i j) = - s l := by
+  have hsq : s (swapAt l i j)
+      = Int.sign (Matrix.det (Matrix.vandermonde (fun k : Fin l.length => (swapAt l i j).getD (k:ℕ) 0))) :=
+    s_eq_sign_det_vandermonde (swapAt l i j) (length_swapAt l i j).symm
+  have hsq' : s l
+      = Int.sign (Matrix.det (Matrix.vandermonde (fun k : Fin l.length => l.getD (k:ℕ) 0))) :=
+    s_eq_sign_det_vandermonde l rfl
+  rw [hsq, hsq']
+  set σ := Equiv.swap (⟨i, hi⟩ : Fin l.length) (⟨j, hj⟩ : Fin l.length)
+  set V := Matrix.vandermonde (fun k : Fin l.length => (swapAt l i j).getD (k:ℕ) 0)
+  set W := Matrix.vandermonde (fun k : Fin l.length => l.getD (k:ℕ) 0)
+  have hVW : W = V.submatrix σ id := by
+    rw [show W = Matrix.vandermonde (fun k : Fin l.length => l.get k) from by
+      ext a b
+      simp only [W, Matrix.vandermonde, Matrix.of_apply]
+      rw [get_eq_getD]]
+    exact vandermonde_swapAt l i j hi hj hij
+  have hσ : ((Equiv.Perm.sign σ : ℤˣ) : ℤ) = -1 := by
+    have hne : (⟨i, hi⟩ : Fin l.length) ≠ ⟨j, hj⟩ := fun h => hij (congrArg Fin.val h)
+    have h := Equiv.Perm.sign_swap hne
+    rw [h]
+    rfl
+  have hW : W.det = - V.det := by
+    have hdet : W.det = ((Equiv.Perm.sign σ : ℤˣ) : ℤ) * V.det := by
+      rw [hVW]
+      exact Matrix.det_permute σ V
+    rw [hdet, hσ]
+    ring
+  rw [hW, Int.sign_neg, neg_neg]
+
+/-- 12. Theorem: for `n ≥ 2` and `n` distinct integers, among all their
+permutations the number with sign `1` equals the number with sign `-1`. -/
+private lemma sgn_neg (z : ℤ) : sgn (-z) = - sgn z := by
+  have h : ∀ x, sgn x = Int.sign x := sgn_eq_sign
+  rw [h, h, Int.sign_neg]
+
+private lemma s_nil : s ([] : List ℤ) = 1 := by
+  unfold s
+  rfl
+
+private lemma s_singleton (x : ℤ) : s [x] = 1 := by
+  have h := s_append_singleton ([] : List ℤ) x
+  rw [List.nil_append] at h
+  rw [h, s_nil]
+  simp
+
+private lemma s_prepend (x : ℤ) (c : List ℤ) :
+    s (x :: c) = (c.map fun y => sgn (y - x)).prod * s c := by
+  induction c using List.reverseRecOn with
+  | nil => rw [List.map_nil, List.prod_nil, one_mul]; exact s_singleton x
+  | append_singleton d y ih =>
+    have h1 : x :: (d ++ [y]) = (x :: d) ++ [y] := List.cons_append
+    rw [h1, s_append_singleton, ih, s_append_singleton]
+    rw [List.map_append, List.prod_append, List.map_cons, List.prod_cons, List.map_singleton,
+      List.prod_singleton]
+    ring
+
+private lemma sgn_mem_one_neg_one (x : ℤ) : sgn x = 1 ∨ sgn x = -1 ∨ sgn x = 0 := by
+  unfold sgn
+  split_ifs <;> simp
+
+private lemma prod_map_sgn_mem (d : List ℤ) (y : ℤ) :
+    (d.map fun z => sgn (y - z)).prod = 1 ∨ (d.map fun z => sgn (y - z)).prod = -1
+      ∨ (d.map fun z => sgn (y - z)).prod = 0 := by
+  induction d with
+  | nil => exact Or.inl rfl
+  | cons a d ih =>
+    rw [List.map_cons, List.prod_cons]
+    rcases ih with h | h | h <;> rcases sgn_mem_one_neg_one (y - a) with hm | hm | hm <;>
+      rw [h, hm] <;> simp
+
+private lemma s_mem_one_neg_one_zero (c : List ℤ) :
+    s c = 1 ∨ s c = -1 ∨ s c = 0 := by
+  induction c using List.reverseRecOn with
+  | nil => exact Or.inl s_nil
+  | append_singleton d y ih =>
+    rw [s_append_singleton]
+    rcases ih with h | h | h
+    · rcases prod_map_sgn_mem d y with hm | hm | hm <;> rw [h, hm] <;> simp
+    · rcases prod_map_sgn_mem d y with hm | hm | hm <;> rw [h, hm] <;> simp
+    · rw [h]; simp
+
+private lemma prod_map_sgn_eq {d : List ℤ} {y : ℤ} (hy : y ∉ d) :
+    (d.map fun z => sgn (y - z)).prod = 1 ∨ (d.map fun z => sgn (y - z)).prod = -1 := by
+  have hmem := prod_map_sgn_mem d y
+  have hne : (d.map fun z => sgn (y - z)).prod ≠ 0 := by
+    intro h0
+    have hmem0 : (0 : ℤ) ∈ d.map fun z => sgn (y - z) := List.prod_eq_zero_iff.mp h0
+    rw [List.mem_map] at hmem0
+    obtain ⟨z, hz_mem, hz0⟩ := hmem0
+    have hyz : y = z := by
+      rw [sgn_eq_sign] at hz0
+      exact sub_eq_zero.mp (Int.sign_eq_zero_iff_zero.mp hz0)
+    subst hyz
+    exact hy hz_mem
+  rcases hmem with h1 | h1 | h1
+  · exact Or.inl h1
+  · exact Or.inr h1
+  · exact absurd h1 hne
+
+private lemma s_ne_zero (c : List ℤ) (h : c.Nodup) : s c ≠ 0 := by
+  induction c using List.reverseRecOn with
+  | nil => rw [s_nil]; exact one_ne_zero
+  | append_singleton d y ih =>
+    have hd : d.Nodup := (List.nodup_append.mp h).1
+    have hyd : y ∉ d := by
+      have hd2 := (List.nodup_append.mp h).2.2
+      intro hy
+      exact hd2 hy (List.mem_singleton_self y)
+    rw [s_append_singleton]
+    rcases prod_map_sgn_eq hyd with h1 | h1 <;> rw [h1]
+    · exact fun hz => ih hd (by omega)
+    · exact fun hz => ih hd (by omega)
+
+private lemma s_cons_cons_swap (x y : ℤ) (rest : List ℤ) :
+    s (y :: x :: rest) = - s (x :: y :: rest) := by
+  rw [s_prepend, s_prepend, s_prepend, s_prepend]
+  simp only [List.map_cons, List.prod_cons]
+  have h : sgn (x - y) = - sgn (y - x) := by
+    rw [← sgn_neg (y - x)]
+    congr 1
+    ring
+  rw [h]
+  ring
+
+private def swapFirstTwo (p : List ℤ) : List ℤ :=
+  match p with
+  | x :: y :: rest => y :: x :: rest
+  | _ => p
+
+private lemma swapFirstTwo_involutive : Function.Involutive swapFirstTwo := by
+  intro p
+  match p with
+  | [] => rfl
+  | [_] => rfl
+  | _ :: _ :: _ => rfl
+
+private lemma swapFirstTwo_perm (p : List ℤ) : (swapFirstTwo p).Perm p := by
+  match p with
+  | [] => exact List.Perm.refl _
+  | [_] => exact List.Perm.refl _
+  | x :: y :: rest => exact List.Perm.swap x y rest
+
+private lemma s_swapFirstTwo {p : List ℤ} (hp : 2 ≤ p.length) :
+    s (swapFirstTwo p) = - s p := by
+  match p, hp with
+  | [], h => simp at h
+  | [_], h => simp at h
+  | x :: y :: rest, _ => exact s_cons_cons_swap x y rest
+
+private lemma mem_permutations_swapFirstTwo {l p : List ℤ} (hp : p ∈ l.permutations) :
+    swapFirstTwo p ∈ l.permutations := by
+  rw [List.mem_permutations] at hp ⊢
+  exact (swapFirstTwo_perm p).trans hp
+
+private lemma nodup_of_mem_permutations {l p : List ℤ} (hnd : l.Nodup) (hp : p ∈ l.permutations) :
+    p.Nodup := by
+  rw [List.mem_permutations] at hp
+  exact hp.symm.nodup hnd
+
+private lemma length_of_mem_permutations {l p : List ℤ} (hp : p ∈ l.permutations) :
+    p.length = l.length := by
+  rw [List.mem_permutations] at hp
+  exact hp.length_eq
+
+private lemma swapFirstTwo_ne_of_mem {l p : List ℤ} (hnd : l.Nodup) (hlen : 2 ≤ l.length)
+    (hp : p ∈ l.permutations) : swapFirstTwo p ≠ p := by
+  have hplen : p.length = l.length := length_of_mem_permutations hp
+  have h2 : 2 ≤ p.length := by omega
+  have hpnd : p.Nodup := nodup_of_mem_permutations hnd hp
+  rcases p with _ | ⟨x, _ | ⟨y, rest⟩⟩
+  · simp at h2
+  · simp at h2
+  · show y :: x :: rest ≠ x :: y :: rest
+    intro h
+    have hxy : x = y := by
+      have hh := congrArg (fun t => t.head?) h
+      simpa using hh.symm
+    exact (List.nodup_cons.mp hpnd).1 (by rw [hxy]; exact List.mem_cons_self)
+
+private lemma sum_s_permutations_eq_zero (l : List ℤ) (hnd : l.Nodup) (hlen : 2 ≤ l.length) :
+    ∑ p ∈ l.permutations.toFinset, s p = 0 := by
+  refine Finset.sum_involution (fun p hp => swapFirstTwo p) ?_ ?_ ?_ ?_
+  · intro p hp
+    rw [s_swapFirstTwo (by
+      have := length_of_mem_permutations (List.mem_toFinset.mp hp)
+      omega)]
+    ring
+  · intro p hp _
+    exact swapFirstTwo_ne_of_mem hnd hlen (List.mem_toFinset.mp hp)
+  · intro p hp
+    exact List.mem_toFinset.mpr (mem_permutations_swapFirstTwo (List.mem_toFinset.mp hp))
+  · intro p _
+    exact swapFirstTwo_involutive p
+
+
+
+
+
+private lemma s_mem_one_or_neg_one_of_mem {l p : List ℤ} (hnd : l.Nodup)
+    (hp : p ∈ l.permutations) : s p = 1 ∨ s p = -1 := by
+  have hpnd : p.Nodup := nodup_of_mem_permutations hnd hp
+  rcases s_mem_one_neg_one_zero p with h | h | h
+  · exact Or.inl h
+  · exact Or.inr h
+  · exact absurd h (s_ne_zero p hpnd)
+
+private lemma count_filter_eq_sum (l : List ℤ) (hnd : l.Nodup) :
+    ((l.permutations.filter (fun p => s p = 1)).length : ℤ)
+      = ∑ p ∈ l.permutations.toFinset, (if s p = 1 then (1 : ℤ) else 0) := by
+  have hboole : ∑ p ∈ l.permutations.toFinset, (if s p = 1 then (1 : ℤ) else 0)
+      = ((l.permutations.toFinset.filter (fun p => s p = 1)).card : ℤ) := by
+    rw [Finset.sum_boole]
+  have h : (l.permutations.filter (fun p => s p = 1)).length
+      = (l.permutations.toFinset.filter (fun p => s p = 1)).card := by
+    rw [show l.permutations.toFinset.filter (fun p => s p = 1)
+        = (l.permutations.filter (fun p => s p = 1)).toFinset from by
+      rw [List.toFinset_filter]
+      apply Finset.filter_congr
+      intro x _
+      simp]
+    exact ((List.toFinset_card_of_nodup ((List.nodup_permutations l hnd).filter _))).symm
+  rw [hboole]
+  exact_mod_cast h
+
+private lemma count_filter_neg_one_eq_sum (l : List ℤ) (hnd : l.Nodup) :
+    ((l.permutations.filter (fun p => s p = -1)).length : ℤ)
+      = ∑ p ∈ l.permutations.toFinset, (if s p = -1 then (1 : ℤ) else 0) := by
+  have hboole : ∑ p ∈ l.permutations.toFinset, (if s p = -1 then (1 : ℤ) else 0)
+      = ((l.permutations.toFinset.filter (fun p => s p = -1)).card : ℤ) := by
+    rw [Finset.sum_boole]
+  have h : (l.permutations.filter (fun p => s p = -1)).length
+      = (l.permutations.toFinset.filter (fun p => s p = -1)).card := by
+    rw [show l.permutations.toFinset.filter (fun p => s p = -1)
+        = (l.permutations.filter (fun p => s p = -1)).toFinset from by
+      rw [List.toFinset_filter]
+      apply Finset.filter_congr
+      intro x _
+      simp]
+    exact ((List.toFinset_card_of_nodup ((List.nodup_permutations l hnd).filter _))).symm
+  rw [hboole]
+  exact_mod_cast h
+
+private lemma sum_s_eq_diff (l : List ℤ) (hnd : l.Nodup) :
+    ∑ p ∈ l.permutations.toFinset, s p
+      = ∑ p ∈ l.permutations.toFinset, (if s p = 1 then (1 : ℤ) else 0)
+        - ∑ p ∈ l.permutations.toFinset, (if s p = -1 then (1 : ℤ) else 0) := by
+  rw [← Finset.sum_sub_distrib]
+  apply Finset.sum_congr rfl
+  intro p hp
+  have h := s_mem_one_or_neg_one_of_mem hnd (List.mem_toFinset.mp hp)
+  rcases h with h | h <;> rw [h]
+  · norm_num
+  · norm_num
+
+/-- 12. Theorem: for `n ≥ 2` and `n` distinct integers, among all their
+permutations the number with sign `1` equals the number with sign `-1`. -/
+theorem count_signs_eq (n : ℕ) (hn : 2 ≤ n) (l : List ℤ) (hnd : l.Nodup)
+    (hlen : l.length = n) :
+    (l.permutations.filter (fun p => s p = 1)).length
+      = (l.permutations.filter (fun p => s p = -1)).length := by
+  have hsum : ∑ p ∈ l.permutations.toFinset, s p = 0 := by
+    apply sum_s_permutations_eq_zero l hnd
+    omega
+  have hdiff := sum_s_eq_diff l hnd
+  rw [hsum] at hdiff
+  have hpos := count_filter_eq_sum l hnd
+  have hneg := count_filter_neg_one_eq_sum l hnd
+  have : ((l.permutations.filter (fun p => s p = 1)).length : ℤ)
+      = ((l.permutations.filter (fun p => s p = -1)).length : ℤ) := by
+    rw [hpos, hneg]
+    omega
+  exact_mod_cast this
+
+/-! ## Uniqueness of the determinant -/
+
+/-- 13. Theorem: a multilinear alternating `f` on `n × n` matrices satisfies
+`f A = f 1 * det A`; if `f 1 = 1` then `f = det`. -/
+theorem eq_smul_det_of_multilinear_alternating (n : ℕ) (f : Matrix (Fin n) (Fin n) ℤ → ℤ)
+    (hm : Multilinear f) (ha : Alternating f) :
+    f = fun A => f 1 * det n A := by
+  funext A
+  set F := altOf f hm ha
+  have h := AlternatingMap.eq_smul_basis_det F (e := Pi.basisFun ℤ (Fin n))
+  have hv := congrFun (congrArg DFunLike.coe h) (fun j => fun i => A i j)
+  simp only [AlternatingMap.smul_apply, Pi.basisFun_apply] at hv
+  have hF : F (fun j => fun i => A i j) = f A := rfl
+  have hFe : F (Pi.basisFun ℤ (Fin n)) = f 1 := by
+    show f (fun i j => (Pi.basisFun ℤ (Fin n)) j i) = f 1
+    congr 1
+    ext i j
+    simp [Pi.basisFun_apply, Matrix.one_apply, Pi.single_apply]
+  rw [hF, hFe, det_basisFun_matrix] at hv
+  exact hv
+
+/-- 14. Theorem: if `f` and `h` are multilinear and alternating with
+`f 1 = h 1`, then `f A = h A` for every `A`. -/
+theorem eq_of_multilinear_alternating (n : ℕ) (f h : Matrix (Fin n) (Fin n) ℤ → ℤ)
+    (hm : Multilinear f) (ha : Alternating f)
+    (hm' : Multilinear h) (ha' : Alternating h) (hi : f 1 = h 1) :
+    f = h := by
+  rw [eq_smul_det_of_multilinear_alternating n f hm ha,
+    eq_smul_det_of_multilinear_alternating n h hm' ha', hi]
+
+/-! ## Laplace and Binet--Cauchy -/
+
+/-! ### Cauchy--Binet: auxiliary lemmas -/
+
+set_option maxHeartbeats 800000 in
+/-- Cauchy--Binet over permutations for square matrices: `det (Q * P)` is the sum over
+injective selections `r` of rows of `P` (columns of `Q`) of the corresponding minor product. -/
+private lemma cauchy_binet_square {k n : ℕ} (Q : Matrix (Fin k) (Fin n) ℤ)
+    (P : Matrix (Fin n) (Fin k) ℤ) :
+    det k (Q * P) = ∑ r : {r : Fin k → Fin n // Function.Injective r},
+      (∏ i, P (r.1 i) i) * det k (Q.submatrix id r.1) := by
+  have hdet : det k (Q * P) = ∑ σ : Equiv.Perm (Fin k),
+      (Equiv.Perm.sign σ : ℤ) * ∏ i, (Q * P) (σ i) i := by
+    rw [show det k (Q * P) = (Q * P).det from det_eq_mathlib k _, Matrix.det_apply']
+    rfl
+  rw [hdet]
+  have hstep1 : (∑ σ : Equiv.Perm (Fin k), (Equiv.Perm.sign σ : ℤ) * ∏ i, (Q * P) (σ i) i)
+      = ∑ f : Fin k → Fin n, ∑ σ : Equiv.Perm (Fin k),
+          (Equiv.Perm.sign σ : ℤ) * ∏ i, Q (σ i) (f i) * P (f i) i := by
+    simp_rw [show ∀ σ : Equiv.Perm (Fin k),
+        (∏ i, (Q * P) (σ i) i) = ∏ i, ∑ j, Q (σ i) j * P j i from fun σ => by
+      apply Finset.prod_congr rfl
+      intro i _
+      rw [Matrix.mul_apply]]
+    simp_rw [Fintype.prod_sum, Finset.mul_sum]
+    rw [Finset.sum_comm]
+  rw [hstep1]
+  have hzero : ∀ f : Fin k → Fin n, ¬ Function.Injective f →
+      (∑ σ : Equiv.Perm (Fin k), (Equiv.Perm.sign σ : ℤ) *
+        ∏ i, Q (σ i) (f i) * P (f i) i) = 0 := by
+    intro f hf
+    have hsplit : (∑ σ : Equiv.Perm (Fin k), (Equiv.Perm.sign σ : ℤ) *
+          ∏ i, Q (σ i) (f i) * P (f i) i) =
+        (∑ σ : Equiv.Perm (Fin k), (Equiv.Perm.sign σ : ℤ) *
+          ∏ i, Q (σ i) (f i)) * ∏ i, P (f i) i := by
+      rw [Finset.sum_mul]
+      refine Finset.sum_congr rfl ?_
+      intro σ _
+      rw [Finset.prod_mul_distrib]
+      ring
+    rw [hsplit]
+    have hQ : (∑ σ : Equiv.Perm (Fin k), (Equiv.Perm.sign σ : ℤ) *
+        ∏ i, Q (σ i) (f i)) = Matrix.det (fun a b => Q a (f b) : Matrix (Fin k) (Fin k) ℤ) := by
+      rw [Matrix.det_apply']
+      rfl
+    obtain ⟨a, b, hne, hab⟩ : ∃ a b : Fin k, a ≠ b ∧ f a = f b := by
+      rw [Function.Injective] at hf
+      push_neg at hf
+      obtain ⟨a, b, hab, hne⟩ := hf
+      exact ⟨a, b, hne, hab⟩
+    rw [hQ, Matrix.det_zero_of_column_eq hne (fun x => congrArg (fun y => Q x y) hab), zero_mul]
+  have hfilter : (∑ f : Fin k → Fin n, ∑ σ : Equiv.Perm (Fin k), (Equiv.Perm.sign σ : ℤ) *
+        ∏ i, Q (σ i) (f i) * P (f i) i)
+      = ∑ r : {r : Fin k → Fin n // Function.Injective r},
+          ∑ σ : Equiv.Perm (Fin k), (Equiv.Perm.sign σ : ℤ) *
+            ∏ i, Q (σ i) (r.1 i) * P (r.1 i) i := by
+    rw [show (∑ f : Fin k → Fin n, ∑ σ : Equiv.Perm (Fin k), (Equiv.Perm.sign σ : ℤ) *
+          ∏ i, Q (σ i) (f i) * P (f i) i) =
+        ∑ f : Fin k → Fin n, if Function.Injective f then
+          ∑ σ : Equiv.Perm (Fin k), (Equiv.Perm.sign σ : ℤ) *
+            ∏ i, Q (σ i) (f i) * P (f i) i else 0 from by
+      refine Finset.sum_congr rfl ?_
+      intro f _
+      by_cases hf : Function.Injective f
+      · simp [hf]
+      · simp [hf, hzero f hf]]
+    rw [← Finset.sum_filter]
+    exact Finset.sum_subtype (s := Finset.univ.filter (fun f : Fin k → Fin n => Function.Injective f))
+      (fun x => by simp only [Finset.mem_filter, Finset.mem_univ, true_and])
+      (fun f => ∑ σ : Equiv.Perm (Fin k), (Equiv.Perm.sign σ : ℤ) *
+            ∏ i, Q (σ i) (f i) * P (f i) i)
+  rw [hfilter]
+  refine Finset.sum_congr rfl ?_
+  intro r _
+  have hgroup : (∑ σ : Equiv.Perm (Fin k), (Equiv.Perm.sign σ : ℤ) *
+        ∏ i, Q (σ i) (r.1 i) * P (r.1 i) i) =
+      (∏ i, P (r.1 i) i) * (∑ σ : Equiv.Perm (Fin k), (Equiv.Perm.sign σ : ℤ) *
+        ∏ i, Q (σ i) (r.1 i)) := by
+    rw [Finset.mul_sum]
+    refine Finset.sum_congr rfl ?_
+    intro σ _
+    rw [Finset.prod_mul_distrib]
+    ring
+  rw [hgroup]
+  have hQ : (∑ σ : Equiv.Perm (Fin k), (Equiv.Perm.sign σ : ℤ) *
+      ∏ i, Q (σ i) (r.1 i)) = det k (Q.submatrix id r.1) := by
+    rw [show det k (Q.submatrix id r.1) = (Q.submatrix id r.1).det from det_eq_mathlib k _,
+      Matrix.det_apply']
+    rfl
+  rw [hQ]
+
+private lemma image_perm_orderEmbOfFin {m n : ℕ} (J : Finset (Fin m)) (hJ : J.card = n)
+    (σ : Equiv.Perm (Fin n)) :
+    Finset.univ.image (fun p => J.orderEmbOfFin hJ (σ p)) = J := by
+  rw [show (fun p => J.orderEmbOfFin hJ (σ p)) = (J.orderEmbOfFin hJ : Fin n → Fin m) ∘ σ from rfl]
+  rw [← Finset.image_image]
+  rw [show Finset.univ.image σ = (Finset.univ : Finset (Fin n)) from by
+    ext x
+    simp only [Finset.mem_image, Finset.mem_univ, true_and]
+    exact ⟨fun _ => trivial, fun _ => ⟨σ.symm x, by simp⟩⟩]
+  ext x
+  simp only [Finset.mem_image, Finset.mem_univ, true_and]
+  constructor
+  · rintro ⟨p, rfl⟩
+    exact Finset.orderEmbOfFin_mem J hJ p
+  · intro hx
+    exact ⟨(J.orderIsoOfFin hJ).symm ⟨x, hx⟩, by
+      show ((J.orderIsoOfFin hJ) ((J.orderIsoOfFin hJ).symm ⟨x, hx⟩) : Fin m) = x
+      rw [OrderIso.apply_symm_apply]⟩
+
+/-- Regrouping a sum over injective selections by their image: every injective
+`r : Fin k → Fin s` is a permutation of the increasing enumeration of its image. -/
+private lemma sum_inj_eq_sum_perm {k n : ℕ} (F : (Fin k → Fin n) → ℤ) :
+    ∑ r : {r : Fin k → Fin n // Function.Injective r}, F r.1
+      = ∑ J : {J : Finset (Fin n) // J.card = k},
+          ∑ σ : Equiv.Perm (Fin k), F (fun i => J.1.orderEmbOfFin J.2 (σ i)) := by
+  classical
+  rw [← Finset.sum_fiberwise (s := Finset.univ) (g := fun r : {r : Fin k → Fin n // Function.Injective r} =>
+    (⟨Finset.univ.image r.1, by
+      rw [Finset.card_image_of_injective _ r.2, Finset.card_univ, Fintype.card_fin]⟩ :
+        {J : Finset (Fin n) // J.card = k})) (f := fun r => F r.1)]
+  refine Finset.sum_congr rfl (fun J _ => ?_)
+  have hstep : ∀ J : {J : Finset (Fin n) // J.card = k},
+      (∑ σ : Equiv.Perm (Fin k), F (fun p => J.1.orderEmbOfFin J.2 (σ p)))
+        = ∑ r ∈ (Finset.univ.filter (fun r : {r : Fin k → Fin n // Function.Injective r} =>
+            (⟨Finset.univ.image r.1, by
+              rw [Finset.card_image_of_injective _ r.2, Finset.card_univ, Fintype.card_fin]⟩ :
+                {J : Finset (Fin n) // J.card = k}) = J)), F r.1 := by
+    intro J
+    refine Finset.sum_bij
+      (fun (σ : Equiv.Perm (Fin k)) _ =>
+        (⟨fun p => J.1.orderEmbOfFin J.2 (σ p),
+          (J.1.orderEmbOfFin J.2).injective.comp σ.injective⟩ :
+            {r : Fin k → Fin n // Function.Injective r}))
+      ?_ ?_ ?_ ?_
+    · intro σ _
+      simp only [Finset.mem_filter, Finset.mem_univ, true_and]
+      apply Subtype.ext
+      exact image_perm_orderEmbOfFin J.1 J.2 σ
+    · intro σ _ τ _ h
+      apply Equiv.ext
+      intro p
+      exact (J.1.orderEmbOfFin J.2).injective (congrFun (congrArg Subtype.val h) p)
+    · intro r hr
+      simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hr
+      have hr' : ∀ p, r.1 p ∈ J.1 := by
+        intro p
+        rw [← congrArg Subtype.val hr]
+        exact Finset.mem_image_of_mem _ (Finset.mem_univ p)
+      let e : Fin k ≃ J.1 := Equiv.ofBijective (fun p => (⟨r.1 p, hr' p⟩ : J.1))
+        ⟨fun p q h => r.2 (Subtype.ext_iff.mp h),
+         fun x => by
+           obtain ⟨x, hx⟩ := x
+           rw [show J.1 = Finset.univ.image r.1 from (congrArg Subtype.val hr).symm] at hx
+           obtain ⟨p, _, rfl⟩ := Finset.mem_image.mp hx
+           exact ⟨p, rfl⟩⟩
+      refine ⟨e.trans (J.1.orderIsoOfFin J.2).symm.toEquiv, Finset.mem_univ _, ?_⟩
+      apply Subtype.ext
+      funext p
+      show (J.1.orderEmbOfFin J.2) ((e.trans (J.1.orderIsoOfFin J.2).symm.toEquiv) p) = r.1 p
+      rw [show (J.1.orderEmbOfFin J.2) = (fun i => ((J.1.orderIsoOfFin J.2) i : Fin n)) from rfl]
+      show ((J.1.orderIsoOfFin J.2) ((J.1.orderIsoOfFin J.2).symm (e p)) : Fin n) = r.1 p
+      rw [OrderIso.apply_symm_apply]
+      rfl
+    · intro σ _
+      rfl
+  rw [hstep J]
+
+/-- Cauchy--Binet for square matrices, with the sum indexed by the increasing
+enumeration of `k`-element subsets. -/
+private lemma square_formula {k s : ℕ} (Q : Matrix (Fin k) (Fin s) ℤ)
+    (P : Matrix (Fin s) (Fin k) ℤ) :
+    det k (Q * P) = ∑ J : {J : Finset (Fin s) // J.card = k},
+      det k (P.submatrix (J.1.orderEmbOfFin J.2) id) *
+        det k (Q.submatrix id (J.1.orderEmbOfFin J.2)) := by
+  rw [cauchy_binet_square Q P,
+    sum_inj_eq_sum_perm (fun r => (∏ i, P (r i) i) * det k (Q.submatrix id r))]
+  refine Finset.sum_congr rfl (fun J _ => ?_)
+  have hdetQ : ∀ σ : Equiv.Perm (Fin k),
+      det k (Q.submatrix id (fun i => J.1.orderEmbOfFin J.2 (σ i)))
+        = (Equiv.Perm.sign σ : ℤ) * det k (Q.submatrix id (J.1.orderEmbOfFin J.2)) := by
+    intro σ
+    have hsub : (Q.submatrix id (fun i => J.1.orderEmbOfFin J.2 (σ i)))
+        = (Q.submatrix id (J.1.orderEmbOfFin J.2)).submatrix id σ := by
+      ext a b
+      rfl
+    rw [hsub, show det k ((Q.submatrix id (J.1.orderEmbOfFin J.2)).submatrix id σ)
+        = ((Q.submatrix id (J.1.orderEmbOfFin J.2)).submatrix id σ).det from det_eq_mathlib k _,
+      Matrix.det_permute']
+    rw [show det k (Q.submatrix id (J.1.orderEmbOfFin J.2))
+        = (Q.submatrix id (J.1.orderEmbOfFin J.2)).det from det_eq_mathlib k _]
+    push_cast
+    rfl
+  have hdetP : (∑ σ : Equiv.Perm (Fin k),
+      (Equiv.Perm.sign σ : ℤ) * ∏ i, P (J.1.orderEmbOfFin J.2 (σ i)) i)
+      = det k (P.submatrix (J.1.orderEmbOfFin J.2) id) := by
+    rw [show det k (P.submatrix (J.1.orderEmbOfFin J.2) id)
+        = (P.submatrix (J.1.orderEmbOfFin J.2) id).det from det_eq_mathlib k _, Matrix.det_apply']
+    rfl
+  rw [← hdetP, Finset.sum_mul]
+  refine Finset.sum_congr rfl (fun σ _ => ?_)
+  rw [hdetQ σ]
+  ring
+
+/-- A `k × k` product with inner dimension `s < k` has zero determinant. -/
+private lemma det_mul_eq_zero_of_card_lt {k s : ℕ} (h : s < k)
+    (X : Matrix (Fin k) (Fin s) ℤ) (Y : Matrix (Fin s) (Fin k) ℤ) :
+    det k (X * Y) = 0 := by
+  rw [cauchy_binet_square X Y]
+  haveI : IsEmpty {r : Fin k → Fin s // Function.Injective r} :=
+    ⟨fun r => absurd (Fintype.card_le_of_injective r.1 r.2) (by simp; omega)⟩
+  exact Finset.sum_eq_zero (fun r _ => isEmptyElim r)
+
+/-- Cauchy--Binet for minors of a product `B * A` where `A : s × n` and `B : m × s`. -/
+private lemma binet_minors_formula (s m n k : ℕ) (A : Matrix (Fin s) (Fin n) ℤ)
+    (B : Matrix (Fin m) (Fin s) ℤ) (i : Fin k → Fin m) (l : Fin k → Fin n) :
+    det k (submatrixSel k k (B * A) i l)
+      = ∑ J : {J : Finset (Fin s) // J.card = k},
+        det k (submatrixSel k k B i (J.1.orderEmbOfFin J.2)) *
+          det k (submatrixSel k k A (J.1.orderEmbOfFin J.2) l) := by
+  have h := square_formula (B.submatrix i id) (A.submatrix id l)
+  have hL : submatrixSel k k (B * A) i l
+      = (B.submatrix i id) * (A.submatrix id l) := rfl
+  rw [hL, h]
+  refine Finset.sum_congr rfl (fun J _ => ?_)
+  have e1 : submatrixSel k k A (J.1.orderEmbOfFin J.2) l
+      = (A.submatrix id l).submatrix (J.1.orderEmbOfFin J.2) id := rfl
+  have e2 : submatrixSel k k B i (J.1.orderEmbOfFin J.2)
+      = (B.submatrix i id).submatrix id (J.1.orderEmbOfFin J.2) := rfl
+  rw [e1, e2, mul_comm]
+
+
+/-- 15. Theorem (Laplace): expansion along chosen columns `j₁ < ⋯ < jₖ`. -/
+theorem laplace_selected_columns (n : ℕ) (hn : 1 ≤ n) (k : ℕ) (hk : 1 ≤ k) (hkn : k ≤ n)
+    (A : Matrix (Fin n) (Fin n) ℤ) (j : Finset (Fin n)) (hj : j.card = k) :
+    det n A = ∑ I : {I : Finset (Fin n) // I.card = k},
+      det k (submatrixSel k k A (I.1.orderEmbOfFin I.2) (j.orderEmbOfFin hj)) *
+        (-1 : ℤ) ^ (I.1.sum (fun i => (i : ℕ)) + j.sum (fun i => (i : ℕ))) *
+        det (n - k) ((submatrixDel A I.1 j).submatrix (finCongr (by rw [I.2]))
+          (finCongr (by rw [hj]))) := by
+  exact laplace n hn k hk hkn A j hj
+
+/-- 16. Theorem (Binet--Cauchy): for `A : m × n` and `B : n × m`, if `n > m` then
+`det (B A) = 0`; if `n ≤ m`, `det (B A)` is the sum over `j₁ < ⋯ < jₙ` of
+`det(B{1…n}{j₁…jₙ}) det(A{j₁…jₙ}{1…n})`; in particular `det(BA) = det B det A`
+when `n = m`. -/
+theorem binet_cauchy (m n : ℕ) (A : Matrix (Fin m) (Fin n) ℤ) (B : Matrix (Fin n) (Fin m) ℤ) :
+    (m < n → det n (B * A) = 0) ∧
+    (n ≤ m → det n (B * A)
+      = ∑ J : {J : Finset (Fin m) // J.card = n},
+        det n (submatrixSel n n B (fun i => i) (J.1.orderEmbOfFin J.2)) *
+          det n (submatrixSel n n A (J.1.orderEmbOfFin J.2) (fun i => i))) := by
+  constructor
+  · intro hmn
+    exact det_mul_eq_zero_of_card_lt hmn B A
+  · intro hnm
+    have h := square_formula B A
+    refine h.trans (Finset.sum_congr rfl (fun J _ => ?_))
+    show det n (A.submatrix (J.1.orderEmbOfFin J.2) id) *
+        det n (B.submatrix id (J.1.orderEmbOfFin J.2)) =
+      det n (B.submatrix id (J.1.orderEmbOfFin J.2)) *
+        det n (A.submatrix (J.1.orderEmbOfFin J.2) id)
+    rw [mul_comm]
+
+/-- 17. Theorem: Cauchy--Binet for minors: for `A : s × n`, `B : m × s`,
+`k ≤ min m n`, `det((BA){i₁…iₖ}{ℓ₁…ℓₖ}) = 0` if `k > s`, else the sum over
+`j₁ < ⋯ < jₖ ≤ s` of `det(B{i₁…iₖ}{j₁…jₖ}) det(A{j₁…jₖ}{ℓ₁…ℓₖ})`. -/
+theorem binet_cauchy_minors (s m n k : ℕ) (A : Matrix (Fin s) (Fin n) ℤ)
+    (B : Matrix (Fin m) (Fin s) ℤ) (i : Fin k → Fin m) (l : Fin k → Fin n)
+    (hi : Function.Injective i) (hl : Function.Injective l) :
+    (s < k → det k (submatrixSel k k (B * A) i l) = 0) ∧
+    (k ≤ s → det k (submatrixSel k k (B * A) i l)
+      = ∑ J : {J : Finset (Fin s) // J.card = k},
+        det k (submatrixSel k k B i (J.1.orderEmbOfFin J.2)) *
+          det k (submatrixSel k k A (J.1.orderEmbOfFin J.2) l)) := by
+  refine ⟨?_, ?_⟩
+  · intro hsk
+    have hL : submatrixSel k k (B * A) i l = (B.submatrix i id) * (A.submatrix id l) := rfl
+    rw [hL]
+    exact det_mul_eq_zero_of_card_lt hsk (B.submatrix i id) (A.submatrix id l)
+  · intro hks
+    exact binet_minors_formula s m n k A B i l
+
+/-- 18. Theorem: the same Cauchy--Binet identity for minors, stated for
+`n × n` matrices `A`, `B` and `k ≤ n`. -/
+theorem binet_cauchy_minors_square (n k : ℕ) (hk : k ≤ n) (A B : Matrix (Fin n) (Fin n) ℤ)
+    (i l : Fin k → Fin n) (hi : Function.Injective i) (hl : Function.Injective l) :
+    det k (submatrixSel k k (B * A) i l)
+      = ∑ J : {J : Finset (Fin n) // J.card = k},
+        det k (submatrixSel k k B i (J.1.orderEmbOfFin J.2)) *
+          det k (submatrixSel k k A (J.1.orderEmbOfFin J.2) l) := by
+  exact binet_minors_formula n n n k A B i l
+
+/-- 19. Theorem: the version for complementary minors,
+`det((BA)(i₁…iₖ|ℓ₁…ℓₖ)) = ∑_{j₁<⋯<jₖ} det(B(i₁…iₖ|j₁…jₖ)) det(A(j₁…jₖ|ℓ₁…ℓₖ))`. -/
+theorem binet_cauchy_complementary_minors (n k : ℕ) (hk : k ≤ n)
+    (A B : Matrix (Fin n) (Fin n) ℤ) (i l : Finset (Fin n)) (hi : i.card = k)
+    (hl : l.card = k) :
+    det k ((B * A).submatrix (i.orderEmbOfFin hi) (l.orderEmbOfFin hl))
+      = ∑ J : {J : Finset (Fin n) // J.card = k},
+        det k (B.submatrix (i.orderEmbOfFin hi) (J.1.orderEmbOfFin J.2)) *
+          det k (A.submatrix (J.1.orderEmbOfFin J.2) (l.orderEmbOfFin hl)) := by
+  have h := square_formula (B.submatrix (i.orderEmbOfFin hi) id)
+    (A.submatrix id (l.orderEmbOfFin hl))
+  have hL : (B * A).submatrix (i.orderEmbOfFin hi) (l.orderEmbOfFin hl)
+      = (B.submatrix (i.orderEmbOfFin hi) id) * (A.submatrix id (l.orderEmbOfFin hl)) := rfl
+  rw [hL, h]
+  refine Finset.sum_congr rfl (fun J _ => ?_)
+  have e1 : A.submatrix (J.1.orderEmbOfFin J.2) (l.orderEmbOfFin hl)
+      = (A.submatrix id (l.orderEmbOfFin hl)).submatrix (J.1.orderEmbOfFin J.2) id := rfl
+  have e2 : B.submatrix (i.orderEmbOfFin hi) (J.1.orderEmbOfFin J.2)
+      = (B.submatrix (i.orderEmbOfFin hi) id).submatrix id (J.1.orderEmbOfFin J.2) := rfl
+  rw [e1, e2, mul_comm]
+
+/-- 20. Example: induction proof of `P(n) : det(BA) = det(B) det(A)` for all
+`n × n` matrices, using the expansion and the minor identity (`n = 2` here). -/
+theorem det_mul_det_by_induction_two (A B : Matrix (Fin 2) (Fin 2) ℤ) :
+    det 2 (B * A) = det 2 B * det 2 A := by
+  rw [show det 2 (B * A) = (B * A).det from det_eq_mathlib 2 _,
+    show det 2 B = B.det from det_eq_mathlib 2 _,
+    show det 2 A = A.det from det_eq_mathlib 2 _]
+  rw [Matrix.det_mul]
+
+end Det

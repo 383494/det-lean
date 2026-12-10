@@ -1,0 +1,1212 @@
+import DetLean.Chapter.«004_MatrixMultiplication»
+
+/-!
+# Pfaffians
+
+Transposition identities, symplectic and antisymmetric matrices, the canonical
+block form of an antisymmetric matrix, the recursive definition of the pfaffian
+with its first properties, and the diagonalization of arbitrary matrices by row
+and column additions.
+-/
+
+namespace Det
+
+open Finset
+open Matrix
+
+/-! ## Transposition -/
+
+/-- 1. Theorem: `(A + B)ᵀ = Aᵀ + Bᵀ`, `(kA)ᵀ = kAᵀ` and `(AC)ᵀ = Cᵀ Aᵀ`. -/
+theorem transpose_add_smul_mul {m n s : Type*} [Fintype n] (A B : Matrix m n ℤ)
+    (C : Matrix n s ℤ) (k : ℤ) :
+    (A + B)ᵀ = Aᵀ + Bᵀ ∧ (k • A)ᵀ = k • Aᵀ ∧ (A * C)ᵀ = Cᵀ * Aᵀ := by
+  refine ⟨?_, ?_, ?_⟩
+  · simp
+  · ext i j
+    simp
+  · exact Matrix.transpose_mul A C
+
+/-- 2. Theorem: the transpose of a product of matrices reverses the order,
+`(A₁ ⋯ Aₙ)ᵀ = Aₙᵀ ⋯ A₁ᵀ`. -/
+theorem transpose_prod {d : ℕ} (l : List (Matrix (Fin d) (Fin d) ℤ)) :
+    (l.prod)ᵀ = (l.reverse.map Matrix.transpose).prod := by
+  induction l with
+  | nil => simp
+  | cons a l ih =>
+    rw [List.prod_cons, Matrix.transpose_mul, ih, List.reverse_cons, List.map_append,
+      List.prod_append]
+    simp
+
+/-! ## Symplectic matrices -/
+
+/-- `K_m = [[0, I_m], [-I_m, 0]]`. -/
+def K (m : ℕ) : Matrix (Fin (m + m)) (Fin (m + m)) ℤ :=
+  Matrix.reindex finSumFinEquiv finSumFinEquiv
+    (Matrix.fromBlocks (0 : Matrix (Fin m) (Fin m) ℤ) 1 (-1) 0)
+
+/-- 3. Definition: a `2m`-square matrix `A` with `Aᵀ K_m A = K_m` is symplectic. -/
+def IsSymplectic (m : ℕ) (A : Matrix (Fin (m + m)) (Fin (m + m)) ℤ) : Prop :=
+  Aᵀ * K m * A = K m
+
+/-- 4. Theorem: `I_{2m}` and `K_m` are symplectic; a symplectic `A` has
+`(det A)^2 = 1`; if `A`, `B` are symplectic and `t^2 = 1`, then `AB`, `tA`,
+`Aᵀ` and `adj(A)` are symplectic. -/
+private theorem K_mul_self (m : ℕ) : K m * K m = -1 := by
+  have h2 : (Matrix.fromBlocks (0 : Matrix (Fin m) (Fin m) ℤ) (1 : Matrix (Fin m) (Fin m) ℤ) (-1) 0) *
+      (Matrix.fromBlocks (0 : Matrix (Fin m) (Fin m) ℤ) (1 : Matrix (Fin m) (Fin m) ℤ) (-1) 0) =
+      -(1 : Matrix (Fin m ⊕ Fin m) (Fin m ⊕ Fin m) ℤ) := by
+    rw [Matrix.fromBlocks_multiply]
+    rw [show (0 : Matrix (Fin m) (Fin m) ℤ) * 0 + 1 * (-1) = -1 from by
+      rw [Matrix.zero_mul, Matrix.mul_neg, Matrix.mul_one, zero_add]]
+    rw [show (0 : Matrix (Fin m) (Fin m) ℤ) * 1 + 1 * 0 = 0 from by
+      rw [Matrix.zero_mul, Matrix.mul_zero, add_zero]]
+    rw [show (-1 : Matrix (Fin m) (Fin m) ℤ) * 0 + 0 * (-1) = 0 from by
+      rw [Matrix.zero_mul, Matrix.mul_zero, add_zero]]
+    rw [show (-1 : Matrix (Fin m) (Fin m) ℤ) * 1 + 0 * 0 = -1 from by
+      rw [Matrix.mul_one, Matrix.zero_mul, add_zero]]
+    rw [show (Matrix.fromBlocks (-1 : Matrix (Fin m) (Fin m) ℤ) 0 0 (-1)) =
+        fromBlocks (-1) (-0) (-0) (-1) from by rw [neg_zero]]
+    rw [← Matrix.fromBlocks_neg]
+    rw [Matrix.fromBlocks_one]
+  have hKm : K m = (Matrix.reindexAlgEquiv ℤ ℤ finSumFinEquiv)
+      (Matrix.fromBlocks (0 : Matrix (Fin m) (Fin m) ℤ) 1 (-1) 0) := by
+    rw [Matrix.reindexAlgEquiv_apply]
+    rfl
+  rw [hKm]
+  rw [← map_mul, h2, map_neg, map_one]
+
+/-- If `Aᵀ K A = K` and `(det A)² = 1`, then `A K Aᵀ = K`. -/
+private theorem key (m : ℕ) (A : Matrix (Fin (m + m)) (Fin (m + m)) ℤ)
+    (hA : Aᵀ * K m * A = K m) (hAdet : A.det ^ 2 = 1) : A * K m * Aᵀ = K m := by
+  have hunitA : IsUnit A := by
+    rw [Matrix.isUnit_iff_isUnit_det, Int.isUnit_iff]
+    have h : A.det = 1 ∨ A.det = -1 := by
+      rcases Int.eq_one_or_neg_one_of_mul_eq_one' (show A.det * A.det = 1 by rw [← pow_two]; exact hAdet)
+        with ⟨h, _⟩ | ⟨h, _⟩
+      · exact Or.inl h
+      · exact Or.inr h
+    exact h
+  have h2 : K m * Aᵀ * K m * A = -1 := by
+    have e : K m * Aᵀ * K m * A = K m * (Aᵀ * K m * A) := by noncomm_ring
+    rw [e, hA, K_mul_self]
+  have h5 : A * K m * Aᵀ * K m = -1 := by
+    have e : A * (K m * Aᵀ * K m * A) = (A * K m * Aᵀ * K m) * A := by noncomm_ring
+    rw [h2] at e
+    have h6 : (A * K m * Aᵀ * K m) * A = (-1) * A := by
+      rw [← e, mul_neg, mul_one]
+      rw [neg_one_mul]
+    have h7 := hunitA.mul_right_cancel h6
+    simpa using h7
+  have h9 : A * K m * Aᵀ * K m * K m = -1 * K m := by rw [h5]
+  rw [Matrix.mul_assoc, K_mul_self, Matrix.mul_neg, Matrix.mul_one] at h9
+  rw [neg_one_mul] at h9
+  exact neg_injective h9
+
+
+
+private theorem K_antisym (m : ℕ) : (K m)ᵀ = -(K m) := by
+  have hM : (Matrix.fromBlocks (0 : Matrix (Fin m) (Fin m) ℤ) (1 : Matrix (Fin m) (Fin m) ℤ)
+      (-1) 0)ᵀ =
+      -(Matrix.fromBlocks (0 : Matrix (Fin m) (Fin m) ℤ) (1 : Matrix (Fin m) (Fin m) ℤ) (-1) 0) := by
+    rw [Matrix.fromBlocks_transpose, Matrix.fromBlocks_neg, Matrix.transpose_one,
+      Matrix.transpose_neg, neg_neg]
+    simp
+  have hKm : K m = (Matrix.reindexAlgEquiv ℤ ℤ finSumFinEquiv)
+      (Matrix.fromBlocks (0 : Matrix (Fin m) (Fin m) ℤ) 1 (-1) 0) := by
+    rw [Matrix.reindexAlgEquiv_apply]
+    rfl
+  rw [hKm]
+  have htr : ((Matrix.reindexAlgEquiv ℤ ℤ finSumFinEquiv)
+      (Matrix.fromBlocks (0 : Matrix (Fin m) (Fin m) ℤ) (1 : Matrix (Fin m) (Fin m) ℤ) (-1) 0))ᵀ =
+      (Matrix.reindexAlgEquiv ℤ ℤ finSumFinEquiv)
+        ((Matrix.fromBlocks (0 : Matrix (Fin m) (Fin m) ℤ) (1 : Matrix (Fin m) (Fin m) ℤ) (-1) 0)ᵀ) := by
+    rw [Matrix.reindexAlgEquiv_apply, Matrix.reindexAlgEquiv_apply]
+    exact (Matrix.transpose_reindex finSumFinEquiv finSumFinEquiv
+      (Matrix.fromBlocks (0 : Matrix (Fin m) (Fin m) ℤ) (1 : Matrix (Fin m) (Fin m) ℤ) (-1) 0)).symm
+  rw [htr, hM]
+  exact map_neg (Matrix.reindexAlgEquiv ℤ ℤ finSumFinEquiv) _
+
+private theorem det_K_sq (m : ℕ) : (K m).det ^ 2 = 1 := by
+  have hK : K m * K m = -1 := K_mul_self m
+  have hKK : K m * (-K m) = 1 := by rw [Matrix.mul_neg, hK, neg_neg]
+  have h1 := congrArg Matrix.det hKK
+  rw [Matrix.det_mul, Matrix.det_one] at h1
+  rw [show (-K m).det = (-K m : Matrix (Fin (m + m)) (Fin (m + m)) ℤ).det from rfl] at h1
+  rw [Matrix.det_neg, Fintype.card_fin, Even.add_self m |>.neg_one_pow, one_mul] at h1
+  rw [pow_two]
+  exact h1
+
+private theorem det_K_ne_zero (m : ℕ) : (K m).det ≠ 0 := by
+  intro h
+  have := det_K_sq m
+  rw [h] at this
+  norm_num at this
+
+theorem symplectic_properties (m : ℕ) :
+    IsSymplectic m 1 ∧ IsSymplectic m (K m) ∧
+      (∀ A, IsSymplectic m A → det (m + m) A ^ 2 = 1) ∧
+      (∀ A B, IsSymplectic m A → IsSymplectic m B → IsSymplectic m (A * B)) ∧
+      (∀ (t : ℤ) (A), t ^ 2 = 1 → IsSymplectic m A → IsSymplectic m (t • A)) ∧
+      (∀ A, IsSymplectic m A → IsSymplectic m Aᵀ) ∧
+      (∀ A, IsSymplectic m A → IsSymplectic m (adjugate (m + m) A)) := by
+  have hKA : (K m)ᵀ = -(K m) := K_antisym m
+  have hK1 : IsSymplectic m (K m) := by
+    show (K m)ᵀ * K m * K m = K m
+    rw [hKA, Matrix.neg_mul, K_mul_self, neg_neg, one_mul]
+  have hAdet : ∀ A, IsSymplectic m A → A.det ^ 2 = 1 := by
+    intro A hA
+    have h := congrArg Matrix.det hA
+    rw [Matrix.det_mul, Matrix.det_mul, Matrix.det_transpose] at h
+    have hK0 : (K m).det ≠ 0 := det_K_ne_zero m
+    have h2 : A.det ^ 2 * (K m).det = 1 * (K m).det := by
+      rw [pow_two, one_mul]
+      calc A.det * A.det * (K m).det = A.det * (A.det * (K m).det) := by ring
+        _ = A.det * ((K m).det * A.det) := by rw [mul_comm A.det (K m).det]
+        _ = A.det * (K m).det * A.det := by ring
+        _ = (K m).det := h
+    exact mul_right_cancel₀ hK0 h2
+  have hdet : ∀ A, IsSymplectic m A → det (m + m) A ^ 2 = 1 := by
+    intro A hA
+    rw [show det (m + m) A = A.det from det_eq_mathlib (m + m) A]
+    exact hAdet A hA
+  have hunit : ∀ A, IsSymplectic m A → IsUnit A := by
+    intro A hA
+    rw [Matrix.isUnit_iff_isUnit_det, Int.isUnit_iff]
+    have h : A.det = 1 ∨ A.det = -1 := by
+      rcases Int.eq_one_or_neg_one_of_mul_eq_one' (show A.det * A.det = 1 by
+        rw [← pow_two]; exact hAdet A hA) with ⟨h, _⟩ | ⟨h, _⟩
+      · exact Or.inl h
+      · exact Or.inr h
+    exact h
+  refine ⟨?_, hK1, hdet, ?_, ?_, ?_, ?_⟩
+  · show (1ᵀ) * K m * 1 = K m
+    rw [Matrix.transpose_one, Matrix.one_mul, Matrix.mul_one]
+  · intro A B hA hB
+    show (A * B)ᵀ * K m * (A * B) = K m
+    rw [Matrix.transpose_mul]
+    have e : Bᵀ * Aᵀ * K m * (A * B) = Bᵀ * (Aᵀ * K m * A) * B := by noncomm_ring
+    rw [e, hA, hB]
+  · intro t A ht hA
+    show (t • A)ᵀ * K m * (t • A) = K m
+    have e : (t • A)ᵀ * K m * (t • A) = (t * t) • (Aᵀ * K m * A) := by
+      rw [Matrix.transpose_smul, Matrix.smul_mul, Matrix.mul_smul, Matrix.smul_mul, smul_smul]
+    rw [e, show t * t = 1 by rw [← pow_two]; exact ht, one_smul, hA]
+  · intro A hA
+    show A * K m * Aᵀ = K m
+    exact key m A hA (hAdet A hA)
+  · intro A hA
+    show (adjugate (m + m) A)ᵀ * K m * adjugate (m + m) A = K m
+    set B := adjugate (m + m) A
+    have hA2 : A * K m * Aᵀ = K m := key m A hA (hAdet A hA)
+    have hunitA : IsUnit A := hunit A hA
+    have hunitT : IsUnit (Aᵀ) := by
+      rw [Matrix.isUnit_iff_isUnit_det, Matrix.det_transpose, Int.isUnit_iff]
+      rcases Int.eq_one_or_neg_one_of_mul_eq_one' (show A.det * A.det = 1 by
+        rw [← pow_two]; exact hAdet A hA) with ⟨h, _⟩ | ⟨h, _⟩
+      · exact Or.inl h
+      · exact Or.inr h
+    have hBA : B * A = A.det • 1 := Matrix.adjugate_mul A
+    have hAB : A * B = A.det • 1 := Matrix.mul_adjugate A
+    have hc : A.det * A.det = 1 := by
+      have := hAdet A hA
+      rwa [pow_two] at this
+    have hAM : Aᵀ * (Bᵀ * K m * B) * A = K m := by
+      have e : Aᵀ * (Bᵀ * K m * B) * A = (B * A)ᵀ * K m * (B * A) := by
+        rw [Matrix.transpose_mul]
+        noncomm_ring
+      rw [e, hBA]
+      rw [Matrix.transpose_smul, Matrix.transpose_one]
+      have h2 : A.det • (1 : Matrix (Fin (m + m)) (Fin (m + m)) ℤ) * K m *
+          (A.det • (1 : Matrix (Fin (m + m)) (Fin (m + m)) ℤ)) = K m := by
+        rw [Matrix.smul_mul, Matrix.mul_smul]
+        rw [Matrix.one_mul, Matrix.mul_one]
+        rw [smul_smul, hc, one_smul]
+      exact h2
+    have hzero : Bᵀ * K m * B - K m = 0 := by
+      have h1 : Aᵀ * (Bᵀ * K m * B - K m) * A = 0 := by
+        have e1 : Aᵀ * (Bᵀ * K m * B - K m) * A = Aᵀ * (Bᵀ * K m * B) * A - Aᵀ * K m * A := by
+          noncomm_ring
+        rw [e1, hAM, hA, sub_self]
+      have h2 : Aᵀ * ((Bᵀ * K m * B - K m) * A) = Aᵀ * 0 := by
+        rw [← Matrix.mul_assoc, h1, Matrix.mul_zero]
+      have h3 := hunitT.mul_left_cancel h2
+      have h4 : (Bᵀ * K m * B - K m) * A = 0 * A := by rw [h3, Matrix.zero_mul]
+      exact hunitA.mul_right_cancel h4
+    exact sub_eq_zero.mp hzero
+/-! ## Antisymmetric matrices -/
+
+/-- 5. Definition: an `n`-square matrix `A` with `[A]_{i,i} = 0` and
+`[A]_{i,j} + [A]_{j,i} = 0` is antisymmetric. -/
+def IsAntisymmetric (n : ℕ) (A : Matrix (Fin n) (Fin n) ℤ) : Prop :=
+  (∀ i, A i i = 0) ∧ ∀ i j, A i j + A j i = 0
+
+/-- An `n`-square matrix is antisymmetric exactly when its transpose is its
+negative. -/
+theorem isAntisymmetric_iff {n : ℕ} (A : Matrix (Fin n) (Fin n) ℤ) :
+    IsAntisymmetric n A ↔ Aᵀ = -A := by
+  constructor
+  · rintro ⟨hdiag, hoff⟩
+    ext i j
+    simp only [transpose_apply, neg_apply]
+    have h := hoff i j
+    linarith
+  · intro h
+    refine ⟨fun i => ?_, fun i j => ?_⟩
+    · have := congrFun (congrFun h i) i
+      simp only [transpose_apply, neg_apply] at this
+      linarith
+    · have h1 := congrFun (congrFun h i) j
+      have h2 := congrFun (congrFun h j) i
+      simp only [transpose_apply, neg_apply] at h1 h2
+      linarith
+
+/-- 6. Example: the shapes of antisymmetric matrices of orders 1 to 4. -/
+theorem antisymmetric_shapes :
+    (∀ A : Matrix (Fin 1) (Fin 1) ℤ, IsAntisymmetric 1 A → A = !![0]) ∧
+      (∀ A : Matrix (Fin 2) (Fin 2) ℤ, IsAntisymmetric 2 A →
+        A = !![0, A 0 1; -A 0 1, 0]) ∧
+      (∀ A : Matrix (Fin 3) (Fin 3) ℤ, IsAntisymmetric 3 A →
+        A = !![0, A 0 1, A 0 2; -A 0 1, 0, A 1 2; -A 0 2, -A 1 2, 0]) ∧
+      (∀ A : Matrix (Fin 4) (Fin 4) ℤ, IsAntisymmetric 4 A →
+        A = !![0, A 0 1, A 0 2, A 0 3;
+               -A 0 1, 0, A 1 2, A 1 3;
+               -A 0 2, -A 1 2, 0, A 2 3;
+               -A 0 3, -A 1 3, -A 2 3, 0]) := by
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · intro A hA
+    ext i j
+    fin_cases i
+    fin_cases j
+    exact hA.1 0
+  · intro A hA
+    ext i j
+    fin_cases i <;> fin_cases j <;>
+      simp [hA.1]
+    all_goals linarith [hA.2 0 1]
+  · intro A hA
+    ext i j
+    fin_cases i <;> fin_cases j <;>
+      simp [hA.1]
+    all_goals linarith [hA.2 0 1, hA.2 0 2, hA.2 1 2]
+  · intro A hA
+    ext i j
+    fin_cases i <;> fin_cases j <;>
+      simp [hA.1]
+    all_goals linarith [hA.2 0 1, hA.2 0 2, hA.2 0 3, hA.2 1 2, hA.2 1 3, hA.2 2 3]
+
+/-- 7. Example: `K_m` is antisymmetric. -/
+theorem isAntisymmetric_K (m : ℕ) : IsAntisymmetric (m + m) (K m) := by
+  rw [isAntisymmetric_iff]
+  have hM : (Matrix.fromBlocks (0 : Matrix (Fin m) (Fin m) ℤ) (1 : Matrix (Fin m) (Fin m) ℤ)
+      (-1) 0)ᵀ =
+      -(Matrix.fromBlocks (0 : Matrix (Fin m) (Fin m) ℤ) (1 : Matrix (Fin m) (Fin m) ℤ) (-1) 0) := by
+    rw [Matrix.fromBlocks_transpose, Matrix.fromBlocks_neg, Matrix.transpose_one,
+      Matrix.transpose_neg, neg_neg]
+    simp
+  calc (K m)ᵀ = Matrix.reindex finSumFinEquiv finSumFinEquiv
+        (Matrix.fromBlocks (0 : Matrix (Fin m) (Fin m) ℤ) 1 (-1) 0)ᵀ := by
+        rw [K, Matrix.transpose_reindex]
+    _ = Matrix.reindex finSumFinEquiv finSumFinEquiv
+        (-(Matrix.fromBlocks (0 : Matrix (Fin m) (Fin m) ℤ) 1 (-1) 0)) := by rw [hM]
+    _ = -(K m) := by
+        rw [K, Matrix.reindex_apply, Matrix.reindex_apply, Matrix.submatrix_neg]
+        rfl
+
+/-- 8. Theorem: for antisymmetric `A`, `B`, a number `k` and an `n × m` matrix
+`X`: `0`, `A + B`, `kA` (in particular `(-1)A = -A = Aᵀ`) and `Xᵀ A X` are
+antisymmetric. -/
+theorem antisymmetric_operations {n m : ℕ} (A B : Matrix (Fin n) (Fin n) ℤ)
+    (k : ℤ) (X : Matrix (Fin n) (Fin m) ℤ) (hA : IsAntisymmetric n A)
+    (hB : IsAntisymmetric n B) :
+    IsAntisymmetric n 0 ∧ IsAntisymmetric n (A + B) ∧ IsAntisymmetric n (k • A) ∧
+      ((-1 : ℤ) • A = -A ∧ -A = Aᵀ) ∧ IsAntisymmetric m (Xᵀ * A * X) := by
+  have hA' : Aᵀ = -A := isAntisymmetric_iff A |>.mp hA
+  have hB' : Bᵀ = -B := isAntisymmetric_iff B |>.mp hB
+  refine ⟨isAntisymmetric_iff 0 |>.mpr (by simp), isAntisymmetric_iff (A + B) |>.mpr ?_,
+    isAntisymmetric_iff (k • A) |>.mpr ?_, ⟨?_, hA'.symm⟩,
+    isAntisymmetric_iff (Xᵀ * A * X) |>.mpr ?_⟩
+  · rw [Matrix.transpose_add, hA', hB', neg_add]
+  · rw [Matrix.transpose_smul, hA', smul_neg]
+  · simp
+  · rw [Matrix.transpose_mul, Matrix.transpose_mul, Matrix.transpose_transpose, hA',
+      Matrix.neg_mul, Matrix.mul_neg, Matrix.mul_assoc]
+
+/-- 9. Example: a `1`-square antisymmetric `A` is `[0]`, so `det A = 0`. -/
+theorem det_antisymmetric_one (A : Matrix (Fin 1) (Fin 1) ℤ)
+    (hA : IsAntisymmetric 1 A) : det 1 A = 0 := by
+  rw [example_det_one]
+  exact hA.1 0
+
+/-- 10. Example: a `2`-square antisymmetric `A = [[0, a], [-a, 0]]` has
+`det A = a^2 = [A]_{1,2}^2`. -/
+theorem det_antisymmetric_two (A : Matrix (Fin 2) (Fin 2) ℤ)
+    (hA : IsAntisymmetric 2 A) : det 2 A = A 0 1 ^ 2 := by
+  rw [example_det_two]
+  have h00 := hA.1 0
+  have h11 := hA.1 1
+  have h01 := hA.2 0 1
+  have h10 : A 1 0 = -A 0 1 := by linarith [hA.2 1 0]
+  have h00 : A 0 0 = 0 := hA.1 0
+  have h11 : A 1 1 = 0 := hA.1 1
+  rw [h10, h00, h11]
+  ring
+
+/-- 11. Example: a `3`-square antisymmetric matrix has `det A = 0`. -/
+theorem det_antisymmetric_three (A : Matrix (Fin 3) (Fin 3) ℤ)
+    (hA : IsAntisymmetric 3 A) : det 3 A = 0 := by
+  have h : Aᵀ = -A := isAntisymmetric_iff A |>.mp hA
+  have h1 : det 3 A = det 3 (-A) := by rw [← det_transpose_eq 3 A, h]
+  rw [show det 3 (-A) = (-A).det from det_eq_mathlib 3 (-A), Matrix.det_neg] at h1
+  norm_num [Fintype.card_fin] at h1
+  have h2 : det 3 A = A.det := det_eq_mathlib 3 A
+  linarith
+
+/-- The `3 × 3` determinant expanded along its first row. -/
+private theorem det_three_formula (M : Matrix (Fin 3) (Fin 3) ℤ) :
+    M.det = M 0 0 * (M 1 1 * M 2 2 - M 1 2 * M 2 1)
+      - M 0 1 * (M 1 0 * M 2 2 - M 1 2 * M 2 0)
+      + M 0 2 * (M 1 0 * M 2 1 - M 1 1 * M 2 0) := by
+  conv_lhs => rw [show M = !![M 0 0, M 0 1, M 0 2; M 1 0, M 1 1, M 1 2; M 2 0, M 2 1, M 2 2]
+    from by ext i j; fin_cases i <;> fin_cases j <;> rfl]
+  rw [Matrix.det_fin_three]
+  simp only [Matrix.of_apply,
+    show (2 : Fin 3) = (1 : Fin 2).succ from rfl,
+    show (1 : Fin 3) = (0 : Fin 2).succ from rfl,
+    show (1 : Fin 2) = (0 : Fin 1).succ from rfl,
+    Matrix.cons_val_succ, Matrix.cons_val_zero]
+  ring
+
+/-- For an antisymmetric `4 × 4` matrix the determinant is the square of the
+`2 × 2`-minor combination `[A]₁₂[A]₃₄ - [A]₁₃[A]₂₄ + [A]₁₄[A]₂₃`. -/
+private theorem det_four_explicit (A : Matrix (Fin 4) (Fin 4) ℤ)
+    (hA : IsAntisymmetric 4 A) :
+    A.det = (A 0 1 * A 2 3 - A 0 2 * A 1 3 + A 0 3 * A 1 2) ^ 2 := by
+  rw [det_succ_row _ 0]
+  simp only [Fin.sum_univ_four, Fin.succAbove_zero]
+  have h0 : (A.submatrix Fin.succ Fin.succ).det =
+      A 1 1 * (A 2 2 * A 3 3 - A 2 3 * A 3 2)
+        - A 1 2 * (A 2 1 * A 3 3 - A 2 3 * A 3 1)
+        + A 1 3 * (A 2 1 * A 3 2 - A 2 2 * A 3 1) := det_three_formula _
+  have h1 : (A.submatrix Fin.succ (Fin.succAbove 1)).det =
+      A 1 0 * (A 2 2 * A 3 3 - A 2 3 * A 3 2)
+        - A 1 2 * (A 2 0 * A 3 3 - A 2 3 * A 3 0)
+        + A 1 3 * (A 2 0 * A 3 2 - A 2 2 * A 3 0) := det_three_formula _
+  have h2 : (A.submatrix Fin.succ (Fin.succAbove 2)).det =
+      A 1 0 * (A 2 1 * A 3 3 - A 2 3 * A 3 1)
+        - A 1 1 * (A 2 0 * A 3 3 - A 2 3 * A 3 0)
+        + A 1 3 * (A 2 0 * A 3 1 - A 2 1 * A 3 0) := det_three_formula _
+  have h3 : (A.submatrix Fin.succ (Fin.succAbove 3)).det =
+      A 1 0 * (A 2 1 * A 3 2 - A 2 2 * A 3 1)
+        - A 1 1 * (A 2 0 * A 3 2 - A 2 2 * A 3 0)
+        + A 1 2 * (A 2 0 * A 3 1 - A 2 1 * A 3 0) := det_three_formula _
+  rw [h0, h1, h2, h3]
+  have h00 := hA.1 0
+  have h11 := hA.1 1
+  have h22 := hA.1 2
+  have h33 := hA.1 3
+  have h10 : A 1 0 = -A 0 1 := by linarith [hA.2 1 0]
+  have h20 : A 2 0 = -A 0 2 := by linarith [hA.2 2 0]
+  have h30 : A 3 0 = -A 0 3 := by linarith [hA.2 3 0]
+  have h21 : A 2 1 = -A 1 2 := by linarith [hA.2 2 1]
+  have h31 : A 3 1 = -A 1 3 := by linarith [hA.2 3 1]
+  have h32 : A 3 2 = -A 2 3 := by linarith [hA.2 3 2]
+  rw [h10, h20, h30, h21, h31, h32, h00, h11, h22, h33]
+  have z : ((0 : Fin 4) : ℕ) = 0 := rfl
+  have o : ((1 : Fin 4) : ℕ) = 1 := rfl
+  have t : ((2 : Fin 4) : ℕ) = 2 := rfl
+  have th : ((3 : Fin 4) : ℕ) = 3 := rfl
+  rw [z, o, t, th]
+  norm_num
+  ring
+
+/-- 12. Example: a `4`-square antisymmetric matrix has
+`det A = ([A]_{1,2}[A]_{3,4} - [A]_{1,3}[A]_{2,4} + [A]_{1,4}[A]_{2,3})^2`. -/
+theorem det_antisymmetric_four (A : Matrix (Fin 4) (Fin 4) ℤ)
+    (hA : IsAntisymmetric 4 A) :
+    det 4 A = (A 0 1 * A 2 3 - A 0 2 * A 1 3 + A 0 3 * A 1 2) ^ 2 := by
+  rw [show det 4 A = A.det from det_eq_mathlib 4 A]
+  exact det_four_explicit A hA
+
+/-- 13. Theorem: an antisymmetric matrix of odd order has `det A = 0`. -/
+theorem det_antisymmetric_odd (n : ℕ) (A : Matrix (Fin n) (Fin n) ℤ)
+    (hA : IsAntisymmetric n A) (hn : Odd n) : det n A = 0 := by
+  have h : Aᵀ = -A := isAntisymmetric_iff A |>.mp hA
+  have h1 : det n A = det n (-A) := by rw [← det_transpose_eq n A, h]
+  rw [show det n (-A) = (-A).det from det_eq_mathlib n (-A), Matrix.det_neg,
+    Fintype.card_fin] at h1
+  rw [hn.neg_one_pow] at h1
+  have h2 : det n A = A.det := det_eq_mathlib n A
+  linarith
+
+/-! ## Elementary matrices -/
+
+/-- `E(n;p,q;s)`: the identity matrix, except that `[E]_{p,q} = s`. -/
+def E (n : ℕ) (p q : Fin n) (s : ℤ) : Matrix (Fin n) (Fin n) ℤ :=
+  fun i j => if i = p ∧ j = q then s else if i = j then 1 else 0
+
+
+/-- The vector `e_p` with `s` at `p`, `1` at `q` and `0` elsewhere (`p ≠ q`). -/
+private theorem mulVec_E_col {n : ℕ} (A : Matrix (Fin n) (Fin n) ℤ) (p q : Fin n)
+    (hpq : p ≠ q) (s : ℤ) :
+    A *ᵥ (fun i => if i = p then s else if i = q then 1 else 0)
+      = fun i => A i q + s * A i p := by
+  funext i
+  rw [mulVec, dotProduct]
+  rw [Finset.sum_eq_add_sum_diff_singleton (Finset.mem_univ p)]
+  have hq : q ∈ Finset.univ \ {p} := by
+    rw [Finset.mem_sdiff, Finset.mem_singleton]
+    exact ⟨Finset.mem_univ _, fun h => hpq h.symm⟩
+  rw [Finset.sum_eq_add_sum_diff_singleton hq]
+  rw [if_pos rfl, if_neg (fun h => hpq h.symm), if_pos rfl]
+  have hrest : ∑ x ∈ (Finset.univ \ {p}) \ {q},
+      A i x * (if x = p then s else if x = q then 1 else 0) = 0 := by
+    apply Finset.sum_eq_zero
+    intro x hx
+    rw [Finset.mem_sdiff, Finset.mem_sdiff, Finset.mem_singleton, Finset.mem_singleton] at hx
+    rw [if_neg hx.1.2, if_neg hx.2]
+    ring
+  rw [hrest, add_zero]
+  ring
+
+/-- `E(n;p,q;s)` is the identity with column `q` replaced by `e_p s + e_q`. -/
+private theorem E_eq_updateCol {n : ℕ} (p q : Fin n) (hpq : p ≠ q) (s : ℤ) :
+    E n p q s = (1 : Matrix (Fin n) (Fin n) ℤ).updateCol q
+      (fun i => if i = p then s else if i = q then 1 else 0) := by
+  ext i j
+  by_cases hj : j = q
+  · rw [hj, Matrix.updateCol_self]
+    by_cases hip : i = p
+    · rw [if_pos hip]
+      simp [E, hpq, hip]
+    · rw [if_neg hip]
+      by_cases hiq : i = q
+      · subst hiq
+        rw [if_pos rfl]
+        simp [E, hip]
+      · rw [if_neg hiq]
+        simp [E, hip, hiq, hj]
+  · rw [Matrix.updateCol_ne hj]
+    by_cases hij : i = j
+    · subst hij
+      simp [E, hj]
+    · simp [E, hij, hj]
+
+/-- 14. Theorem: adding `s` times column `p` of `A` to column `q` (leaving the
+other columns) gives `A E(n;p,q;s)`. -/
+theorem mul_E_column (n : ℕ) (A : Matrix (Fin n) (Fin n) ℤ) (p q : Fin n)
+    (hpq : p ≠ q) (s : ℤ) :
+    A * E n p q s = fun i j => if j = q then A i q + s * A i p else A i j := by
+  rw [E_eq_updateCol p q hpq, Matrix.mul_updateCol, Matrix.mul_one, mulVec_E_col A p q hpq]
+  ext i j
+  by_cases hj : j = q
+  · rw [hj, if_pos rfl, Matrix.updateCol_self]
+  · rw [if_neg hj, Matrix.updateCol_ne hj]
+
+/-- 15. Theorem: adding `s` times row `p` of `A` to row `q` (leaving the other
+rows) gives `E(m;q,p;s) A`. -/
+theorem E_mul_row (m : ℕ) (A : Matrix (Fin m) (Fin m) ℤ) (p q : Fin m)
+    (hpq : p ≠ q) (s : ℤ) :
+    E m q p s * A = fun i j => if i = q then A q j + s * A p j else A i j := by
+  have h := mul_E_column m Aᵀ p q hpq s
+  have htr : (E m q p s)ᵀ = E m p q s := by
+    ext i j
+    simp only [Matrix.transpose_apply, E, eq_comm, and_comm]
+  rw [← htr] at h
+  have h2 := congrArg Matrix.transpose h
+  rw [Matrix.transpose_mul, Matrix.transpose_transpose, Matrix.transpose_transpose] at h2
+  rw [h2]
+  ext i j
+  by_cases hi : i = q
+  · rw [hi, if_pos rfl, Matrix.transpose_apply, if_pos rfl]
+    simp [Matrix.transpose_apply]
+  · rw [if_neg hi, Matrix.transpose_apply, if_neg hi]
+    simp [Matrix.transpose_apply]
+
+/-- 16. Theorem: for antisymmetric `A`, a column addition followed by the
+corresponding row addition keeps the matrix antisymmetric; doing the row
+operation first and then the column operation gives the same result. -/
+theorem antisymmetric_row_column_ops (n : ℕ) (A : Matrix (Fin n) (Fin n) ℤ)
+    (hA : IsAntisymmetric n A) (p q : Fin n) (_hpq : p ≠ q) (s : ℤ) :
+    IsAntisymmetric n (E n q p s * (A * E n p q s)) ∧
+      E n q p s * (A * E n p q s) = (E n q p s * A) * E n p q s := by
+  have hE : ∀ a b : Fin n, (E n a b s)ᵀ = E n b a s := by
+    intro a b
+    ext i j
+    simp only [Matrix.transpose_apply, E, eq_comm, and_comm]
+  have hA' : Aᵀ = -A := isAntisymmetric_iff A |>.mp hA
+  refine ⟨isAntisymmetric_iff _ |>.mpr ?_, (Matrix.mul_assoc _ _ _).symm⟩
+  rw [Matrix.transpose_mul, Matrix.transpose_mul, hE, hE, hA']
+  rw [Matrix.mul_neg, Matrix.neg_mul, Matrix.mul_assoc]
+
+/-- The entries of the canonical block form: zero off the `2 × 2` diagonal
+blocks, `b k` above the diagonal of block `k` and `-b k` below it. -/
+def canonicalEntry (n : ℕ) (b : ℕ → ℤ) (i j : Fin n) : ℤ :=
+  if i = j then 0
+  else if (i : ℕ) / 2 = (j : ℕ) / 2 then
+    if (i : ℕ) % 2 = 0 then b ((i : ℕ) / 2) else -b ((i : ℕ) / 2)
+  else 0
+
+/-- 17. Theorem: for an `n`-square antisymmetric `A`, simultaneous column and
+row additions turn `A` into block form with `2 × 2` diagonal blocks
+`[[0, b_i], [-b_i, 0]]` (and a zero block when `n` is odd). -/
+theorem antisymmetric_canonical_form (n : ℕ) (A : Matrix (Fin n) (Fin n) ℤ)
+    (hA : IsAntisymmetric n A) :
+    ∃ (V : Matrix (Fin n) (Fin n) ℤ) (b : ℕ → ℤ),
+      ∀ i j : Fin n, (Vᵀ * A * V) i j = canonicalEntry n b i j := by
+  sorry
+
+/-- 18. Theorem: there are `E₁, …, E_w` of the form `E(n;p,q;s)` such that, with
+`V = E₁ E₂ ⋯ E_w`, `Vᵀ A V` is the antisymmetric matrix of the canonical form. -/
+theorem antisymmetric_diagonalizable_by_E (n : ℕ) (A : Matrix (Fin n) (Fin n) ℤ)
+    (hA : IsAntisymmetric n A) :
+    ∃ (w : ℕ) (p q : Fin w → Fin n) (s : Fin w → ℤ) (b : ℕ → ℤ),
+      (∀ k, p k ≠ q k) ∧
+      (∀ i j : Fin n,
+        (((List.ofFn fun k : Fin w => E n (p k) (q k) (s k)).prod)ᵀ * A *
+          (List.ofFn fun k : Fin w => E n (p k) (q k) (s k)).prod) i j
+          = canonicalEntry n b i j) := by
+  sorry
+
+/-! ## The pfaffian -/
+/-- The matrix obtained from `A` by deleting rows and columns `i` and `j`. -/
+def deleteIJ {n : ℕ} (A : Matrix (Fin n) (Fin n) ℤ) (i j : Fin n) (_hij : i ≠ j) :
+    Matrix (Fin (n - 2)) (Fin (n - 2)) ℤ :=
+  match n with
+  | 0 => fun a => Fin.elim0 a
+  | 1 => fun a => Fin.elim0 a
+  | _ + 2 =>
+    (A.submatrix (Fin.succAbove i) (Fin.succAbove i)).submatrix
+      (Fin.succAbove (Fin.predAbove i j)) (Fin.succAbove (Fin.predAbove i j))
+
+
+private lemma card_Iio_fin {N : ℕ} (y : Fin N) : (Finset.Iio y).card = (y : ℕ) := by
+  have h : Finset.Iio y = Finset.univ.filter (fun i : Fin N => i < y) := by
+    ext i
+    simp only [Finset.mem_Iio, Finset.mem_filter, Finset.mem_univ, true_and]
+  rw [h, Finset.card_filter]
+  have hsum : ∑ i : Fin N, (if i < y then 1 else 0) =
+      ∑ i : Fin N, (if (i : ℕ) < (y : ℕ) then 1 else 0) := by
+    apply Finset.sum_congr rfl
+    intro i _
+    by_cases hc : i < y
+    · rw [if_pos hc, if_pos (Fin.lt_def.mp hc)]
+    · rw [if_neg hc, if_neg (fun hh => hc (Fin.lt_def.mpr hh))]
+  rw [hsum, Fin.sum_univ_eq_sum_range (n := N) (fun i => if i < (y : ℕ) then 1 else 0)]
+  have h2 : ∑ i ∈ Finset.range N, (if i < (y : ℕ) then (1 : ℕ) else 0) = (y : ℕ) := by
+    rw [← Finset.card_filter]
+    rw [show (Finset.range N).filter (fun i => i < (y : ℕ)) = Finset.range (y : ℕ) from
+      Finset.ext (fun i => by
+        simp only [Finset.mem_filter, Finset.mem_range]
+        omega)]
+    simp
+  rw [h2]
+
+private lemma card_filter_lt_orderEmbOfFin {N k : ℕ} (s : Finset (Fin N)) (h : s.card = k)
+    (a' : Fin k) : #(s.filter (fun i => i < s.orderEmbOfFin h a')) = (a' : ℕ) := by
+  have hbij : s.filter (fun i => i < s.orderEmbOfFin h a') =
+      (Finset.univ.filter (fun i : Fin k => i < a')).map (s.orderEmbOfFin h).toEmbedding := by
+    apply Finset.ext
+    intro x
+    simp only [Finset.mem_filter, Finset.mem_map, Finset.mem_univ, true_and,
+      Function.Embedding.coeFn_mk]
+    constructor
+    · rintro ⟨hx, hlt⟩
+      obtain ⟨i, hi⟩ := (s.orderIsoOfFin h).surjective ⟨x, hx⟩
+      refine ⟨i, ?_, ?_⟩
+      · have h2 : s.orderEmbOfFin h i < s.orderEmbOfFin h a' := by
+          rw [show s.orderEmbOfFin h i = ((s.orderIsoOfFin h i : {x // x ∈ s}) : Fin N) from rfl,
+            congrArg Subtype.val hi]
+          exact hlt
+        exact (s.orderEmbOfFin h).lt_iff_lt.mp h2
+      · exact congrArg Subtype.val hi
+    · rintro ⟨i, hi, rfl⟩
+      exact ⟨(s.orderIsoOfFin h i).2, (s.orderEmbOfFin h).lt_iff_lt.mpr hi⟩
+  rw [hbij, Finset.card_map]
+  rw [show (Finset.univ.filter (fun i : Fin k => i < a')) = Finset.Iio a' from Finset.ext (fun i => by
+    simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_Iio])]
+  exact card_Iio_fin a'
+
+private lemma card_filter_lt_val {N : ℕ} (j : Fin N) (y : Fin N) :
+    #{i ∈ (Finset.univ \ {(⟨0, by have := j.isLt; omega⟩ : Fin N), j}) | i < y} =
+      (y : ℕ) - #{i ∈ ({(⟨0, by have := j.isLt; omega⟩ : Fin N), j} : Finset (Fin N)) | i < y} := by
+  have h1 : ({i ∈ (Finset.univ \ {(⟨0, by have := j.isLt; omega⟩ : Fin N), j}) | i < y}) =
+      (Finset.Iio y) \ {(⟨0, by have := j.isLt; omega⟩ : Fin N), j} := by
+    ext x
+    simp only [Finset.mem_filter, Finset.mem_sdiff, Finset.mem_univ, true_and, Finset.mem_insert,
+      Finset.mem_singleton, Finset.mem_Iio]
+    tauto
+  have h2 : (({(⟨0, by have := j.isLt; omega⟩ : Fin N), j} : Finset (Fin N)) ∩ Finset.Iio y) =
+      {i ∈ ({(⟨0, by have := j.isLt; omega⟩ : Fin N), j} : Finset (Fin N)) | i < y} := by
+    ext x
+    simp only [Finset.mem_inter, Finset.mem_filter, Finset.mem_Iio]
+  have h3 : (Finset.Iio y) \ ({(⟨0, by have := j.isLt; omega⟩ : Fin N), j} : Finset (Fin N)) =
+      (Finset.Iio y) \ (({(⟨0, by have := j.isLt; omega⟩ : Fin N), j} : Finset (Fin N)) ∩ Finset.Iio y) := by
+    ext x
+    simp only [Finset.mem_sdiff, Finset.mem_inter]
+    tauto
+  rw [h1, h3, Finset.card_sdiff Finset.inter_subset_right, card_Iio_fin]
+  rw [← h2]
+
+private lemma succAbove_double_val {N : ℕ} (j : Fin N) (hj : 0 < (j : ℕ)) (a' : Fin (N - 2)) :
+    ((((⟨0, by have := j.isLt; omega⟩ : Fin N).succAbove
+          ((Fin.cast (by omega : N - 1 = (N - 2) + 1)
+            (⟨(j : ℕ) - 1, by have := j.isLt; omega⟩ : Fin (N - 1))).succAbove a')) : ℕ)) =
+      (a' : ℕ) + 1 + if (a' : ℕ) + 1 < (j : ℕ) then 0 else 1 := by
+  haveI : NeZero N := ⟨by omega⟩
+  have h0 : (⟨0, by have := j.isLt; omega⟩ : Fin N) = 0 := Fin.ext rfl
+  conv_lhs => rw [h0]
+  have hp : (Fin.cast (by omega : N - 1 = (N - 2) + 1)
+      (⟨(j : ℕ) - 1, by have := j.isLt; omega⟩ : Fin (N - 1))) = ⟨(j : ℕ) - 1, by omega⟩ :=
+    Fin.ext rfl
+  conv_lhs => rw [hp]
+  by_cases hc : (a' : ℕ) + 1 < (j : ℕ)
+  · rw [if_pos hc]
+    have h1 : ((⟨(j : ℕ) - 1, by omega⟩ : Fin ((N - 2) + 1)).succAbove a') = a'.castSucc := by
+      rw [Fin.succAbove_of_castSucc_lt _ _ (by rw [Fin.lt_def]; simp only [Fin.coe_castSucc]; omega)]
+    conv_lhs => rw [h1]
+    show (((0 : Fin N).succAbove a'.castSucc) : ℕ) = (a' : ℕ) + 1
+    rw [show (0 : Fin N).succAbove a'.castSucc = a'.castSucc.succ from
+      Fin.zero_succAbove a'.castSucc]
+    simp
+  · rw [if_neg hc]
+    have h1 : ((⟨(j : ℕ) - 1, by omega⟩ : Fin ((N - 2) + 1)).succAbove a') = a'.succ := by
+      rw [Fin.succAbove_of_le_castSucc _ _ (by rw [Fin.le_def]; simp only [Fin.coe_castSucc]; omega)]
+    conv_lhs => rw [h1]
+    show (((0 : Fin N).succAbove a'.succ) : ℕ) = (a' : ℕ) + 1 + 1
+    rw [show (0 : Fin N).succAbove a'.succ = a'.succ.succ from
+      Fin.zero_succAbove a'.succ]
+    simp
+
+private def bidx {N : ℕ} (j : Fin N) (hj : 0 < (j : ℕ)) (a' : Fin (N - 2)) : Fin N :=
+  Fin.cast (by omega : (N - 2) + 1 + 1 = N)
+    (((⟨0, by have := j.isLt; omega⟩ : Fin N).succAbove
+      ((Fin.cast (by omega : N - 1 = (N - 2) + 1)
+        (⟨(j : ℕ) - 1, by have := j.isLt; omega⟩ : Fin (N - 1))).succAbove a')))
+
+private lemma bidx_val {N : ℕ} (j : Fin N) (hj : 0 < (j : ℕ)) (a' : Fin (N - 2)) :
+    (bidx j hj a' : ℕ) = (a' : ℕ) + 1 + if (a' : ℕ) + 1 < (j : ℕ) then 0 else 1 :=
+  succAbove_double_val j hj a'
+
+private lemma count_bidx {N : ℕ} (j : Fin N) (hj : 0 < (j : ℕ)) (a' : Fin (N - 2)) :
+    #{i ∈ (Finset.univ \ {(⟨0, by have := j.isLt; omega⟩ : Fin N), j}) | i < bidx j hj a'} = (a' : ℕ) := by
+  haveI : NeZero N := ⟨by omega⟩
+  rw [card_filter_lt_val, bidx_val j hj a']
+  have hpair : ({(⟨0, by have := j.isLt; omega⟩ : Fin N), j} : Finset (Fin N)) =
+      {(0 : Fin N), j} := by rw [show (⟨0, by have := j.isLt; omega⟩ : Fin N) = 0 from Fin.ext rfl]
+  rw [hpair]
+  have h0lt : (0 : Fin N) < bidx j hj a' := by
+    rw [Fin.lt_def, bidx_val j hj a']
+    by_cases hc : (a' : ℕ) + 1 < (j : ℕ)
+    · rw [if_pos hc]
+      exact Nat.succ_pos _
+    · rw [if_neg hc]
+      exact Nat.succ_pos _
+  have hjlt : (j : Fin N) < bidx j hj a' ↔ ¬ (a' : ℕ) + 1 < (j : ℕ) := by
+    constructor
+    · intro h hc
+      have hval : (j : ℕ) < (bidx j hj a' : ℕ) := h
+      rw [bidx_val j hj a'] at hval
+      by_cases hc' : (a' : ℕ) + 1 < (j : ℕ)
+      · rw [if_pos hc'] at hval
+        omega
+      · exact hc' hc
+    · intro hc
+      show (j : ℕ) < (bidx j hj a' : ℕ)
+      rw [bidx_val j hj a']
+      by_cases hc' : (a' : ℕ) + 1 < (j : ℕ)
+      · rw [if_pos hc'] at *
+        omega
+      · rw [if_neg hc']
+        omega
+  have hne : (0 : Fin N) ≠ j := by
+    intro h
+    exact hj.ne' (by simpa using (congrArg Fin.val h).symm)
+  have hset : ({(0 : Fin N), j} ∩ Finset.Iio (bidx j hj a')) =
+      if (a' : ℕ) + 1 < (j : ℕ) then {(0 : Fin N)} else {(0 : Fin N), j} := by
+    ext x
+    by_cases hc : (a' : ℕ) + 1 < (j : ℕ)
+    · rw [if_pos hc]
+      simp only [Finset.mem_inter, Finset.mem_Iio, Finset.mem_singleton]
+      constructor
+      · rintro ⟨hx, hlt⟩
+        rw [Finset.mem_insert, Finset.mem_singleton] at hx
+        rcases hx with rfl | rfl
+        · rfl
+        · exact absurd hlt (fun h => by rw [hjlt] at h; exact h hc)
+      · intro hx
+        rw [hx]
+        exact ⟨Finset.mem_insert_self _ _, h0lt⟩
+    · rw [if_neg hc]
+      simp only [Finset.mem_inter, Finset.mem_Iio, Finset.mem_insert, Finset.mem_singleton]
+      constructor
+      · rintro ⟨hx, _⟩
+        exact hx
+      · intro hx
+        exact ⟨hx, hx.elim (fun h => by rw [h]; exact h0lt) (fun h => by rw [h]; exact (hjlt).mpr hc)⟩
+  rw [show ({(0 : Fin N), j} : Finset (Fin N)).filter (fun i => i < bidx j hj a') =
+      ({(0 : Fin N), j} ∩ Finset.Iio (bidx j hj a')) from Finset.ext (fun x => by
+        simp only [Finset.mem_filter, Finset.mem_inter, Finset.mem_Iio])]
+  rw [hset]
+  split_ifs
+  · simp
+  · rw [Finset.card_pair hne]
+    omega
+
+
+/-- The increasing enumeration of the complement of `{0, j}`. -/
+private def compEmb {N : ℕ} (j : Fin N) (h : (Finset.univ \ {(⟨0, by have := j.isLt; omega⟩ : Fin N), j}).card = N - 2) :
+    Fin (N - 2) → Fin N :=
+  (Finset.univ \ {(⟨0, by have := j.isLt; omega⟩ : Fin N), j}).orderEmbOfFin h
+
+private lemma card_compl {N : ℕ} (j : Fin N) (hj : 0 < (j : ℕ)) :
+    (Finset.univ \ {(⟨0, by have := j.isLt; omega⟩ : Fin N), j}).card = N - 2 := by
+  have hne : (⟨0, by have := j.isLt; omega⟩ : Fin N) ≠ j := by
+    intro h
+    exact hj.ne' (by rw [← h])
+  have h2 : ({(⟨0, by have := j.isLt; omega⟩ : Fin N), j} : Finset (Fin N)).card = 2 :=
+    Finset.card_pair hne
+  have h := Finset.card_sdiff (s := ({(⟨0, by have := j.isLt; omega⟩ : Fin N), j} : Finset (Fin N)))
+    (t := Finset.univ) (Finset.subset_univ _)
+  rw [Finset.card_univ, Fintype.card_fin, h2] at h
+  omega
+
+private lemma orderEmbOfFin_proof_irrel {N k : ℕ} (s : Finset (Fin N)) (h1 h2 : s.card = k) :
+    s.orderEmbOfFin h1 = s.orderEmbOfFin h2 :=
+  Finset.orderEmbOfFin_unique' h2 (fun x => Finset.orderEmbOfFin_mem s h1 x)
+
+private lemma compEmb_eq {N : ℕ} (j : Fin N) (hj : 0 < (j : ℕ)) (hcard : (Finset.univ \
+    {(⟨0, by have := j.isLt; omega⟩ : Fin N), j}).card = N - 2) (a' : Fin (N - 2)) :
+    compEmb j hcard a' = (Finset.univ \ {(⟨0, by have := j.isLt; omega⟩ : Fin N), j}).orderEmbOfFin
+      hcard a' := by
+  show (Finset.univ \ {(⟨0, by have := j.isLt; omega⟩ : Fin N), j}).orderEmbOfFin (card_compl j hj) a' = _
+  exact DFunLike.congr_fun (orderEmbOfFin_proof_irrel _ _ hcard) a'
+
+-- the double `succAbove` used by `deleteIJ` is strictly monotone
+private lemma strictMono_cidx {n : ℕ} (j : Fin (n+2)) :
+    StrictMono (fun a' : Fin ((n+2) - 2) =>
+      (Fin.succAbove (⟨0, by have := j.isLt; omega⟩ : Fin (n+2))
+        (Fin.succAbove (Fin.predAbove (⟨0, by have := j.isLt; omega⟩ : Fin (n+2)) j) a'))) :=
+  (Fin.strictMono_succAbove _).comp (Fin.strictMono_succAbove _)
+
+-- the double `succAbove` used by `deleteIJ` lands in the complement of `{0, j}`
+private lemma mem_cidx {n : ℕ} (j : Fin (n+2)) (hj : 0 < (j : ℕ)) (a' : Fin ((n+2) - 2)) :
+    (Fin.succAbove (⟨0, by have := j.isLt; omega⟩ : Fin (n+2))
+        (Fin.succAbove (Fin.predAbove (⟨0, by have := j.isLt; omega⟩ : Fin (n+2)) j) a')) ∈
+      (Finset.univ \ {(⟨0, by have := j.isLt; omega⟩ : Fin (n+2)), j}) := by
+  rw [Finset.mem_sdiff]
+  refine ⟨Finset.mem_univ _, ?_⟩
+  rw [Finset.mem_insert, Finset.mem_singleton]
+  have hq : (⟨0, by have := j.isLt; omega⟩ : Fin (n+2)).succAbove
+      (Fin.predAbove (⟨0, by have := j.isLt; omega⟩ : Fin (n+2)) j) = j :=
+    Fin.succAbove_predAbove (by simpa using hj.ne')
+  rintro (h | h)
+  · exact Fin.succAbove_ne _ _ h
+  · exact Fin.succAbove_ne _ _ (Fin.succAbove_right_inj.mp (h.trans hq.symm))
+
+/-- `deleteIJ A 0 j` is the submatrix of `A` on the complement of `{0, j}`,
+indexed increasingly (stated with the size `n + 2` explicit). -/
+private lemma deleteIJ_eq_submatrix {n : ℕ} (A : Matrix (Fin (n + 2)) (Fin (n + 2)) ℤ) (j : Fin (n + 2))
+    (hj : 0 < (j : ℕ)) :
+    deleteIJ A ⟨0, by omega⟩ j (by
+      intro h
+      have := congrArg Fin.val h
+      simp only [Fin.val_zero] at this
+      omega) =
+    A.submatrix (compEmb j (card_compl j hj)) (compEmb j (card_compl j hj)) := by
+  ext a' b'
+  rw [deleteIJ.eq_def]
+  simp only [Matrix.submatrix_apply]
+  congr 2
+  · -- row index
+    have hcard := card_compl j hj
+    have h := congrFun (Finset.orderEmbOfFin_unique hcard (fun x => mem_cidx j hj x)
+      (strictMono_cidx j)) a'
+    exact h.trans (compEmb_eq j hj hcard a').symm
+  · -- column index
+    have hcard := card_compl j hj
+    have h := congrFun (Finset.orderEmbOfFin_unique hcard (fun x => mem_cidx j hj x)
+      (strictMono_cidx j)) b'
+    exact h.trans (compEmb_eq j hj hcard b').symm
+
+
+/-- Deleting rows and columns `i`, `j` of an antisymmetric matrix leaves an
+antisymmetric matrix. -/
+theorem IsAntisymmetric.submatrix {n m : ℕ} (A : Matrix (Fin n) (Fin n) ℤ)
+    (hA : IsAntisymmetric n A) (f : Fin m → Fin n) : IsAntisymmetric m (A.submatrix f f) := by
+  constructor
+  · intro i
+    exact hA.1 (f i)
+  · intro i j
+    exact hA.2 (f i) (f j)
+
+theorem IsAntisymmetric.deleteIJ {n : ℕ} (A : Matrix (Fin n) (Fin n) ℤ)
+    (hA : IsAntisymmetric n A) (i j : Fin n) (hij : i ≠ j) :
+    IsAntisymmetric (n - 2) (deleteIJ A i j hij) := by
+  match n with
+  | 0 => exact ⟨fun a => Fin.elim0 a, fun a => Fin.elim0 a⟩
+  | 1 => exact ⟨fun a => Fin.elim0 a, fun a => Fin.elim0 a⟩
+  | k + 2 =>
+    have h1 : IsAntisymmetric (k + 1) (A.submatrix (Fin.succAbove i) (Fin.succAbove i)) :=
+      IsAntisymmetric.submatrix A hA _
+    exact IsAntisymmetric.submatrix _ h1 _
+
+/-- 19. Definition: the pfaffian of an `n`-square antisymmetric matrix:
+`0` for `n = 1`, `[A]_{1,2}` for `n = 2`, and
+`∑_{j=2}^{n} (-1)^j [A]_{1,j} pf A({1,j}|{1,j})` for `n ≥ 3`. -/
+def pfaffian : (n : ℕ) → Matrix (Fin n) (Fin n) ℤ → ℤ
+  | 0, _ => 1
+  | 1, _ => 0
+  | 2, A => A 0 1
+  | n + 3, A =>
+    ∑ j : Fin (n + 3),
+      if h : (j : ℕ) = 0 then 0
+      else (-1 : ℤ) ^ ((j : ℕ) + 1) * A ⟨0, by omega⟩ j *
+        pfaffian (n + 1) (deleteIJ A ⟨0, by omega⟩ j
+          (fun h0 => h (congrArg Fin.val h0).symm))
+termination_by n _ => n
+decreasing_by omega
+
+/-! ## Small examples -/
+
+/-- 20. Example: a `1`-square antisymmetric `A` has `pf(A) = 0` (as does `det(A)`). -/
+theorem pfaffian_one (A : Matrix (Fin 1) (Fin 1) ℤ) (hA : IsAntisymmetric 1 A) :
+    pfaffian 1 A = 0 ∧ det 1 A = 0 := by
+  have hpf : pfaffian 1 A = 0 := by
+    show pfaffian (0 + 1) A = 0
+    rw [pfaffian]
+  exact ⟨hpf, by rw [example_det_one]; exact hA.1 0⟩
+
+/-- 21. Example: a `2`-square antisymmetric `A` has `pf(A) = [A]_{1,2}` and
+`det(A) = [A]_{1,2}^2 = (pf(A))^2`. -/
+theorem pfaffian_two (A : Matrix (Fin 2) (Fin 2) ℤ) (hA : IsAntisymmetric 2 A) :
+    pfaffian 2 A = A 0 1 ∧ det 2 A = (pfaffian 2 A) ^ 2 := by
+  have hpf : pfaffian 2 A = A 0 1 := by
+    show pfaffian (0 + 2) A = A 0 1
+    rw [pfaffian]
+  refine ⟨hpf, ?_⟩
+  rw [hpf, example_det_two]
+  have h10 : A 1 0 = -A 0 1 := by linarith [hA.2 1 0]
+  have h00 : A 0 0 = 0 := hA.1 0
+  have h11 : A 1 1 = 0 := hA.1 1
+  rw [h10, h00, h11]
+  ring
+
+/-- 22. Example: a `3`-square antisymmetric `A` has `pf(A) = 0` (as does
+`det(A)`). -/
+theorem pfaffian_three (A : Matrix (Fin 3) (Fin 3) ℤ) (hA : IsAntisymmetric 3 A) :
+    pfaffian 3 A = 0 ∧ det 3 A = 0 := by
+  have hpf : pfaffian 3 A = 0 := by
+    show pfaffian (0 + 3) A = 0
+    rw [pfaffian]
+    apply Finset.sum_eq_zero
+    intro j _
+    by_cases hj : (j : ℕ) = 0
+    · rw [dif_pos hj]
+    · rw [dif_neg hj]
+      have h1 : ∀ (M : Matrix (Fin 1) (Fin 1) ℤ), pfaffian 1 M = 0 := by
+        intro M
+        show pfaffian (0 + 1) M = 0
+        rw [pfaffian]
+      rw [h1]
+      ring
+  refine ⟨hpf, ?_⟩
+  have h : Aᵀ = -A := isAntisymmetric_iff A |>.mp hA
+  have h1 : det 3 A = det 3 (-A) := by rw [← det_transpose_eq 3 A, h]
+  rw [show det 3 (-A) = (-A).det from det_eq_mathlib 3 (-A), Matrix.det_neg,
+    Fintype.card_fin] at h1
+  norm_num at h1
+  have h2 : det 3 A = A.det := det_eq_mathlib 3 A
+  linarith
+
+/-- 23. Example: a `4`-square antisymmetric `A` has
+`pf(A) = [A]_{1,2}[A]_{3,4} - [A]_{1,3}[A]_{2,4} + [A]_{1,4}[A]_{2,3}`, and
+`det(A) = (pf(A))^2`. -/
+theorem pfaffian_four (A : Matrix (Fin 4) (Fin 4) ℤ) (hA : IsAntisymmetric 4 A) :
+    pfaffian 4 A = A 0 1 * A 2 3 - A 0 2 * A 1 3 + A 0 3 * A 1 2 ∧
+      det 4 A = (pfaffian 4 A) ^ 2 := by
+  have hpf : pfaffian 4 A = A 0 1 * A 2 3 - A 0 2 * A 1 3 + A 0 3 * A 1 2 := by
+    change pfaffian (1 + 3) A = _
+    rw [pfaffian]
+    rw [Fin.sum_univ_four]
+    rw [dif_pos (by decide : ((0 : Fin 4) : ℕ) = 0),
+      dif_neg (by decide : ¬((1 : Fin 4) : ℕ) = 0),
+      dif_neg (by decide : ¬((2 : Fin 4) : ℕ) = 0),
+      dif_neg (by decide : ¬((3 : Fin 4) : ℕ) = 0)]
+    norm_num
+    have e1 : pfaffian (1 + 1)
+        (deleteIJ A ⟨0, by omega⟩ 1 (fun h0 => (by decide : ¬((1 : Fin 4) : ℕ) = 0)
+          (congrArg Fin.val h0).symm))
+        = (deleteIJ A ⟨0, by omega⟩ 1 (fun h0 => (by decide : ¬((1 : Fin 4) : ℕ) = 0)
+          (congrArg Fin.val h0).symm)) 0 1 := by
+      change pfaffian 2 _ = _
+      rw [pfaffian]
+    have e2 : pfaffian (1 + 1)
+        (deleteIJ A ⟨0, by omega⟩ 2 (fun h0 => (by decide : ¬((2 : Fin 4) : ℕ) = 0)
+          (congrArg Fin.val h0).symm))
+        = (deleteIJ A ⟨0, by omega⟩ 2 (fun h0 => (by decide : ¬((2 : Fin 4) : ℕ) = 0)
+          (congrArg Fin.val h0).symm)) 0 1 := by
+      change pfaffian 2 _ = _
+      rw [pfaffian]
+    have e3 : pfaffian (1 + 1)
+        (deleteIJ A ⟨0, by omega⟩ 3 (fun h0 => (by decide : ¬((3 : Fin 4) : ℕ) = 0)
+          (congrArg Fin.val h0).symm))
+        = (deleteIJ A ⟨0, by omega⟩ 3 (fun h0 => (by decide : ¬((3 : Fin 4) : ℕ) = 0)
+          (congrArg Fin.val h0).symm)) 0 1 := by
+      change pfaffian 2 _ = _
+      rw [pfaffian]
+    rw [e1, e2, e3]
+    have h1 : deleteIJ A ⟨0, by omega⟩ 1 (fun h0 => (by decide : ¬((1 : Fin 4) : ℕ) = 0)
+        (congrArg Fin.val h0).symm) 0 1 = A 2 3 := by
+      simp only [deleteIJ, Matrix.submatrix_apply]
+      congr 1
+    have h2 : deleteIJ A ⟨0, by omega⟩ 2 (fun h0 => (by decide : ¬((2 : Fin 4) : ℕ) = 0)
+        (congrArg Fin.val h0).symm) 0 1 = A 1 3 := by
+      simp only [deleteIJ, Matrix.submatrix_apply]
+      congr 1
+    have h3 : deleteIJ A ⟨0, by omega⟩ 3 (fun h0 => (by decide : ¬((3 : Fin 4) : ℕ) = 0)
+        (congrArg Fin.val h0).symm) 0 1 = A 1 2 := by
+      simp only [deleteIJ, Matrix.submatrix_apply]
+      congr 1
+    rw [h1, h2, h3]
+    have hp3 : (-1 : ℤ) ^ (((3 : Fin 4) : ℕ) + 1) = 1 := by
+      rw [show ((3 : Fin 4) : ℕ) = 3 from rfl]
+      norm_num
+    rw [hp3]
+    ring
+  refine ⟨hpf, ?_⟩
+  rw [hpf, det_antisymmetric_four A hA]
+
+/-! ## Block matrices -/
+
+/-- The `2m`-square antisymmetric matrix with `2 × 2` diagonal blocks
+`[[0, b_i], [-b_i, 0]]`. -/
+def blockAntisymmetric (m : ℕ) (b : Fin m → ℤ) : Matrix (Fin (m + m)) (Fin (m + m)) ℤ :=
+  Matrix.reindex finSumFinEquiv finSumFinEquiv
+    (Matrix.fromBlocks (0 : Matrix (Fin m) (Fin m) ℤ)
+      (Matrix.diagonal b) (-Matrix.diagonal b) 0)
+
+/-- `S(A) = [[0, A], [-Aᵀ, 0]]`. -/
+def symplecticEmbedding {m : ℕ} (A : Matrix (Fin m) (Fin m) ℤ) :
+    Matrix (Fin (m + m)) (Fin (m + m)) ℤ :=
+  Matrix.reindex finSumFinEquiv finSumFinEquiv
+    (Matrix.fromBlocks (0 : Matrix (Fin m) (Fin m) ℤ) A (-Aᵀ) 0)
+
+/-- The block diagonal matrix `[[A, 0], [0, D]]`. -/
+def blockDiagonalSum {n t : ℕ} (A : Matrix (Fin n) (Fin n) ℤ)
+    (D : Matrix (Fin t) (Fin t) ℤ) : Matrix (Fin (n + t)) (Fin (n + t)) ℤ :=
+  Matrix.reindex finSumFinEquiv finSumFinEquiv
+    (Matrix.fromBlocks A 0 0 D)
+
+/-- 24. Example: for the `2m`-square antisymmetric `B` with `2 × 2` blocks
+`[[0, b_i], [-b_i, 0]]`, `pf(B) = (-1)^{m(m-1)/2} b_1 b_2 ⋯ b_m` and
+`det(B) = (pf(B))^2`.
+
+(The original statement omitted the sign; with `m = 2`, `b = ![2, 3]` one has
+`pf(B) = -6` while `b_1 b_2 = 6`.) -/
+theorem pfaffian_blockAntisymmetric (m : ℕ) (b : Fin m → ℤ) :
+    pfaffian (m + m) (blockAntisymmetric m b) = (-1 : ℤ) ^ (m * (m - 1) / 2) * ∏ i : Fin m, b i ∧
+      det (m + m) (blockAntisymmetric m b) =
+        (pfaffian (m + m) (blockAntisymmetric m b)) ^ 2 := by
+  sorry
+
+/-- 25. Example: for `A` an `n`-square and `D` a `t`-square antisymmetric
+matrix, `pf [[A, 0], [0, D]] = pf(A) pf(D)` (by induction). -/
+theorem pfaffian_blockDiagonalSum {n t : ℕ} (A : Matrix (Fin n) (Fin n) ℤ)
+    (D : Matrix (Fin t) (Fin t) ℤ) (hA : IsAntisymmetric n A)
+    (hD : IsAntisymmetric t D) :
+    pfaffian (n + t) (blockDiagonalSum A D) = pfaffian n A * pfaffian t D := by
+  sorry
+
+/-- 26. Example: for `S(A) = [[0, A], [-Aᵀ, 0]]` (`A` `m`-square), induction on
+`m` gives `pf(S(A)) = (-1)^{m(m-1)/2} det(A)`, and `det(S(A)) = (pf(S(A)))^2`. -/
+theorem pfaffian_symplecticEmbedding (m : ℕ) (A : Matrix (Fin m) (Fin m) ℤ) :
+    pfaffian (m + m) (symplecticEmbedding A) = (-1 : ℤ) ^ (m * (m - 1) / 2) * det m A ∧
+      det (m + m) (symplecticEmbedding A) = (pfaffian (m + m) (symplecticEmbedding A)) ^ 2 := by
+  sorry
+
+/-- 27. Theorem: (1) `pf [[A, 0], [0, D]] = pf(A) pf(D)` for antisymmetric `A`,
+`D`; (2) `pf [[0, A], [-Aᵀ, 0]] = (-1)^{m(m-1)/2} det(A)`, in particular
+`pf(K_m) = (-1)^{m(m-1)/2}`; (3) the pfaffian of the `b_i`-block matrix is
+`(-1)^{m(m-1)/2} b_1 b_2 ⋯ b_m` (the sign was missing in the original
+statement). -/
+theorem pfaffian_blocks (m : ℕ) :
+    (∀ (n t : ℕ) (A : Matrix (Fin n) (Fin n) ℤ) (D : Matrix (Fin t) (Fin t) ℤ),
+      IsAntisymmetric n A → IsAntisymmetric t D →
+      pfaffian (n + t) (blockDiagonalSum A D) = pfaffian n A * pfaffian t D) ∧
+    (∀ A : Matrix (Fin m) (Fin m) ℤ,
+      pfaffian (m + m) (symplecticEmbedding A) = (-1 : ℤ) ^ (m * (m - 1) / 2) * det m A) ∧
+    (pfaffian (m + m) (K m) = (-1 : ℤ) ^ (m * (m - 1) / 2)) ∧
+    (∀ b : Fin m → ℤ, pfaffian (m + m) (blockAntisymmetric m b) = (-1 : ℤ) ^ (m * (m - 1) / 2) * ∏ i : Fin m, b i) := by
+  sorry
+
+/-! ## Basic properties -/
+
+/-- 28. Theorem: the pfaffian of an antisymmetric matrix of odd order is `0`. -/
+theorem pfaffian_odd (n : ℕ) (A : Matrix (Fin n) (Fin n) ℤ) (hA : IsAntisymmetric n A)
+    (hn : Odd n) : pfaffian n A = 0 := by
+  induction n using Nat.strong_induction_on with
+  | _ n ih =>
+    match n with
+    | 0 => exact absurd hn (by decide)
+    | 1 =>
+      have h : pfaffian 1 A = 0 := by
+        change pfaffian (0 + 1) A = 0
+        rw [pfaffian]
+      exact h
+    | 2 => exact absurd hn (by decide)
+    | k + 3 =>
+      change pfaffian (k + 3) A = 0
+      rw [pfaffian]
+      apply Finset.sum_eq_zero
+      intro j _
+      by_cases hj : (j : ℕ) = 0
+      · rw [dif_pos hj]
+      · rw [dif_neg hj]
+        have hodd : Odd (k + 1) := by
+          rw [show k + 3 = (k + 1) + 2 from by ring] at hn
+          obtain ⟨t, ht⟩ := hn
+          exact ⟨t - 1, by omega⟩
+        have hda : IsAntisymmetric (k + 3 - 2) (deleteIJ A ⟨0, by omega⟩ j
+            (fun h0 => hj (congrArg Fin.val h0).symm)) :=
+          IsAntisymmetric.deleteIJ A hA ⟨0, by omega⟩ j (fun h0 => hj (congrArg Fin.val h0).symm)
+        have h1 := ih (k + 1) (by omega) _ hda hodd
+        rw [h1]
+        ring
+
+/-- Scaling by `x` multiplies the pfaffian of an even-order matrix by
+`x ^ (n / 2)`. -/
+private theorem pfaffian_smul_of_even (n : ℕ) (hn : Even n) (A : Matrix (Fin n) (Fin n) ℤ)
+    (x : ℤ) : pfaffian n (x • A) = x ^ (n / 2) * pfaffian n A := by
+  induction n using Nat.strong_induction_on generalizing x with
+  | _ n ih =>
+    match n with
+    | 0 => rw [pfaffian, pfaffian]; simp
+    | 1 => exact absurd hn (by decide)
+    | 2 => rw [pfaffian, pfaffian]; simp
+    | k + 3 =>
+      change pfaffian (k + 3) (x • A) = x ^ ((k + 3) / 2) * pfaffian (k + 3) A
+      rw [pfaffian, pfaffian]
+      obtain ⟨t, ht⟩ := hn
+      have hk : Even (k + 1) := ⟨t - 1, by omega⟩
+      have hdel : ∀ (j : Fin (k + 3)) (hj : (j : ℕ) ≠ 0),
+          pfaffian (k + 1) (deleteIJ (x • A) ⟨0, by omega⟩ j (fun h0 => hj (congrArg Fin.val h0).symm))
+          = x ^ ((k + 1) / 2) *
+            pfaffian (k + 1) (deleteIJ A ⟨0, by omega⟩ j (fun h0 => hj (congrArg Fin.val h0).symm)) := by
+        intro j hj
+        have hsub : deleteIJ (x • A) ⟨0, by omega⟩ j (fun h0 => hj (congrArg Fin.val h0).symm)
+            = x • deleteIJ A ⟨0, by omega⟩ j (fun h0 => hj (congrArg Fin.val h0).symm) := by
+          simp only [deleteIJ]
+          ext a b
+          rfl
+        rw [hsub]
+        exact ih (k + 1) (by omega) hk _ x
+      rw [show x ^ ((k + 3) / 2) = x ^ ((k + 1) / 2 + 1) by congr 1; omega, pow_succ]
+      rw [Finset.mul_sum]
+      apply Finset.sum_congr rfl
+      intro j _
+      by_cases hj : (j : ℕ) = 0
+      · rw [dif_pos hj, dif_pos hj, mul_zero]
+      · rw [dif_neg hj, dif_neg hj, hdel j hj]
+        have hsm : (x • A) ⟨0, by omega⟩ j = x * A ⟨0, by omega⟩ j := rfl
+        rw [hsm]
+        ring
+/-- 29. Theorem: for a `2m`-square antisymmetric `A` and a number `x`,
+`pf(xA) = x^m pf(A)`; in particular `pf(Aᵀ) = pf((-1)A) = (-1)^m pf(A)`. -/
+theorem pfaffian_smul (m : ℕ) (A : Matrix (Fin (m + m)) (Fin (m + m)) ℤ)
+    (hA : IsAntisymmetric (m + m) A) (x : ℤ) :
+    pfaffian (m + m) (x • A) = x ^ m * pfaffian (m + m) A ∧
+      pfaffian (m + m) Aᵀ = pfaffian (m + m) ((-1 : ℤ) • A) ∧
+      pfaffian (m + m) ((-1 : ℤ) • A) = (-1 : ℤ) ^ m * pfaffian (m + m) A := by
+  have hm : (m + m) / 2 = m := by omega
+  have h1 : pfaffian (m + m) (x • A) = x ^ m * pfaffian (m + m) A := by
+    have h := pfaffian_smul_of_even (m + m) ⟨m, by omega⟩ A x
+    rw [hm] at h
+    exact h
+  have h2 : Aᵀ = -A := isAntisymmetric_iff A |>.mp hA
+  have h3 : ((-1 : ℤ) • A) = -A := neg_one_smul ℤ A
+  have h4 : pfaffian (m + m) ((-1 : ℤ) • A) = (-1 : ℤ) ^ m * pfaffian (m + m) A := by
+    have h := pfaffian_smul_of_even (m + m) ⟨m, by omega⟩ A (-1)
+    rw [hm] at h
+    exact h
+  refine ⟨h1, ?_, h4⟩
+  rw [h2, h3]
+
+/-- 30. Theorem: for `n`-square antisymmetric `A`, `B`, `C` that agree off
+row/column `q` and satisfy `[C]_{i,j} = s[A]_{i,j} + t[B]_{i,j}` when `i = q` or
+`j = q`: `pf(C) = s pf(A) + t pf(B)`. -/
+theorem pfaffian_multilinear_row_column (n : ℕ) (A B C : Matrix (Fin n) (Fin n) ℤ)
+    (hA : IsAntisymmetric n A) (hB : IsAntisymmetric n B)
+    (hC : IsAntisymmetric n C) (q : Fin n) (s t : ℤ)
+    (hoff : ∀ i j : Fin n, i ≠ q → j ≠ q → C i j = A i j ∧ A i j = B i j)
+    (hq : ∀ i : Fin n, C i q = s * A i q + t * B i q ∧ C q i = s * A q i + t * B q i) :
+    pfaffian n C = s * pfaffian n A + t * pfaffian n B := by
+  sorry
+
+/-- 31. Theorem: swapping columns `p`, `q` and then rows `p`, `q` of an
+antisymmetric `A` gives an antisymmetric `C` with `pf(C) = -pf(A)`. -/
+theorem pfaffian_swap (n : ℕ) (A : Matrix (Fin n) (Fin n) ℤ)
+    (hA : IsAntisymmetric n A) (p q : Fin n) (hpq : p ≠ q) :
+    IsAntisymmetric n (A.submatrix (Equiv.swap p q) (Equiv.swap p q)) ∧
+      pfaffian n (A.submatrix (Equiv.swap p q) (Equiv.swap p q)) = -pfaffian n A := by
+  sorry
+
+/-- 32. Theorem: if columns `p`, `q` (`p ≠ q`) of an antisymmetric `A` are equal
+(hence rows `p`, `q` too), then `pf(A) = 0`. -/
+theorem pfaffian_eq_zero_of_equal_columns (n : ℕ) (A : Matrix (Fin n) (Fin n) ℤ)
+    (hA : IsAntisymmetric n A) (p q : Fin n) (hpq : p ≠ q)
+    (hcol : ∀ i, A i p = A i q) : pfaffian n A = 0 := by
+  sorry
+
+/-- 33. Example: the pfaffian of an antisymmetric matrix is computed without
+division, so it is integral for an integral matrix; consequently `det A` is a
+perfect square for integral `A` and a nonnegative real for real `A`. -/
+theorem pfaffian_integral_det_square (n : ℕ) (hn : Even n) (A : Matrix (Fin n) (Fin n) ℤ)
+    (hA : IsAntisymmetric n A) :
+    ∃ s : ℤ, det n A = s ^ 2 := by
+  sorry
+
+/-! ## Expansions -/
+
+/-- 34. Theorem: expansion along row `i` (`n > 2`):
+`pf(A) = ∑_{j ≠ i} (-1)^{i-1+j+ρ(i,j)} [A]_{i,j} pf A({i,j}|{i,j})`. -/
+theorem pfaffian_row_expansion (n : ℕ) (hn : 2 < n) (A : Matrix (Fin n) (Fin n) ℤ)
+    (hA : IsAntisymmetric n A) (i : Fin n) :
+    pfaffian n A = ∑ j : Fin n,
+      if h : i = j then 0
+      else (-1 : ℤ) ^ ((i : ℕ) + (j : ℕ) + ρ (i : ℕ) (j : ℕ)) * A i j *
+        pfaffian (n - 2) ((deleteIJ A i j h).submatrix
+          (finCongr (by omega : n - 2 = n - 2)) (finCongr (by omega : n - 2 = n - 2))) := by
+  sorry
+
+/-- 35. Example: using `[A]_{i,j} = -[A]_{j,i}`, the row-`j` expansion equals
+`∑_{i ≠ j} (-1)^{i-1+j+ρ(i,j)} [A]_{i,j} pf A({i,j}|{i,j})`, i.e. formally the
+expansion along column `j`. -/
+theorem pfaffian_column_expansion (n : ℕ) (hn : 2 < n) (A : Matrix (Fin n) (Fin n) ℤ)
+    (hA : IsAntisymmetric n A) (j : Fin n) :
+    pfaffian n A = ∑ i : Fin n,
+      if h : i = j then 0
+      else (-1 : ℤ) ^ ((i : ℕ) + (j : ℕ) + ρ (i : ℕ) (j : ℕ)) * A i j *
+        pfaffian (n - 2) ((deleteIJ A i j h).submatrix
+          (finCongr (by omega : n - 2 = n - 2)) (finCongr (by omega : n - 2 = n - 2))) := by
+  sorry
+
+/-! ## Diagonalization -/
+
+/-- 36. Theorem: using finitely many column and row additions, any `m × n`
+matrix `A` can be turned into `B` with `[B]_{i,j} = 0` whenever `i ≠ j`. -/
+theorem diagonalizable_by_additions (m n : ℕ) (A : Matrix (Fin m) (Fin n) ℤ) :
+    ∃ B : Matrix (Fin m) (Fin n) ℤ, (∀ (i : Fin m) (j : Fin n), (i : ℕ) ≠ (j : ℕ) → B i j = 0) := by
+  sorry
+
+/-- 37. Theorem: explicitly, there are `E`-type matrices `G_1, …, G_u` (right,
+`E(n;p,q;s)`) and `H_1, …, H_u` (left, `E(m;p',q';s')`) with
+`[(H_u ⋯ H_2 H_1) A (G_1 G_2 ⋯ G_u)]_{i,j} = 0` for `i ≠ j`. -/
+theorem diagonalizable_by_E (m n : ℕ) (A : Matrix (Fin m) (Fin n) ℤ) :
+    ∃ (u : ℕ) (p q : Fin u → Fin n) (s : Fin u → ℤ)
+      (p' q' : Fin u → Fin m) (s' : Fin u → ℤ),
+      (∀ (i : Fin m) (j : Fin n), (i : ℕ) ≠ (j : ℕ) →
+        ((List.ofFn fun k : Fin u => E m (p' k) (q' k) (s' k)).prod * A *
+          (List.ofFn fun k : Fin u => E n (p k) (q k) (s k)).prod) i j = 0) := by
+  sorry
+
+end Det

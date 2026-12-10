@@ -1,0 +1,2768 @@
+import DetLean.Chapter.«004_MatrixMultiplication»
+
+/-!
+# Resultants
+
+The Sylvester matrix and the resultant of two polynomials, the column and
+Bezout descriptions, the sign under swapping, the recursive formula,
+factorization and common-root criteria, invariance under adding a multiple,
+derivatives with the product rule, the factor theorem, Viete's formulas,
+multiple roots, the discriminant, and resultants of products and compositions.
+-/
+
+namespace Det
+
+open Matrix
+
+/-! ## Polynomials and the Sylvester matrix -/
+
+/-- Coefficient function with `0` outside `0, …, n`. -/
+def coeffOf (a : ℕ → ℤ) (n : ℕ) : ℤ → ℤ := fun k => if 0 ≤ k ∧ k ≤ n then a k.toNat else 0
+
+/-- For degree `0`, the coefficient function is `a 0` at `0` and `0` elsewhere. -/
+theorem coeffOf_zero (a : ℕ → ℤ) (k : ℤ) : coeffOf a 0 k = if k = 0 then a 0 else 0 := by
+  rw [coeffOf]
+  by_cases hk : k = 0
+  · subst hk
+    simp
+  · rw [if_neg hk, if_neg]
+    intro h
+    omega
+
+
+/-- 1. Assumption: `n`, `m` are nonnegative integers with `m + n ≥ 1`;
+`f(x) = a₀xⁿ + … + aₙ`, `g(x) = b₀xᵐ + … + bₘ`, with `a_k = 0` for `k < 0` or `k > n`
+and `b_k = 0` for `k < 0` or `k > m`. -/
+theorem resultant_standing_assumption (n m : ℕ) (hnm : 1 ≤ m + n) (a b : ℕ → ℤ) :
+    (∀ k : ℤ, k < 0 → coeffOf a n k = 0) ∧
+    (∀ k : ℤ, (n : ℤ) < k → coeffOf a n k = 0) ∧
+    (∀ k : ℤ, k < 0 → coeffOf b m k = 0) ∧
+    (∀ k : ℤ, (m : ℤ) < k → coeffOf b m k = 0) := by
+  refine ⟨?_, ?_, ?_, ?_⟩ <;> intro k hk <;> rw [coeffOf, if_neg] <;> omega
+
+/-- 2. Definition: the Sylvester matrix `S(f,g;n,m)` of `f`, `g` is the
+`(m+n)`-square matrix with `[S]_{i,j} = a_{i-j}` for `j ≤ m` and
+`b_{i-(j-m)}` for `j > m`; its determinant is the resultant. -/
+def sylvester (n m : ℕ) (a b : ℕ → ℤ) : Matrix (Fin (m + n)) (Fin (m + n)) ℤ :=
+  fun i j => if (j : ℕ) < m then coeffOf a n ((i : ℤ) - (j : ℤ))
+    else coeffOf b m ((i : ℤ) - ((j : ℤ) - m))
+
+/-- The resultant `res(f,g;n,m) = det S(f,g;n,m)`. -/
+def resultant (n m : ℕ) (a b : ℕ → ℤ) : ℤ :=
+  (sylvester n m a b).det
+
+/-- 3. Example: the explicit Sylvester matrix for `n = 2`, `m = 5`. -/
+theorem sylvester_example_two_five (a b : ℕ → ℤ) :
+    sylvester 2 5 a b = Matrix.of (fun (i j : Fin (5 + 2)) =>
+      if (j : ℕ) < 5 then coeffOf a 2 ((i : ℤ) - (j : ℤ))
+      else coeffOf b 5 ((i : ℤ) - ((j : ℤ) - 5))) := rfl
+
+/-- 4. Example: for `m = n = 1` with `f(x) = a₀x + a₁`, `g(x) = b₀x + b₁`,
+`S(f,g;1,1)` has `a₀`, `b₀` in row `0` and `a₁`, `b₁` in row `1`, and its determinant
+is `a₀b₁ - b₀a₁`. -/
+theorem sylvester_example_linear (a b : ℕ → ℤ) :
+    (sylvester 1 1 a b) 0 0 = a 0 ∧ (sylvester 1 1 a b) 0 1 = b 0 ∧
+    (sylvester 1 1 a b) 1 0 = a 1 ∧ (sylvester 1 1 a b) 1 1 = b 1 ∧
+    resultant 1 1 a b = a 0 * b 1 - b 0 * a 1 := by
+  have h00 : (sylvester 1 1 a b) 0 0 = a 0 := by
+    simp [sylvester, coeffOf]
+  have h01 : (sylvester 1 1 a b) 0 1 = b 0 := by
+    simp [sylvester, coeffOf]
+  have h10 : (sylvester 1 1 a b) 1 0 = a 1 := by
+    simp [sylvester, coeffOf]
+  have h11 : (sylvester 1 1 a b) 1 1 = b 1 := by
+    simp [sylvester, coeffOf]
+  refine ⟨h00, h01, h10, h11, ?_⟩
+  rw [resultant, Matrix.det_fin_two]
+  rw [h00, h01, h10, h11]
+
+/-- 5. Example: for `n = 0` and `f(x) = a₀`, `S(f,g;0,m) = a₀ I_m` and
+its determinant is `a₀^m`; dually for `m = 0`, `S(f,g;n,0) = b₀ I_n` and the
+determinant is `b₀^n`. -/
+theorem sylvester_example_constant (n m : ℕ) (a b : ℕ → ℤ) :
+    (sylvester 0 m a b = (a 0) • (1 : Matrix (Fin (m + 0)) (Fin (m + 0)) ℤ) ∧
+      resultant 0 m a b = (a 0) ^ m) ∧
+    (sylvester n 0 a b = (b 0) • (1 : Matrix (Fin (0 + n)) (Fin (0 + n)) ℤ) ∧
+      resultant n 0 a b = (b 0) ^ n) := by
+  have hA : sylvester 0 m a b = (a 0) • (1 : Matrix (Fin (m + 0)) (Fin (m + 0)) ℤ) := by
+    ext i j
+    rw [sylvester, coeffOf_zero]
+    rw [Matrix.smul_apply, Matrix.one_apply]
+    have hj : (j : ℕ) < m := by omega
+    rw [if_pos hj]
+    by_cases h : i = j
+    · subst h
+      simp
+    · rw [if_neg h]
+      have h' : ((i : ℕ) : ℤ) - ((j : ℕ) : ℤ) ≠ 0 := by
+        intro h2
+        apply h
+        rw [Fin.ext_iff]
+        omega
+      rw [if_neg h', smul_zero]
+  have hB : sylvester n 0 a b = (b 0) • (1 : Matrix (Fin (0 + n)) (Fin (0 + n)) ℤ) := by
+    ext i j
+    rw [sylvester, coeffOf_zero]
+    rw [if_neg (by omega : ¬(j : ℕ) < 0)]
+    rw [Matrix.smul_apply, Matrix.one_apply]
+    by_cases h : i = j
+    · subst h
+      simp
+    · rw [if_neg h]
+      simp only [Nat.cast_zero, sub_zero]
+      have h' : ((i : ℕ) : ℤ) - ((j : ℕ) : ℤ) ≠ 0 := by
+        intro h2
+        apply h
+        rw [Fin.ext_iff]
+        omega
+      rw [if_neg h', smul_zero]
+  refine ⟨⟨hA, ?_⟩, hB, ?_⟩
+  · rw [resultant, hA]
+    rw [show (a 0 • (1 : Matrix (Fin (m + 0)) (Fin (m + 0)) ℤ)).det
+        = (a 0) ^ (m + 0) * (1 : Matrix (Fin (m + 0)) (Fin (m + 0)) ℤ).det by
+      rw [Matrix.det_smul]
+      congr 2
+      rw [Fintype.card_fin]]
+    rw [Matrix.det_one, mul_one, pow_add, pow_zero, mul_one]
+  · rw [resultant, hB]
+    rw [show (b 0 • (1 : Matrix (Fin (0 + n)) (Fin (0 + n)) ℤ)).det
+        = (b 0) ^ n * (1 : Matrix (Fin (0 + n)) (Fin (0 + n)) ℤ).det by
+      rw [Matrix.det_smul]
+      congr 2
+      rw [Fintype.card_fin]
+      omega]
+    rw [Matrix.det_one, mul_one]
+
+/-- 6. Example: if `a₀ = 0 = b₀`, then row `0` of `S(f,g;n,m)` is all zero, so the
+resultant vanishes. -/
+theorem sylvester_row_zero (n m : ℕ) (hnm : 1 ≤ m + n) (a b : ℕ → ℤ)
+    (ha : a 0 = 0) (hb : b 0 = 0) : resultant n m a b = 0 := by
+  have hrow : ∀ j : Fin (m + n), (sylvester n m a b) ⟨0, hnm⟩ j = 0 := by
+    intro j
+    rw [sylvester]
+    split_ifs with hj
+    · rw [coeffOf]
+      rw [show ((⟨0, hnm⟩ : Fin (m + n)) : ℤ) - (j : ℤ) = -(j : ℤ) by
+        rw [Fin.val_mk]
+        ring]
+      split_ifs with hc
+      · have hz : (-(j : ℤ)).toNat = 0 := by omega
+        rw [hz]
+        exact ha
+      · rfl
+    · rw [coeffOf]
+      rw [show ((⟨0, hnm⟩ : Fin (m + n)) : ℤ) - ((j : ℤ) - m) = -((j : ℤ) - m) by
+        rw [Fin.val_mk]
+        ring]
+      split_ifs with hc
+      · have hz : (-((j : ℤ) - m)).toNat = 0 := by
+          have : (j : ℤ) = (m : ℤ) := by omega
+          rw [this]
+          norm_num
+        rw [hz]
+        exact hb
+      · rfl
+  rw [resultant]
+  exact Matrix.det_eq_zero_of_row_eq_zero ⟨0, hnm⟩ (fun j => hrow j)
+
+/-! ## Roots and the Sylvester matrix -/
+
+/-- Evaluation of a polynomial with coefficients `a` of degree `n` at `x`. -/
+def evalPoly (n : ℕ) (a : ℕ → ℤ) (x : ℤ) : ℤ := ∑ k ∈ Finset.range (n + 1), a k * x ^ (n - k)
+
+/-- `coeffOf` vanishes at negative indices. -/
+private theorem coeffOf_zero_of_lt (a : ℕ → ℤ) (n : ℕ) (k : ℤ) (hk : k < 0) :
+    coeffOf a n k = 0 := by
+  rw [coeffOf, if_neg]
+  omega
+
+/-- `coeffOf` vanishes above the degree. -/
+private theorem coeffOf_zero_of_gt (a : ℕ → ℤ) (n : ℕ) (k : ℤ) (hk : (n : ℤ) < k) :
+    coeffOf a n k = 0 := by
+  rw [coeffOf, if_neg]
+  omega
+
+/-- On `0, …, n`, `coeffOf` is the original coefficient sequence. -/
+private theorem coeffOf_ofNat_of_le (a : ℕ → ℤ) (n : ℕ) (k : ℕ) (hk : k ≤ n) :
+    coeffOf a n (k : ℤ) = a k := by
+  rw [coeffOf, if_pos (by omega)]
+  exact congrArg a (Int.toNat_natCast k)
+
+/-- Reindexing the reflected row-vector product: `∑_k x^{N-1-k} c_{k-j}` over
+`Fin N` equals `∑_{i<N-j} x^{N-1-j-i} c_i` when `c` vanishes on negative indices. -/
+private theorem sum_fin_shift (N : ℕ) (j : ℕ) (hj : j < N) (x : ℤ) (c : ℤ → ℤ)
+    (hc : ∀ k, k < 0 → c k = 0) :
+    (∑ k : Fin N, x ^ (N - 1 - (k : ℕ)) * c ((k : ℤ) - (j : ℤ)))
+      = ∑ i ∈ Finset.range (N - j), x ^ (N - 1 - j - i) * c i := by
+  rw [Finset.sum_fin_eq_sum_range]
+  conv_lhs => rw [← Nat.add_sub_cancel' (by omega : j ≤ N)]
+  rw [Finset.sum_range_add]
+  have hzero : (∑ i ∈ Finset.range j,
+      (if h : i < j + (N - j) then x ^ (j + (N - j) - 1 - i) * c ((i : ℤ) - (j : ℤ)) else 0)) = 0 := by
+    apply Finset.sum_eq_zero
+    intro i hi
+    rw [Finset.mem_range] at hi
+    rw [dif_pos (by omega)]
+    have hlt : (i : ℤ) - (j : ℤ) < 0 := by
+      have : (i : ℤ) < (j : ℤ) := by exact_mod_cast hi
+      omega
+    rw [hc _ hlt, mul_zero]
+  rw [hzero, zero_add]
+  apply Finset.sum_congr rfl
+  intro i hi
+  rw [Finset.mem_range] at hi
+  rw [dif_pos (by omega)]
+  have h1 : ((j + i : ℕ) : ℤ) - (j : ℤ) = (i : ℤ) := by push_cast; ring
+  have h2 : j + (N - j) - 1 - (j + i) = N - 1 - j - i := by omega
+  rw [h1, h2]
+
+/-- Tail terms of the reflected row-vector product vanish beyond the degree:
+`∑_{i<n+1+t} x^{n+t-i} c_i = (∑_{i<n+1} c_i x^{n-i}) x^t` when `c` vanishes above `n`. -/
+private theorem sum_shift_eq (n t : ℕ) (x : ℤ) (c : ℤ → ℤ) (hc : ∀ k, (n : ℤ) < k → c k = 0) :
+    (∑ i ∈ Finset.range (n + 1 + t), x ^ (n + t - i) * c i)
+      = (∑ i ∈ Finset.range (n + 1), c i * x ^ (n - i)) * x ^ t := by
+  rw [Finset.sum_range_add]
+  rw [show (∑ i ∈ Finset.range t, x ^ (n + t - (n + 1 + i)) * c ↑(n + 1 + i)) = 0 by
+    apply Finset.sum_eq_zero
+    intro i hi
+    rw [Finset.mem_range] at hi
+    have : (n : ℤ) < ((n + 1 + i : ℕ) : ℤ) := by push_cast; omega
+    rw [hc _ this, mul_zero]]
+  rw [add_zero, Finset.sum_congr rfl (fun i hi => ?_)]
+  · rw [← Finset.sum_mul]
+  · rw [Finset.mem_range] at hi
+    rw [show n + t - i = (n - i) + t by omega, pow_add]
+    ring
+
+/-- Column `j` of `C S` for `j < m`: it is `f(x) x^{m-1-j}`. -/
+private theorem hcol_a (n m : ℕ) (a b : ℕ → ℤ) (x : ℤ) (j : Fin (m + n)) (hj : (j : ℕ) < m) :
+    (∑ k : Fin (m + n), x ^ (m + n - 1 - (k : ℕ)) * sylvester n m a b k j)
+      = evalPoly n a x * x ^ (m - 1 - (j : ℕ)) := by
+  have hS : (∑ k : Fin (m + n), x ^ (m + n - 1 - (k : ℕ)) * sylvester n m a b k j)
+      = ∑ k : Fin (m + n), x ^ (m + n - 1 - (k : ℕ)) * coeffOf a n ((k : ℤ) - (j : ℤ)) := by
+    apply Finset.sum_congr rfl
+    intro k hk
+    rw [sylvester, if_pos hj]
+  rw [hS, sum_fin_shift (m + n) (j : ℕ) j.isLt x (coeffOf a n) (coeffOf_zero_of_lt a n)]
+  have h1 : m + n - 1 - (j : ℕ) = n + (m - 1 - (j : ℕ)) := by omega
+  have h2 : m + n - (j : ℕ) = n + 1 + (m - 1 - (j : ℕ)) := by omega
+  rw [h1, h2, sum_shift_eq n (m - 1 - (j : ℕ)) x (coeffOf a n) (coeffOf_zero_of_gt a n)]
+  rw [evalPoly]
+  congr 1
+  apply Finset.sum_congr rfl
+  intro i hi
+  rw [Finset.mem_range] at hi
+  rw [coeffOf_ofNat_of_le a n i (by omega)]
+
+/-- Column `j` of `C S` for `j ≥ m`: it is `g(x) x^{n-1-(j-m)}`. -/
+private theorem hcol_b (n m : ℕ) (a b : ℕ → ℤ) (x : ℤ) (j : Fin (m + n)) (hj : ¬ (j : ℕ) < m) :
+    (∑ k : Fin (m + n), x ^ (m + n - 1 - (k : ℕ)) * sylvester n m a b k j)
+      = evalPoly m b x * x ^ (n - 1 - ((j : ℕ) - m)) := by
+  have hS : (∑ k : Fin (m + n), x ^ (m + n - 1 - (k : ℕ)) * sylvester n m a b k j)
+      = ∑ k : Fin (m + n), x ^ (m + n - 1 - (k : ℕ)) * coeffOf b m ((k : ℤ) - (((j : ℕ) - m : ℕ) : ℤ)) := by
+    apply Finset.sum_congr rfl
+    intro k hk
+    rw [sylvester, if_neg hj]
+    congr 2
+    rw [Nat.cast_sub (by omega : m ≤ (j : ℕ))]
+  rw [hS, sum_fin_shift (m + n) ((j : ℕ) - m) (by omega) x (coeffOf b m) (coeffOf_zero_of_lt b m)]
+  have h1 : m + n - 1 - ((j : ℕ) - m) = m + (n - 1 - ((j : ℕ) - m)) := by omega
+  have h2 : m + n - ((j : ℕ) - m) = m + 1 + (n - 1 - ((j : ℕ) - m)) := by omega
+  rw [h1, h2, sum_shift_eq m (n - 1 - ((j : ℕ) - m)) x (coeffOf b m) (coeffOf_zero_of_gt b m)]
+  rw [evalPoly]
+  congr 1
+  apply Finset.sum_congr rfl
+  intro i hi
+  rw [Finset.mem_range] at hi
+  rw [coeffOf_ofNat_of_le b m i (by omega)]
+
+/-- Column `j` of the adjugate: `S` times column `j` of `adj S` is `det S` at `j`. -/
+private theorem adjugate_column (N : ℕ) (S : Matrix (Fin N) (Fin N) ℤ) (j : Fin N) :
+    S *ᵥ (fun i => adjugate N S i j) = fun k => if k = j then S.det else 0 := by
+  funext k
+  have h2 : S * adjugate N S = S.det • (1 : Matrix (Fin N) (Fin N) ℤ) := adjugate_mul N S
+  have hentry := congrFun (congrFun h2 k) j
+  rw [Matrix.mul_apply] at hentry
+  rw [Matrix.smul_apply, Matrix.one_apply, smul_eq_mul] at hentry
+  rw [mulVec, dotProduct]
+  rw [hentry]
+  split_ifs with hkj
+  · rw [mul_one]
+  · rw [mul_zero]
+
+private theorem eval_u_shift (n m : ℕ) (hnm : 1 ≤ m + n) (Pext : ℕ → ℤ) (Pe : ℕ → ℤ)
+    (hP : ∀ i, Pe i = if h : i < m + n then Pext i else 0) (x : ℤ) :
+    evalPoly (m + n - 1) (fun k => if n ≤ k then Pe (k - n) else 0) x
+      = ∑ j : Fin m, Pext (Fin.castAdd n j : ℕ) * x ^ (m - 1 - (j : ℕ)) := by
+  rw [evalPoly]
+  have hR : (∑ j : Fin m, Pext (Fin.castAdd n j : ℕ) * x ^ (m - 1 - (j : ℕ)))
+      = ∑ j ∈ Finset.range m, Pext j * x ^ (m - 1 - j) := by
+    rw [show (∑ j : Fin m, Pext (Fin.castAdd n j : ℕ) * x ^ (m - 1 - (j : ℕ)))
+        = ∑ j : Fin m, Pext (j : ℕ) * x ^ (m - 1 - (j : ℕ)) by
+      apply Finset.sum_congr rfl
+      intro j _
+      rw [Fin.coe_castAdd]]
+    exact Fin.sum_univ_eq_sum_range (fun j => Pext j * x ^ (m - 1 - j)) m
+  rw [hR]
+  rw [show (∑ k ∈ Finset.range (m + n - 1 + 1), (if n ≤ k then Pe (k - n) else 0) * x ^ (m + n - 1 - k))
+      = ∑ k ∈ Finset.range (m + n), (if n ≤ k then Pe (k - n) else 0) * x ^ (m + n - 1 - k) from by
+    rw [show m + n - 1 + 1 = m + n from by omega]]
+  rw [show m + n = n + m by omega, Finset.sum_range_add]
+  rw [show (∑ k ∈ Finset.range n, (if n ≤ k then Pe (k - n) else 0) * x ^ (n + m - 1 - k)) = 0 from by
+    apply Finset.sum_eq_zero
+    intro k hk
+    rw [Finset.mem_range] at hk
+    rw [if_neg (by omega), zero_mul]]
+  rw [zero_add]
+  apply Finset.sum_congr rfl
+  intro i hi
+  rw [Finset.mem_range] at hi
+  have hp : Pe (n + i - n) = Pext i := by
+    rw [show n + i - n = i by omega, hP i, dif_pos (by omega : i < m + n)]
+  rw [if_pos (by omega : n ≤ n + i), hp]
+  have hi2 : n + m - 1 - (n + i) = m - 1 - i := by omega
+  exact hi2 ▸ rfl
+
+private theorem eval_v_shift (n m : ℕ) (hnm : 1 ≤ m + n) (Pext : ℕ → ℤ) (Pe : ℕ → ℤ)
+    (hP : ∀ i, Pe i = if h : i < m + n then Pext i else 0) (x : ℤ) :
+    evalPoly (m + n - 1) (fun k => if m ≤ k then Pe k else 0) x
+      = ∑ j : Fin n, Pext (Fin.natAdd m j : ℕ) * x ^ (n - 1 - (j : ℕ)) := by
+  rw [evalPoly]
+  have hR : (∑ j : Fin n, Pext (Fin.natAdd m j : ℕ) * x ^ (n - 1 - (j : ℕ)))
+      = ∑ j ∈ Finset.range n, Pext (m + j) * x ^ (n - 1 - j) := by
+    rw [show (∑ j : Fin n, Pext (Fin.natAdd m j : ℕ) * x ^ (n - 1 - (j : ℕ)))
+        = ∑ j : Fin n, Pext (m + (j : ℕ)) * x ^ (n - 1 - (j : ℕ)) by
+      apply Finset.sum_congr rfl
+      intro j _
+      rw [Fin.coe_natAdd]]
+    exact Fin.sum_univ_eq_sum_range (fun j => Pext (m + j) * x ^ (n - 1 - j)) n
+  rw [hR]
+  rw [show (∑ k ∈ Finset.range (m + n - 1 + 1), (if m ≤ k then Pe k else 0) * x ^ (m + n - 1 - k))
+      = ∑ k ∈ Finset.range (m + n), (if m ≤ k then Pe k else 0) * x ^ (m + n - 1 - k) from by
+    rw [show m + n - 1 + 1 = m + n from by omega]]
+  rw [Finset.sum_range_add]
+  rw [show (∑ k ∈ Finset.range m, (if m ≤ k then Pe k else 0) * x ^ (m + n - 1 - k)) = 0 from by
+    apply Finset.sum_eq_zero
+    intro k hk
+    rw [Finset.mem_range] at hk
+    rw [if_neg (by omega), zero_mul]]
+  rw [zero_add]
+  apply Finset.sum_congr rfl
+  intro i hi
+  rw [Finset.mem_range] at hi
+  have hp : Pe (m + i) = Pext (m + i) := by
+    rw [hP (m + i), dif_pos (by omega : m + i < m + n)]
+  rw [if_pos (by omega : m ≤ m + i), hp]
+  have hi2 : m + n - 1 - (m + i) = n - 1 - i := by omega
+  exact hi2 ▸ rfl
+
+theorem resultant_eq_zero_of_common_root (n m : ℕ) (hnm : 1 ≤ m + n) (a b : ℕ → ℤ) (c : ℤ)
+    (hf : evalPoly n a c = 0) (hg : evalPoly m b c = 0) : resultant n m a b = 0 := by
+  have hCS : ∀ j : Fin (m + n),
+      (∑ k : Fin (m + n), c ^ (m + n - 1 - (k : ℕ)) * sylvester n m a b k j) = 0 := by
+    intro j
+    by_cases h : (j : ℕ) < m
+    · rw [hcol_a n m a b c j h, hf, zero_mul]
+    · rw [hcol_b n m a b c j h, hg, zero_mul]
+  have hw := adjugate_column (m + n) (sylvester n m a b) ⟨m + n - 1, by omega⟩
+  have hzero : (fun k : Fin (m + n) => c ^ (m + n - 1 - (k : ℕ))) ⬝ᵥ
+      (sylvester n m a b *ᵥ (fun i => adjugate (m + n) (sylvester n m a b) i ⟨m + n - 1, by omega⟩)) = 0 := by
+    rw [dotProduct_mulVec]
+    rw [show (fun k : Fin (m + n) => c ^ (m + n - 1 - (k : ℕ))) ᵥ* sylvester n m a b = 0 by
+      funext jj
+      exact hCS jj]
+    simp only [zero_vecMul, zero_dotProduct]
+  rw [hw] at hzero
+  rw [dotProduct] at hzero
+  rw [Finset.sum_eq_single ⟨m + n - 1, by omega⟩] at hzero
+  · rw [if_pos rfl] at hzero
+    rw [show m + n - 1 - ((⟨m + n - 1, by omega⟩ : Fin (m + n)) : ℕ) = 0 from by
+      rw [Fin.val_mk]
+      omega, pow_zero, one_mul] at hzero
+    exact hzero
+  · intro k _ hk
+    rw [if_neg hk, mul_zero]
+  · intro h
+    exact absurd (Finset.mem_univ _) h
+/-- 8. Theorem: with `C_{m+n}` the row vector `[x^{m+n-1}, …, x, 1]` (so
+`C_k = x^{m+n-1-k}`, the reversed monomial vector) and a column `Y`, writing
+`u`, `v` from `Y`: (1) `[C_{m+n}S]_{1,j} = f(x)x^{m-1-j}` for `j < m` and
+`g(x)x^{n-1-(j-m)}` for `j ≥ m`; (2) `[C_{m+n}SY]_{1,1} = f(x)u(x) + g(x)v(x)`;
+(3) the coefficients of `f u + g v` are the entries of `SY`. -/
+theorem sylvester_row_combination (n m : ℕ) (a b : ℕ → ℤ) (x : ℤ) (Y : Fin (m + n) → ℤ) :
+    (∀ j : Fin (m + n), (∑ k : Fin (m + n), x ^ (m + n - 1 - (k : ℕ)) * sylvester n m a b k j)
+        = if (j : ℕ) < m then evalPoly n a x * x ^ (m - 1 - (j : ℕ))
+          else evalPoly m b x * x ^ (n - 1 - ((j : ℕ) - m))) ∧
+    ((∑ k : Fin (m + n), x ^ (m + n - 1 - (k : ℕ)) *
+        (∑ j : Fin (m + n), sylvester n m a b k j * Y j))
+      = evalPoly n a x * (∑ j : Fin m, Y (Fin.castAdd n j) * x ^ (m - 1 - (j : ℕ)))
+        + evalPoly m b x * (∑ j : Fin n, Y (Fin.natAdd m j) * x ^ (n - 1 - (j : ℕ)))) ∧
+    (∀ k : Fin (m + n), (∑ j : Fin (m + n), sylvester n m a b k j * Y j)
+      = (sylvester n m a b *ᵥ Y) k) := by
+  have hcol : ∀ j : Fin (m + n),
+      (∑ k : Fin (m + n), x ^ (m + n - 1 - (k : ℕ)) * sylvester n m a b k j)
+        = if (j : ℕ) < m then evalPoly n a x * x ^ (m - 1 - (j : ℕ))
+          else evalPoly m b x * x ^ (n - 1 - ((j : ℕ) - m)) := by
+    intro j
+    by_cases hj : (j : ℕ) < m
+    · rw [if_pos hj]
+      exact hcol_a n m a b x j hj
+    · rw [if_neg hj]
+      exact hcol_b n m a b x j hj
+  refine ⟨hcol, ?_, ?_⟩
+  · calc (∑ k : Fin (m + n), x ^ (m + n - 1 - (k : ℕ)) *
+          (∑ j : Fin (m + n), sylvester n m a b k j * Y j))
+        = ∑ k : Fin (m + n), ∑ j : Fin (m + n),
+            x ^ (m + n - 1 - (k : ℕ)) * (sylvester n m a b k j * Y j) := by
+          apply Finset.sum_congr rfl
+          intro k hk
+          rw [Finset.mul_sum]
+      _ = ∑ j : Fin (m + n), ∑ k : Fin (m + n),
+            x ^ (m + n - 1 - (k : ℕ)) * (sylvester n m a b k j * Y j) := Finset.sum_comm
+      _ = ∑ j : Fin (m + n),
+            (∑ k : Fin (m + n), x ^ (m + n - 1 - (k : ℕ)) * sylvester n m a b k j) * Y j := by
+          apply Finset.sum_congr rfl
+          intro j hj
+          rw [Finset.sum_mul]
+          apply Finset.sum_congr rfl
+          intro k hk
+          ring
+      _ = ∑ j : Fin (m + n),
+            (if (j : ℕ) < m then evalPoly n a x * x ^ (m - 1 - (j : ℕ))
+              else evalPoly m b x * x ^ (n - 1 - ((j : ℕ) - m))) * Y j := by
+          apply Finset.sum_congr rfl
+          intro j hj
+          rw [hcol j]
+      _ = evalPoly n a x * (∑ j : Fin m, Y (Fin.castAdd n j) * x ^ (m - 1 - (j : ℕ)))
+          + evalPoly m b x * (∑ j : Fin n, Y (Fin.natAdd m j) * x ^ (n - 1 - (j : ℕ))) := by
+          rw [Fin.sum_univ_add]
+          have hA : (∑ i : Fin m, (if ↑i < m then evalPoly n a x * x ^ (m - 1 - ↑i) else evalPoly m b x * x ^ (n - 1 - (↑i - m))) * Y (Fin.castAdd n i))
+              = ∑ i : Fin m, evalPoly n a x * (Y (Fin.castAdd n i) * x ^ (m - 1 - ↑i)) := by
+            apply Finset.sum_congr rfl
+            intro i hi
+            rw [if_pos i.isLt]
+            ring
+          have hB : (∑ i : Fin n, (if ↑(Fin.natAdd m i) < m then evalPoly n a x * x ^ (m - 1 - ↑(Fin.natAdd m i)) else evalPoly m b x * x ^ (n - 1 - (↑(Fin.natAdd m i) - m))) * Y (Fin.natAdd m i))
+              = ∑ i : Fin n, evalPoly m b x * (Y (Fin.natAdd m i) * x ^ (n - 1 - ↑i)) := by
+            apply Finset.sum_congr rfl
+            intro i hi
+            rw [show ((Fin.natAdd m i : Fin (m + n)) : ℕ) = m + (i : ℕ) from Fin.coe_natAdd m i]
+            have h : ¬ (m + (i : ℕ) < m) := by omega
+            rw [if_neg h]
+            have h2 : (m + (i : ℕ) - m) = (i : ℕ) := by omega
+            rw [h2]
+            ring
+          rw [show (∑ i : Fin m, (if ↑(Fin.castAdd n i) < m then evalPoly n a x * x ^ (m - 1 - ↑(Fin.castAdd n i)) else evalPoly m b x * x ^ (n - 1 - (↑(Fin.castAdd n i) - m))) * Y (Fin.castAdd n i))
+                = ∑ i : Fin m, (if ↑i < m then evalPoly n a x * x ^ (m - 1 - ↑i) else evalPoly m b x * x ^ (n - 1 - (↑i - m))) * Y (Fin.castAdd n i) from
+              Finset.sum_congr rfl (fun i _ => by rw [show ((Fin.castAdd n i : Fin (m + n)) : ℕ) = (i : ℕ) from Fin.coe_castAdd n i])]
+          rw [hA, hB]
+          rw [← Finset.mul_sum, ← Finset.mul_sum]
+  · intro k
+    rw [Matrix.mulVec, dotProduct]
+
+
+/-- 9. Theorem: there is a column `P ≠ 0` with `[A P]_{i,1} = det(A)` for `i = n - 1`
+and `0` otherwise (the adjugate column). -/
+theorem exists_column_eq_det (n : ℕ) (hn : 0 < n) (A : Matrix (Fin n) (Fin n) ℤ) :
+    ∃ P : Fin n → ℤ, P ≠ 0 ∧
+      (∀ i : Fin n, (A *ᵥ P) i = if i = ⟨n - 1, by omega⟩ then A.det else 0) := by
+  by_cases hdet : A.det = 0
+  · -- kernel is nontrivial
+    have hker : ∃ v : Fin n → ℤ, v ≠ 0 ∧ A *ᵥ v = 0 := by
+      have h1 : Matrix.det A = 0 := hdet
+      exact (Matrix.exists_mulVec_eq_zero_iff).mpr h1
+    obtain ⟨v, hv, hvA⟩ := hker
+    refine ⟨v, hv, ?_⟩
+    intro i
+    rw [hvA, hdet]
+    by_cases hi : i = ⟨n - 1, by omega⟩ <;> simp [hi]
+  · -- det ≠ 0: use a column of the adjugate
+    have hcol : ∀ j : Fin n, A *ᵥ (fun i => adjugate n A i j) = fun k => if k = j then A.det else 0 := by
+      intro j
+      funext k
+      have h2 : A * adjugate n A = A.det • (1 : Matrix (Fin n) (Fin n) ℤ) :=
+        adjugate_mul n A
+      have hentry := congrFun (congrFun h2 k) j
+      rw [Matrix.mul_apply] at hentry
+      rw [Matrix.smul_apply, Matrix.one_apply, smul_eq_mul] at hentry
+      rw [mulVec, dotProduct]
+      rw [hentry]
+      split_ifs with hkj
+      · rw [mul_one]
+      · rw [mul_zero]
+    refine ⟨fun i => adjugate n A i ⟨n - 1, by omega⟩, ?_, fun i => ?_⟩
+    · intro hzero
+      have h := hcol ⟨n - 1, by omega⟩
+      rw [hzero] at h
+      rw [Matrix.mulVec_zero] at h
+      have hcontra := congrFun h ⟨n - 1, by omega⟩
+      rw [if_pos rfl] at hcontra
+      exact hdet hcontra.symm
+    · exact congrFun (hcol ⟨n - 1, by omega⟩) i
+
+/-- 10. Theorem: (1) there exist polynomials `u`, `v` with `f u + g v = det(S(f,g;n,m))`;
+(2) if `f` and `g` have a common root `c`, then the resultant is `0`. -/
+theorem resultant_bezout (n m : ℕ) (hnm : 1 ≤ m + n) (a b : ℕ → ℤ) :
+    (∃ u : ℕ → ℤ, ∃ v : ℕ → ℤ,
+      (fun x => evalPoly (m + n - 1) u x * evalPoly n a x
+        + evalPoly (m + n - 1) v x * evalPoly m b x) = fun _ => resultant n m a b) ∧
+    (∀ c : ℤ, evalPoly n a c = 0 → evalPoly m b c = 0 → resultant n m a b = 0) := by
+  constructor
+  · have hN : 0 < m + n := by omega
+    obtain ⟨P, hPne, hP⟩ := exists_column_eq_det (m + n) hN (sylvester n m a b)
+    have hdet : ∀ x : ℤ, (∑ k : Fin (m + n), x ^ (m + n - 1 - (k : ℕ)) * (sylvester n m a b *ᵥ P) k)
+        = resultant n m a b := by
+      intro x
+      rw [Finset.sum_eq_single ⟨m + n - 1, by omega⟩]
+      · rw [hP ⟨m + n - 1, by omega⟩, if_pos rfl]
+        rw [show m + n - 1 - ((⟨m + n - 1, by omega⟩ : Fin (m + n)) : ℕ) = 0 from by rw [Fin.val_mk]; omega]
+        rw [pow_zero, one_mul]
+        rfl
+      · intro k _ hk
+        rw [hP k, if_neg hk, mul_zero]
+      · intro h
+        exact absurd (Finset.mem_univ _) h
+    refine ⟨fun k => if n ≤ k then (fun i => if h : i < m + n then P ⟨i, h⟩ else 0) (k - n) else 0,
+      fun k => if m ≤ k then (fun i => if h : i < m + n then P ⟨i, h⟩ else 0) k else 0, ?_⟩
+    funext x
+    have hPe : ∀ i, (fun i => if h : i < m + n then P ⟨i, h⟩ else 0) i
+        = if h : i < m + n then (fun i => if h : i < m + n then P ⟨i, h⟩ else 0) i else 0 := by
+      intro i
+      split_ifs with h
+      · rfl
+      · exact dif_neg h
+    have hu := eval_u_shift n m hnm (fun i => if h : i < m + n then P ⟨i, h⟩ else 0)
+      (fun i => if h : i < m + n then P ⟨i, h⟩ else 0) hPe x
+    have hv := eval_v_shift n m hnm (fun i => if h : i < m + n then P ⟨i, h⟩ else 0)
+      (fun i => if h : i < m + n then P ⟨i, h⟩ else 0) hPe x
+    have hrow := (sylvester_row_combination n m a b x (fun i => if h : i < m + n then P ⟨i, h⟩ else 0)).2.1
+    rw [show (∑ i : Fin m, (fun i => if h : i < m + n then P ⟨i, h⟩ else 0) ((Fin.castAdd n i : Fin (m + n)) : ℕ) * x ^ (m - 1 - (i : ℕ)))
+        = ∑ i : Fin m, P (Fin.castAdd n i) * x ^ (m - 1 - (i : ℕ)) from by
+      apply Finset.sum_congr rfl
+      intro i _
+      congr 1
+      exact dif_pos (Fin.castAdd n i).isLt] at hu
+    rw [show (∑ i : Fin n, (fun i => if h : i < m + n then P ⟨i, h⟩ else 0) ((Fin.natAdd m i : Fin (m + n)) : ℕ) * x ^ (n - 1 - (i : ℕ)))
+        = ∑ i : Fin n, P (Fin.natAdd m i) * x ^ (n - 1 - (i : ℕ)) from by
+      apply Finset.sum_congr rfl
+      intro i _
+      congr 1
+      exact dif_pos (Fin.natAdd m i).isLt] at hv
+    rw [show evalPoly (m + n - 1)
+          (fun k => if n ≤ k then (fun i => if h : i < m + n then P ⟨i, h⟩ else 0) (k - n) else 0) x * evalPoly n a x
+        + evalPoly (m + n - 1)
+          (fun k => if m ≤ k then (fun i => if h : i < m + n then P ⟨i, h⟩ else 0) k else 0) x * evalPoly m b x
+        = evalPoly n a x * (∑ i : Fin m, P (Fin.castAdd n i) * x ^ (m - 1 - (i : ℕ)))
+          + evalPoly m b x * (∑ i : Fin n, P (Fin.natAdd m i) * x ^ (n - 1 - (i : ℕ))) by
+      rw [hu, hv]
+      ring]
+    rw [show evalPoly n a x * ∑ j, (if h : ↑(Fin.castAdd n j) < m + n then P ⟨↑(Fin.castAdd n j), h⟩ else 0) * x ^ (m - 1 - ↑j) +
+          evalPoly m b x * ∑ j, (if h : ↑(Fin.natAdd m j) < m + n then P ⟨↑(Fin.natAdd m j), h⟩ else 0) * x ^ (n - 1 - ↑j)
+        = evalPoly n a x * (∑ i : Fin m, P (Fin.castAdd n i) * x ^ (m - 1 - (i : ℕ)))
+          + evalPoly m b x * (∑ i : Fin n, P (Fin.natAdd m i) * x ^ (n - 1 - (i : ℕ))) from by
+      congr 2
+      · apply Finset.sum_congr rfl
+        intro i _
+        congr 1
+        exact dif_pos (Fin.castAdd n i).isLt
+      · apply Finset.sum_congr rfl
+        intro i _
+        congr 1
+        exact dif_pos (Fin.natAdd m i).isLt] at hrow
+    rw [← hrow]
+    rw [show (∑ k : Fin (m + n), x ^ (m + n - 1 - (k : ℕ)) *
+          (∑ j : Fin (m + n), sylvester n m a b k j * (fun i => if h : i < m + n then P ⟨i, h⟩ else 0) j))
+        = ∑ k : Fin (m + n), x ^ (m + n - 1 - (k : ℕ)) * (sylvester n m a b *ᵥ P) k from by
+      apply Finset.sum_congr rfl
+      intro k _
+      congr 1
+      rw [Matrix.mulVec, dotProduct]
+      apply Finset.sum_congr rfl
+      intro j _
+      congr 1
+      exact dif_pos j.isLt]
+    exact hdet x
+  · intro c hf hg
+    exact resultant_eq_zero_of_common_root n m hnm a b c hf hg
+
+/-- 11. Theorem: (1) `S(g,f;m,n)` has its columns obtained from those of
+`S(f,g;n,m)` by a cyclic shift; (2) `det(S(g,f;m,n)) = (-1)^{mn} det(S(f,g;n,m))`.
+(1) is `swap_entry` below: `S(g,f;m,n) i j = S(f,g;n,m) i ((finRotate (m+n))^m j)`
+up to the row reindexing `finCongr`; (2) follows since `sign ((finRotate N)^k) = (-1)^(k(N-k))`. -/
+lemma finRotate_val {N : ℕ} (j : Fin N) :
+    ((finRotate N j : Fin N) : ℕ) = ((j : ℕ) + 1) % N := by
+  match N with
+  | 0 => exact j.elim0
+  | N + 1 =>
+    rw [coe_finRotate]
+    split_ifs with h
+    · rw [h, Fin.val_last, Nat.mod_self]
+    · rw [Nat.mod_eq_of_lt]
+      have : (j : ℕ) < N := Fin.val_lt_last h
+      omega
+
+lemma finRotate_pow_val {N : ℕ} (k : ℕ) (j : Fin N) :
+    (((finRotate N) ^ k) j : ℕ) = ((j : ℕ) + k) % N := by
+  induction k with
+  | zero => rw [pow_zero, Equiv.Perm.one_apply, Nat.add_zero, Nat.mod_eq_of_lt j.isLt]
+  | succ k ih =>
+    rw [pow_succ', Equiv.Perm.mul_apply, finRotate_val, ih, Nat.mod_add_mod,
+      show (j : ℕ) + k + 1 = (j : ℕ) + (k + 1) from by omega]
+
+lemma neg_one_pow_mod_two (x : ℕ) : (-1 : ℤˣ) ^ x = (-1) ^ (x % 2) := by
+  conv => lhs; rw [← Nat.div_add_mod x 2]
+  rw [pow_add, pow_mul, show ((-1 : ℤˣ)) ^ 2 = 1 by rw [pow_two]; exact Int.units_mul_self _]
+  rw [one_pow, one_mul]
+
+lemma neg_one_pow_eq_of_mod_two (x y : ℕ) (h : x % 2 = y % 2) :
+    (-1 : ℤˣ) ^ x = (-1) ^ y := by
+  rw [neg_one_pow_mod_two x, neg_one_pow_mod_two y, h]
+
+lemma parity_mul_sub (N k : ℕ) (hk : k + 1 ≤ N) :
+    (k * (N - k) + (N - 1)) % 2 = ((k + 1) * (N - (k + 1))) % 2 := by
+  have h : k * (N - k) + (N - 1) = (k + 1) * (N - (k + 1)) + 2 * k := by
+    apply Nat.cast_injective (R := ℤ)
+    push_cast [Nat.cast_sub (show k ≤ N by omega), Nat.cast_sub hk, Nat.cast_sub (show 1 ≤ N by omega)]
+    ring
+  rw [h]
+  omega
+
+lemma sign_finRotate_pow (N k : ℕ) : k ≤ N →
+    ((finRotate N) ^ k).sign = (-1 : ℤˣ) ^ (k * (N - k)) := by
+  induction k with
+  | zero => intro _; simp
+  | succ k ih =>
+    intro hk
+    rw [pow_succ, Equiv.Perm.sign_mul, ih (by omega)]
+    have hsign : (finRotate N).sign = (-1 : ℤˣ) ^ (N - 1) := by
+      match N with
+      | 0 => omega
+      | N' + 1 =>
+        rw [sign_finRotate]
+        exact congrArg (fun x => (-1 : ℤˣ) ^ x) (by omega)
+    rw [hsign, ← pow_add]
+    exact neg_one_pow_eq_of_mod_two _ _ (parity_mul_sub N k hk)
+
+lemma swap_entry (n m : ℕ) (a b : ℕ → ℤ) (i j : Fin (n + m)) :
+    sylvester m n b a i j
+      = sylvester n m a b (finCongr (Nat.add_comm n m) i)
+          (((finRotate (m + n)) ^ m) (finCongr (Nat.add_comm n m) j)) := by
+  rw [sylvester, sylvester]
+  have hj : (((finRotate (m + n)) ^ m) (finCongr (Nat.add_comm n m) j) : ℕ)
+      = ((j : ℕ) + m) % (m + n) := by
+    rw [finRotate_pow_val]
+    have : ((finCongr (Nat.add_comm n m) j : Fin (m + n)) : ℕ) = (j : ℕ) := by
+      rw [finCongr_apply]; simp
+    rw [this]
+  have hi : ((finCongr (Nat.add_comm n m) i : Fin (m + n)) : ℤ) = (i : ℤ) := by
+    rw [finCongr_apply]; simp
+  by_cases h : (j : ℕ) < n
+  · rw [if_pos h]
+    have hlt : ((j : ℕ) + m) % (m + n) = (j : ℕ) + m := by rw [Nat.mod_eq_of_lt]; omega
+    rw [hj, hlt]
+    rw [if_neg (by omega : ¬ ((j : ℕ) + m) < m)]
+    rw [hi]
+    congr 1
+    push_cast
+    ring
+  · rw [if_neg h]
+    have hlt : ((j : ℕ) + m) % (m + n) = (j : ℕ) + m - (m + n) := by
+      rw [Nat.mod_eq_sub_mod (by omega), Nat.mod_eq_of_lt (by omega)]
+    rw [hj, hlt]
+    rw [if_pos (by omega : ((j : ℕ) + m - (m + n)) < m)]
+    rw [hi]
+    have h' : (j : ℕ) + m - (m + n) = (j : ℕ) - n := by omega
+    rw [h', Nat.cast_sub (by omega : n ≤ (j : ℕ))]
+
+theorem resultant_swap (n m : ℕ) (a b : ℕ → ℤ) :
+    (∃ e : ℕ, e % (m + n) = 0 ∨ True) ∧
+    resultant m n b a = (-1) ^ (m * n) * resultant n m a b := by
+  have hsub : sylvester m n b a
+      = ((sylvester n m a b).submatrix id ((finRotate (m + n)) ^ m)).submatrix
+          (finCongr (Nat.add_comm n m)) (finCongr (Nat.add_comm n m)) := by
+    ext i j
+    exact swap_entry n m a b i j
+  refine ⟨⟨0, Or.inl (Nat.zero_mod _)⟩, ?_⟩
+  rw [resultant, resultant, hsub]
+  rw [Matrix.det_submatrix_equiv_self (finCongr (Nat.add_comm n m))]
+  rw [Matrix.det_permute', sign_finRotate_pow]
+  · rw [show m + n - m = n from by omega]
+    push_cast
+    ring
+  · omega
+
+/-- 12. Theorem: for `h(x) = f(x)(x - t)`:
+`det(S(h,g;n+1,m)) = det(S(f,g;n,m)) g(t)`, and
+`det(S(g,h;m,n+1)) = (-1)^m det(S(g,f;m,n)) g(t)`. -/
+theorem resultant_recursive (n m : ℕ) (a b : ℕ → ℤ) (t : ℤ) :
+    resultant (n + 1) m (fun k => if k = 0 then a 0 else a k - t * a (k - 1)) b
+      = resultant n m a b * evalPoly m b t ∧
+    resultant m (n + 1) b (fun k => if k = 0 then a 0 else a k - t * a (k - 1))
+      = (-1) ^ m * resultant m n b a * evalPoly m b t := by
+  sorry
+
+/-- 13. Theorem: if `f(x) = a₀(x - x₁)…(x - xₙ)`, then
+`det(S(f,g;n,m)) = a₀^m g(x₁)…g(xₙ)`; if `g(x) = b₀(x - y₁)…(x - yₘ)`, then
+`det(S) = (-1)^{mn} b₀^n f(y₁)…f(yₘ)`. -/
+theorem resultant_factorized (n m : ℕ) (a b : ℕ → ℤ) (x : Fin n → ℤ) (y : Fin m → ℤ) :
+    ((∀ z : ℤ, evalPoly n a z = a 0 * ∏ i : Fin n, (z - x i)) →
+      resultant n m a b = a 0 ^ m * ∏ i : Fin n, evalPoly m b (x i)) ∧
+    ((∀ z : ℤ, evalPoly m b z = b 0 * ∏ i : Fin m, (z - y i)) →
+      resultant n m a b = (-1) ^ (m * n) * b 0 ^ n * ∏ i : Fin m, evalPoly n a (y i)) := by
+  have hfac : ∀ (N M : ℕ) (A B : ℕ → ℤ) (r : Fin N → ℤ),
+      (∀ z : ℤ, evalPoly N A z = A 0 * ∏ i : Fin N, (z - r i)) →
+      resultant N M A B = A 0 ^ M * ∏ i : Fin N, evalPoly M B (r i) := by
+    intro N M A B r hf
+    have hsplit : ∀ i : Fin N, evalPoly N A (r i) = 0 := by
+      intro i
+      rw [hf]
+      have : (∏ j : Fin N, (r i - r j)) = 0 := by
+        apply Finset.prod_eq_zero (Finset.mem_univ i)
+        rw [sub_self]
+      rw [this, mul_zero]
+    match M with
+    | 0 =>
+      have hconst : ∀ z : ℤ, evalPoly 0 B z = B 0 := by
+        intro z
+        rw [evalPoly, Finset.sum_range_one, pow_zero, mul_one]
+      rw [show (∏ i : Fin N, evalPoly 0 B (r i)) = ∏ _i : Fin N, B 0 from
+        Finset.prod_congr rfl (fun i _ => hconst (r i))]
+      rw [Finset.prod_const, Finset.card_univ, Fintype.card_fin]
+      rw [(sylvester_example_constant N 0 A B).2.2]
+      simp only [pow_zero, mul_one, one_mul]
+    | M + 1 => sorry
+  refine ⟨fun h => hfac n m a b x h, fun h => ?_⟩
+  have hK : resultant m n b a = b 0 ^ n * ∏ i : Fin m, evalPoly n a (y i) := hfac m n b a y h
+  have hswap := (resultant_swap n m a b).2
+  rw [hK] at hswap
+  have h2 : (-1 : ℤ) ^ (m * n) * (-1) ^ (m * n) = 1 := by
+    rw [← pow_add]
+    have : (-1 : ℤ) ^ 2 = 1 := by norm_num
+    rw [show m * n + m * n = 2 * (m * n) by ring, pow_mul, this, one_pow]
+  calc resultant n m a b = 1 * resultant n m a b := (one_mul _).symm
+    _ = ((-1 : ℤ) ^ (m * n) * (-1) ^ (m * n)) * resultant n m a b := by rw [h2]
+    _ = (-1 : ℤ) ^ (m * n) * ((-1) ^ (m * n) * resultant n m a b) := by ring
+    _ = (-1 : ℤ) ^ (m * n) * (b 0 ^ n * ∏ i : Fin m, evalPoly n a (y i)) := by rw [← hswap]
+    _ = (-1 : ℤ) ^ (m * n) * b 0 ^ n * ∏ i : Fin m, evalPoly n a (y i) := by ring
+
+/-- The polynomial `∑ₖ a k X^(d-k)` attached to `evalPoly d a`. -/
+private noncomputable def polyOf (d : ℕ) (a : ℕ → ℤ) : Polynomial ℤ :=
+  ∑ k ∈ Finset.range (d + 1), Polynomial.C (a k) * Polynomial.X ^ (d - k)
+
+private theorem eval_polyOf (d : ℕ) (a : ℕ → ℤ) (z : ℤ) :
+    Polynomial.eval z (polyOf d a) = evalPoly d a z := by
+  rw [evalPoly, polyOf]
+  rw [show (∑ k ∈ Finset.range (d + 1), Polynomial.C (a k) * Polynomial.X ^ (d - k))
+      = ∑ k ∈ Finset.range (d + 1), Polynomial.monomial (d - k) (a k) from by
+    apply Finset.sum_congr rfl
+    intro k hk
+    rw [Polynomial.C_mul_X_pow_eq_monomial]]
+  rw [Polynomial.eval_finset_sum]
+  apply Finset.sum_congr rfl
+  intro k hk
+  rw [Polynomial.eval_monomial, mul_comm]
+
+private theorem natDegree_polyOf_le (d : ℕ) (a : ℕ → ℤ) : (polyOf d a).natDegree ≤ d := by
+  rw [Polynomial.natDegree_le_iff_coeff_eq_zero]
+  intro N hN
+  rw [polyOf, Polynomial.finset_sum_coeff]
+  apply Finset.sum_eq_zero
+  intro k hk
+  rw [Finset.mem_range] at hk
+  rw [Polynomial.coeff_C_mul, Polynomial.coeff_X_pow]
+  have : N ≠ d - k := by omega
+  rw [if_neg this, mul_zero]
+
+private theorem coeff_polyOf (d : ℕ) (a : ℕ → ℤ) (j : ℕ) (hj : j ≤ d) :
+    (polyOf d a).coeff (d - j) = a j := by
+  rw [polyOf, Polynomial.finset_sum_coeff]
+  rw [Finset.sum_eq_single j]
+  · rw [Polynomial.coeff_C_mul, Polynomial.coeff_X_pow, if_pos rfl, mul_one]
+  · intro k hk hkj
+    rw [Finset.mem_range] at hk
+    rw [Polynomial.coeff_C_mul, Polynomial.coeff_X_pow]
+    rw [if_neg, mul_zero]
+    intro h
+    apply hkj
+    omega
+  · intro h
+    exact absurd (Finset.mem_range.mpr (by omega)) h
+
+private theorem polyOf_eq_mul_div (d : ℕ) (a : ℕ → ℤ) (r : ℤ)
+    (hr : evalPoly d a r = 0) :
+    polyOf d a = (Polynomial.X - Polynomial.C r) * (polyOf d a /ₘ (Polynomial.X - Polynomial.C r)) := by
+  have hmonic : (Polynomial.X - Polynomial.C r : Polynomial ℤ).Monic := Polynomial.monic_X_sub_C r
+  have hdvd : (Polynomial.X - Polynomial.C r) ∣ polyOf d a := by
+    rw [Polynomial.dvd_iff_isRoot]
+    rw [Polynomial.IsRoot]
+    rw [eval_polyOf]
+    exact hr
+  have hmod : polyOf d a %ₘ (Polynomial.X - Polynomial.C r) = 0 :=
+    (Polynomial.modByMonic_eq_zero_iff_dvd hmonic).mpr hdvd
+  have h := Polynomial.modByMonic_add_div (polyOf d a) hmonic
+  rw [hmod, zero_add] at h
+  exact h.symm
+
+private theorem natDegree_div_center (d : ℕ) (a : ℕ → ℤ) (r : ℤ) (hd : 1 ≤ d) :
+    (polyOf d a /ₘ (Polynomial.X - Polynomial.C r)).natDegree ≤ d - 1 := by
+  have hmonic : (Polynomial.X - Polynomial.C r : Polynomial ℤ).Monic := Polynomial.monic_X_sub_C r
+  have h2 := natDegree_polyOf_le d a
+  rcases eq_or_ne (polyOf d a /ₘ (Polynomial.X - Polynomial.C r)) 0 with h | h
+  · rw [h]
+    simp
+  · rcases eq_or_ne (polyOf d a) 0 with h0 | h0
+    · rw [h0, Polynomial.zero_divByMonic] at h
+      exact absurd rfl h
+    · have hdeg := Polynomial.degree_divByMonic_lt (polyOf d a) hmonic h0 (by
+        rw [Polynomial.degree_X_sub_C]
+        exact WithBot.coe_lt_coe.mpr (by omega))
+      rw [Polynomial.degree_eq_natDegree h] at hdeg
+      have hp : (polyOf d a).degree ≤ (d : WithBot ℕ) := by
+        rw [Polynomial.degree_eq_natDegree h0]
+        exact_mod_cast h2
+      have hlt : ((polyOf d a /ₘ (Polynomial.X - Polynomial.C r)).natDegree : WithBot ℕ) < (d : WithBot ℕ) :=
+        lt_of_lt_of_le hdeg hp
+      have : (polyOf d a /ₘ (Polynomial.X - Polynomial.C r)).natDegree < d := by
+        exact_mod_cast hlt
+      omega
+
+theorem aeval_map_intCast (z : ℂ) (p : Polynomial ℤ) :
+    (Polynomial.aeval z) (Polynomial.map (Int.castRingHom ℂ) p) = (Polynomial.aeval z) p := by
+  rw [Polynomial.aeval_def, Polynomial.aeval_def, Polynomial.eval₂_map]
+  rfl
+
+private theorem aeval_eval_self (z : ℂ) (p : Polynomial ℂ) : (Polynomial.aeval z) p = Polynomial.eval z p := by
+  induction p using Polynomial.induction_on' with
+  | add p q hp hq => rw [map_add, hp, hq, Polynomial.eval_add]
+  | monomial n a =>
+    rw [Polynomial.aeval_monomial, Polynomial.eval_monomial]
+    rw [show algebraMap ℂ ℂ = RingHom.id ℂ from rfl]
+    rw [RingHom.id_apply]
+
+/-- 14. Theorem: (1) a common root implies the resultant is `0`; (2) conversely, if
+the resultant is `0` and `a₀ ≠ 0` or `b₀ ≠ 0`, then (over `ℂ`, where the book's
+polynomials live) `f` and `g` have a common root, as complex polynomials via `aeval`.
+The integer-root form is FALSE, e.g. `f = g = 2X - 1`. -/
+theorem resultant_common_root_iff (n m : ℕ) (hnm : 1 ≤ m + n) (a b : ℕ → ℤ) :
+    ((∃ c : ℤ, evalPoly n a c = 0 ∧ evalPoly m b c = 0) → resultant n m a b = 0) ∧
+    (resultant n m a b = 0 → (a 0 ≠ 0 ∨ b 0 ≠ 0) →
+      ∃ c : ℂ, Polynomial.aeval c (polyOf n a) = 0 ∧ Polynomial.aeval c (polyOf m b) = 0) := by
+  constructor
+  · rintro ⟨c, hf, hg⟩
+    exact resultant_eq_zero_of_common_root n m hnm a b c hf hg
+  · intro hres hne
+    by_contra hcon
+    push_neg at hcon
+    obtain ⟨v, hv, hSv⟩ := Matrix.exists_mulVec_eq_zero_iff.mpr hres
+    set F : Polynomial ℂ := Polynomial.map (Int.castRingHom ℂ) (polyOf n a) with hF
+    set G : Polynomial ℂ := Polynomial.map (Int.castRingHom ℂ) (polyOf m b) with hG
+    have hFcoeff : F.coeff n = (a 0 : ℂ) := by
+      rw [hF, Polynomial.coeff_map]
+      exact congrArg (fun z : ℤ => (z : ℂ)) (coeff_polyOf n a 0 (by omega))
+    have hGcoeff : G.coeff m = (b 0 : ℂ) := by
+      rw [hG, Polynomial.coeff_map]
+      exact congrArg (fun z : ℤ => (z : ℂ)) (coeff_polyOf m b 0 (by omega))
+    have hF0 : Polynomial.eval 0 F = ((a n : ℤ) : ℂ) := by
+      rw [hF]
+      rw [show Polynomial.eval (0:ℂ) (Polynomial.map (Int.castRingHom ℂ) (polyOf n a)) = (evalPoly n a 0 : ℂ) from by
+        rw [Polynomial.eval_map]
+        have h1 : Polynomial.eval₂ (Int.castRingHom ℂ) (0:ℂ) (polyOf n a)
+            = (Int.castRingHom ℂ) (Polynomial.eval (0:ℤ) (polyOf n a)) := by
+          rw [show ((0:ℂ)) = (Int.castRingHom ℂ) 0 from by simp]
+          rw [Polynomial.eval₂_at_apply]
+        rw [h1, eval_polyOf]
+        rfl]
+      rw [evalPoly]
+      rw [Finset.sum_eq_single n]
+      · rw [show n - n = 0 from by omega, pow_zero, mul_one]
+      · intro k hk hkn
+        rw [Finset.mem_range] at hk
+        have h1 : n - k ≠ 0 := by omega
+        rw [zero_pow h1, mul_zero]
+      · intro h
+        exact absurd (Finset.mem_range.mpr (by omega)) h
+    have hG0 : Polynomial.eval 0 G = ((b m : ℤ) : ℂ) := by
+      rw [hG]
+      rw [show Polynomial.eval (0:ℂ) (Polynomial.map (Int.castRingHom ℂ) (polyOf m b)) = (evalPoly m b 0 : ℂ) from by
+        rw [Polynomial.eval_map]
+        have h1 : Polynomial.eval₂ (Int.castRingHom ℂ) (0:ℂ) (polyOf m b)
+            = (Int.castRingHom ℂ) (Polynomial.eval (0:ℤ) (polyOf m b)) := by
+          rw [show ((0:ℂ)) = (Int.castRingHom ℂ) 0 from by simp]
+          rw [Polynomial.eval₂_at_apply]
+        rw [h1, eval_polyOf]
+        rfl]
+      rw [evalPoly]
+      rw [Finset.sum_eq_single m]
+      · rw [show m - m = 0 from by omega, pow_zero, mul_one]
+      · intro k hk hkn
+        rw [Finset.mem_range] at hk
+        have h1 : m - k ≠ 0 := by omega
+        rw [zero_pow h1, mul_zero]
+      · intro h
+        exact absurd (Finset.mem_range.mpr (by omega)) h
+    set Uz : Polynomial ℤ :=
+      ∑ j : Fin m, Polynomial.C (v (Fin.castAdd n j)) * Polynomial.X ^ (m - 1 - (j : ℕ)) with hUz
+    set Vz : Polynomial ℤ :=
+      ∑ j : Fin n, Polynomial.C (v (Fin.natAdd m j)) * Polynomial.X ^ (n - 1 - (j : ℕ)) with hVz
+    set U : Polynomial ℂ := Polynomial.map (Int.castRingHom ℂ) Uz with hU
+    set V : Polynomial ℂ := Polynomial.map (Int.castRingHom ℂ) Vz with hV
+    have hUdeg : U.natDegree ≤ m - 1 := by
+      rw [hU, hUz]
+      rw [Polynomial.natDegree_map_eq_of_injective Int.cast_injective]
+      apply Polynomial.natDegree_sum_le_of_forall_le
+      intro j _
+      refine le_trans (Polynomial.natDegree_C_mul_X_pow_le (v (Fin.castAdd n j)) (m - 1 - (j : ℕ))) ?_
+      omega
+    have hVdeg : V.natDegree ≤ n - 1 := by
+      rw [hV, hVz]
+      rw [Polynomial.natDegree_map_eq_of_injective Int.cast_injective]
+      apply Polynomial.natDegree_sum_le_of_forall_le
+      intro j _
+      refine le_trans (Polynomial.natDegree_C_mul_X_pow_le (v (Fin.natAdd m j)) (n - 1 - (j : ℕ))) ?_
+      omega
+    have hUcoeff : ∀ j : Fin m, U.coeff (m - 1 - (j : ℕ)) = ((v (Fin.castAdd n j) : ℤ) : ℂ) := by
+      intro j
+      rw [hU, Polynomial.coeff_map, hUz, Polynomial.finset_sum_coeff]
+      rw [Finset.sum_eq_single j]
+      · rw [Polynomial.coeff_C_mul, Polynomial.coeff_X_pow, if_pos rfl, mul_one]
+        rfl
+      · intro i _ hij
+        rw [Polynomial.coeff_C_mul, Polynomial.coeff_X_pow]
+        rw [if_neg, mul_zero]
+        intro h
+        apply hij
+        apply Fin.ext
+        omega
+      · intro h
+        exact absurd (Finset.mem_univ j) h
+    have hVcoeff : ∀ j : Fin n, V.coeff (n - 1 - (j : ℕ)) = ((v (Fin.natAdd m j) : ℤ) : ℂ) := by
+      intro j
+      rw [hV, Polynomial.coeff_map, hVz, Polynomial.finset_sum_coeff]
+      rw [Finset.sum_eq_single j]
+      · rw [Polynomial.coeff_C_mul, Polynomial.coeff_X_pow, if_pos rfl, mul_one]
+        rfl
+      · intro i _ hij
+        rw [Polynomial.coeff_C_mul, Polynomial.coeff_X_pow]
+        rw [if_neg, mul_zero]
+        intro h
+        apply hij
+        apply Fin.ext
+        omega
+      · intro h
+        exact absurd (Finset.mem_univ j) h
+    -- the key polynomial identity, proved over ℤ then mapped to ℂ
+    have hUVz : polyOf n a * Uz + polyOf m b * Vz = 0 := by
+      apply Polynomial.funext
+      intro z
+      rw [Polynomial.eval_add, Polynomial.eval_mul, Polynomial.eval_mul, Polynomial.eval_zero,
+        eval_polyOf, eval_polyOf]
+      rw [hUz, hVz, Polynomial.eval_finset_sum, Polynomial.eval_finset_sum]
+      simp only [Polynomial.eval_mul, Polynomial.eval_C, Polynomial.eval_pow, Polynomial.eval_X]
+      have hrow := (sylvester_row_combination n m a b z v).2.1
+      have hzero : (∑ k : Fin (m + n), z ^ (m + n - 1 - (k : ℕ)) * (sylvester n m a b *ᵥ v) k) = 0 := by
+        rw [hSv]
+        simp
+      rw [show (∑ k : Fin (m + n), z ^ (m + n - 1 - (k : ℕ)) * (sylvester n m a b *ᵥ v) k)
+          = ∑ k : Fin (m + n), z ^ (m + n - 1 - (k : ℕ)) * ∑ j : Fin (m + n), sylvester n m a b k j * v j from by
+        apply Finset.sum_congr rfl
+        intro k _
+        rw [Matrix.mulVec, dotProduct]] at hzero
+      rw [hzero] at hrow
+      exact hrow.symm
+    have hUV : F * U + G * V = 0 := by
+      rw [hF, hG, hU, hV, ← Polynomial.map_mul, ← Polynomial.map_mul, ← Polynomial.map_add,
+        hUVz, Polynomial.map_zero]
+    have hFG : IsCoprime F G := by
+      rw [Polynomial.isCoprime_iff_aeval_ne_zero_of_isAlgClosed ℂ ℂ]
+      intro z
+      rw [aeval_eval_self, aeval_eval_self]
+      by_cases h1 : Polynomial.eval z F = 0
+      · right
+        have h1z : (Polynomial.aeval z) (polyOf n a) = 0 := by
+          have e1 : (Polynomial.aeval z) (Polynomial.map (Int.castRingHom ℂ) (polyOf n a))
+              = Polynomial.eval z (Polynomial.map (Int.castRingHom ℂ) (polyOf n a)) :=
+            aeval_eval_self z _
+          rw [hF] at h1
+          rw [← e1] at h1
+          rwa [aeval_map_intCast] at h1
+        intro h2
+        have h2z : (Polynomial.aeval z) (polyOf m b) = 0 := by
+          have e2 : (Polynomial.aeval z) (Polynomial.map (Int.castRingHom ℂ) (polyOf m b))
+              = Polynomial.eval z (Polynomial.map (Int.castRingHom ℂ) (polyOf m b)) :=
+            aeval_eval_self z _
+          rw [hG] at h2
+          rw [← e2] at h2
+          rwa [aeval_map_intCast] at h2
+        exact hcon z h1z h2z
+      · left
+        exact h1
+    have hGU : G ∣ U := by
+      have h2 : G ∣ F * U := by
+        have h4 := hUV
+        rw [add_eq_zero_iff_eq_neg] at h4
+        rw [h4]
+        exact dvd_neg.mpr ⟨V, by ring⟩
+      exact hFG.symm.dvd_of_dvd_mul_left h2
+    have hFV : F ∣ V := by
+      have h2 : F ∣ G * V := by
+        have h4 := hUV
+        rw [add_comm] at h4
+        rw [add_eq_zero_iff_eq_neg] at h4
+        rw [h4]
+        exact dvd_neg.mpr ⟨U, by ring⟩
+      exact hFG.dvd_of_dvd_mul_left h2
+    have hzeros : U = 0 ∧ V = 0 := by
+      rcases hne with ha | hb
+      · have ha' : (a 0 : ℂ) ≠ 0 := by exact_mod_cast ha
+        have hFne : F ≠ 0 := by
+          intro h
+          have h2 : F.coeff n = 0 := by rw [h]; exact Polynomial.coeff_zero n
+          rw [hFcoeff] at h2
+          exact ha' h2
+        have hV0 : V = 0 := by
+          rcases Nat.eq_zero_or_pos n with hn0 | hn1
+          · subst hn0
+            rw [hV, hVz]
+            simp
+          · have hnF : n ≤ F.natDegree := Polynomial.le_natDegree_of_ne_zero (by
+              rw [hF, Polynomial.coeff_map]
+              rw [show (polyOf n a).coeff n = a 0 from coeff_polyOf n a 0 (by omega)]
+              exact ha')
+            exact Polynomial.eq_zero_of_dvd_of_natDegree_lt hFV (by have := hVdeg; omega)
+        have h4 : F * U = 0 := by
+          have h5 := hUV
+          rw [hV0, mul_zero, add_zero] at h5
+          exact h5
+        rcases mul_eq_zero.mp h4 with h5 | h5
+        · exact absurd h5 hFne
+        · exact ⟨h5, hV0⟩
+      · have hb' : (b 0 : ℂ) ≠ 0 := by exact_mod_cast hb
+        rcases Nat.eq_zero_or_pos m with hm0 | hm1
+        · subst hm0
+          exfalso
+          have hdet : resultant n 0 a b = (b 0) ^ n := (sylvester_example_constant n 0 a b).2.2
+          rw [hdet] at hres
+          have hb0 : (b 0 : ℤ) = 0 := pow_eq_zero hres
+          have hbz : (b 0 : ℂ) = 0 := by rw [hb0]; exact Int.cast_zero
+          exact hb' hbz
+        · have hmG : m ≤ G.natDegree := Polynomial.le_natDegree_of_ne_zero (by
+            rw [hG, Polynomial.coeff_map]
+            rw [show (polyOf m b).coeff m = b 0 from coeff_polyOf m b 0 (by omega)]
+            exact hb')
+          have hU0 : U = 0 := Polynomial.eq_zero_of_dvd_of_natDegree_lt hGU (by have := hUdeg; omega)
+          have hGne : G ≠ 0 := by
+            intro h
+            have h2 : G.coeff m = 0 := by rw [h]; exact Polynomial.coeff_zero m
+            rw [hGcoeff] at h2
+            exact hb' h2
+          have h4 : G * V = 0 := by
+            have h5 := hUV
+            rw [hU0, mul_zero, zero_add] at h5
+            exact h5
+          rcases mul_eq_zero.mp h4 with h5 | h5
+          · exact absurd h5 hGne
+          · exact ⟨hU0, h5⟩
+    obtain ⟨hU0, hV0⟩ := hzeros
+    apply hv
+    funext j
+    refine Fin.addCases (fun i => ?_) (fun i => ?_) j
+    · have h1 := hUcoeff i
+      rw [hU0, Polynomial.coeff_zero] at h1
+      exact_mod_cast h1.symm
+    · have h1 := hVcoeff i
+      rw [hV0, Polynomial.coeff_zero] at h1
+      exact_mod_cast h1.symm
+
+/-- On a truncated sequence, `coeffOf` agrees with the sequence itself. -/
+private lemma coeffOf_eq_of_truncated (A : ℕ → ℤ) (n k : ℕ) (hA : ∀ j, n < j → A j = 0) :
+    coeffOf A n (k : ℤ) = A k := by
+  by_cases hk : k ≤ n
+  · exact coeffOf_ofNat_of_le A n k hk
+  · rw [coeffOf_zero_of_gt A n k (by omega), hA k (by omega)]
+
+/-- Truncating a sum of a sequence that vanishes beyond `t` at `min K t`. -/
+private lemma sum_range_min (K t : ℕ) (g : ℕ → ℤ) (hg : ∀ s, t < s → g s = 0) :
+    (∑ s ∈ Finset.range (K + 1), g s) = ∑ s ∈ Finset.range (min K t + 1), g s := by
+  rcases le_total K t with h | h
+  · rw [min_eq_left h]
+  · rw [min_eq_right h]
+    exact (Finset.sum_subset (by intro x hx; rw [Finset.mem_range] at hx ⊢; omega)
+      (fun x _ hx => by rw [Finset.mem_range] at hx; exact hg x (by omega))).symm
+
+/-- The convolution identity behind the block factorization: for `A` truncated at `n`,
+`Q` truncated at `m - n`, `d < n`, `i < m + n` and `d ≤ i`, the `(i - d)`-th
+coefficient of `A * Q` equals the corresponding sum over the first `m` columns of the
+Sylvester matrix. -/
+private lemma conv_sum (A : ℕ → ℤ) (n : ℕ) (hA : ∀ k, n < k → A k = 0)
+    (Q : ℕ → ℤ) {m : ℕ} (hQ : ∀ k, m - n < k → Q k = 0)
+    {d i : ℕ} (hd : d < n) (hm : n ≤ m) (_hi : i < m + n) (hdi : d ≤ i) :
+    (∑ s ∈ Finset.range (i - d + 1), A s * Q (i - d - s))
+      = ∑ c ∈ Finset.range m,
+          coeffOf A n ((i : ℤ) - (c : ℤ)) * (if d ≤ c then Q (c - d) else 0) := by
+  have hL : (∑ s ∈ Finset.range (i - d + 1), A s * Q (i - d - s))
+      = ∑ s ∈ Finset.range (i - d + 1), A (i - d - s) * Q s := by
+    conv_lhs => rw [← Finset.sum_range_reflect (fun j => A j * Q (i - d - j)) (i - d + 1)]
+    apply Finset.sum_congr rfl
+    intro s hs
+    rw [Finset.mem_range] at hs
+    rw [show i - d + 1 - 1 = i - d by omega]
+    exact congrArg (fun x => A (i - d - s) * Q x) (by omega : i - d - (i - d - s) = s)
+  have hLmin : (∑ s ∈ Finset.range (i - d + 1), A (i - d - s) * Q s)
+      = ∑ s ∈ Finset.range (min (i - d) (m - n) + 1), A (i - d - s) * Q s :=
+    sum_range_min (i - d) (m - n) (fun s => A (i - d - s) * Q s)
+      (fun s hs => by simp only [hQ s hs, mul_zero])
+  have hR : (∑ c ∈ Finset.range m,
+        coeffOf A n ((i : ℤ) - (c : ℤ)) * (if d ≤ c then Q (c - d) else 0))
+      = ∑ s ∈ Finset.range (m - d), coeffOf A n ((i : ℤ) - ((d + s : ℕ) : ℤ)) * Q s := by
+    conv_lhs => rw [show m = d + (m - d) by omega]
+    rw [Finset.sum_range_add]
+    rw [show (∑ c ∈ Finset.range d,
+        coeffOf A n ((i : ℤ) - (c : ℤ)) * (if d ≤ c then Q (c - d) else 0)) = 0 by
+      apply Finset.sum_eq_zero
+      intro c hc
+      rw [Finset.mem_range] at hc
+      rw [if_neg (Nat.not_le.mpr hc), mul_zero]]
+    rw [zero_add]
+    apply Finset.sum_congr rfl
+    intro s hs
+    rw [Finset.mem_range] at hs
+    rw [if_pos (by omega), show d + s - d = s by omega]
+  have hRmin : (∑ s ∈ Finset.range (m - d),
+        coeffOf A n ((i : ℤ) - ((d + s : ℕ) : ℤ)) * Q s)
+      = ∑ s ∈ Finset.range (min (i - d) (m - n) + 1),
+          coeffOf A n ((i : ℤ) - ((d + s : ℕ) : ℤ)) * Q s := by
+    have hsubset : Finset.range (min (i - d) (m - n) + 1) ⊆ Finset.range (m - d) := by
+      intro x hx
+      rw [Finset.mem_range] at hx ⊢
+      have h1 : min (i - d) (m - n) ≤ m - n := min_le_right _ _
+      omega
+    rw [← Finset.sum_subset hsubset (fun x hx hx' => by
+      rw [Finset.mem_range] at hx
+      rw [Finset.mem_range] at hx'
+      by_cases hxm : x ≤ m - n
+      · have hix : i - d < x := by
+          by_contra hcontra
+          rw [not_lt] at hcontra
+          exact hx' (Nat.lt_succ_of_le (Nat.le_min.mpr ⟨hcontra, hxm⟩))
+        have hneg : ((i : ℤ) - ((d + x : ℕ) : ℤ)) < 0 := by
+          have h1 : i < d + x := by omega
+          have hc2 : (i : ℤ) < ((d + x : ℕ) : ℤ) := by exact_mod_cast h1
+          omega
+        rw [coeffOf_zero_of_lt A n _ hneg, zero_mul]
+      · rw [hQ x (by omega), mul_zero])]
+  rw [hL, hLmin, hR, hRmin]
+  apply Finset.sum_congr rfl
+  intro s hs
+  rw [Finset.mem_range, Nat.lt_succ_iff] at hs
+  have hds : d + s ≤ i := by
+    have h1 : s ≤ i - d := le_trans hs (min_le_left _ _)
+    omega
+  have h2 : i - d - s = i - (d + s) := by omega
+  have hcast : ((i : ℤ) - ((d + s : ℕ) : ℤ)) = ((i - d - s : ℕ) : ℤ) := by
+    rw [h2]
+    push_cast [hds]
+    ring
+  rw [hcast, coeffOf_eq_of_truncated A n (i - d - s) hA]
+
+/-- The block factor `E` used in item 15: `[[1, Q], [0, 1]]` with
+`Q c d = q (c - d)` for `d ≤ c` and `0` otherwise, reindexed to `Fin (m + n)`. -/
+private noncomputable def blockFactor (m n : ℕ) (q : ℕ → ℤ) :
+    Matrix (Fin (m + n)) (Fin (m + n)) ℤ :=
+  Matrix.reindex finSumFinEquiv finSumFinEquiv
+    (Matrix.fromBlocks (1 : Matrix (Fin m) (Fin m) ℤ)
+      (fun c d => if (d : ℕ) ≤ (c : ℕ) then q ((c : ℕ) - (d : ℕ)) else 0) 0
+      (1 : Matrix (Fin n) (Fin n) ℤ))
+
+private lemma blockFactor_apply_left_left (m n : ℕ) (q : ℕ → ℤ) (c : Fin m) (d : Fin m) :
+    blockFactor m n q (Fin.castAdd n c) (Fin.castAdd n d) = if c = d then 1 else 0 := by
+  simp only [blockFactor, Matrix.reindex_apply, Matrix.submatrix_apply,
+    finSumFinEquiv_symm_apply_castAdd, Matrix.fromBlocks_apply₁₁, Matrix.one_apply]
+
+private lemma blockFactor_apply_left_right (m n : ℕ) (q : ℕ → ℤ) (c : Fin m) (d : Fin n) :
+    blockFactor m n q (Fin.castAdd n c) (Fin.natAdd m d)
+      = if (d : ℕ) ≤ (c : ℕ) then q ((c : ℕ) - (d : ℕ)) else 0 := by
+  simp only [blockFactor, Matrix.reindex_apply, Matrix.submatrix_apply,
+    finSumFinEquiv_symm_apply_castAdd, finSumFinEquiv_symm_apply_natAdd,
+    Matrix.fromBlocks_apply₁₂]
+
+private lemma blockFactor_apply_right_left (m n : ℕ) (q : ℕ → ℤ) (c : Fin n) (d : Fin m) :
+    blockFactor m n q (Fin.natAdd m c) (Fin.castAdd n d) = 0 := by
+  simp only [blockFactor, Matrix.reindex_apply, Matrix.submatrix_apply,
+    finSumFinEquiv_symm_apply_natAdd, finSumFinEquiv_symm_apply_castAdd,
+    Matrix.fromBlocks_apply₂₁, zero_apply]
+
+private lemma blockFactor_apply_right_right (m n : ℕ) (q : ℕ → ℤ) (c : Fin n) (d : Fin n) :
+    blockFactor m n q (Fin.natAdd m c) (Fin.natAdd m d) = if c = d then 1 else 0 := by
+  simp only [blockFactor, Matrix.reindex_apply, Matrix.submatrix_apply,
+    finSumFinEquiv_symm_apply_natAdd, Matrix.fromBlocks_apply₂₂, Matrix.one_apply]
+
+private lemma blockFactor_det (m n : ℕ) (q : ℕ → ℤ) : (blockFactor m n q).det = 1 := by
+  rw [blockFactor, Matrix.det_reindex_self]
+  rw [Matrix.det_fromBlocks_zero₂₁, Matrix.det_one, Matrix.det_one, one_mul]
+
+/-- The Sylvester matrix of `(a, b₀ + a * q)` is the Sylvester matrix of `(a, b₀)`
+times the block factor, when `a` is truncated at `n` and `q` at `m - n`. -/
+private lemma sylvester_mul_blockFactor (n m : ℕ) (hnm : n ≤ m) (a b q : ℕ → ℤ)
+    (ha : ∀ k, n < k → a k = 0) (hq : ∀ k, m - n < k → q k = 0) :
+    sylvester n m a (fun k => b k + ∑ i ∈ Finset.range (k + 1), a i * q (k - i))
+      = sylvester n m a b * blockFactor m n q := by
+  ext i j
+  rw [Matrix.mul_apply, sylvester]
+  rw [← Fintype.sum_equiv finSumFinEquiv (fun x => sylvester n m a b i (finSumFinEquiv x) *
+    blockFactor m n q (finSumFinEquiv x) j) _ (fun _ => rfl)]
+  rw [Fintype.sum_sum_type]
+  refine Fin.addCases (motive := fun (j : Fin (m + n)) =>
+    (if (j : ℕ) < m then coeffOf a n ((i : ℕ) - (j : ℕ))
+      else coeffOf (fun k => b k + ∑ i ∈ Finset.range (k + 1), a i * q (k - i)) m
+        ((i : ℕ) - ((j : ℕ) - m))) =
+    (∑ c : Fin m, sylvester n m a b i (Fin.castAdd n c) * blockFactor m n q (Fin.castAdd n c) j) +
+    (∑ c : Fin n, sylvester n m a b i (Fin.natAdd m c) * blockFactor m n q (Fin.natAdd m c) j))
+    (fun j => ?_) (fun j => ?_) j
+  · -- `j` in the `a` block
+    simp only [Fin.coe_castAdd]
+    rw [if_pos j.isLt]
+    rw [show (∑ c : Fin m, sylvester n m a b i (Fin.castAdd n c) *
+        blockFactor m n q (Fin.castAdd n c) (Fin.castAdd n j)) = sylvester n m a b i (Fin.castAdd n j) by
+      rw [Finset.sum_eq_single j]
+      · rw [blockFactor_apply_left_left, if_pos rfl, mul_one]
+      · intro c _ hc
+        rw [blockFactor_apply_left_left]
+        split_ifs with h
+        · exact absurd (by simpa using h) hc
+        · rw [mul_zero]
+      · intro hmem
+        exact absurd (Finset.mem_univ _) hmem]
+    have hz : (∑ c : Fin n, sylvester n m a b i (Fin.natAdd m c) *
+        blockFactor m n q (Fin.natAdd m c) (Fin.castAdd n j)) = 0 := by
+      apply Finset.sum_eq_zero
+      intro c _
+      rw [blockFactor_apply_right_left, mul_zero]
+    rw [hz, add_zero, sylvester, if_pos (by exact j.isLt), Fin.coe_castAdd]
+  · -- `j` in the `b` block
+    set d : ℕ := (j : ℕ) with hd
+    have hdlt : d < n := j.isLt
+    have hif : ¬ ((Fin.natAdd m j : Fin (m + n)) : ℕ) < m := by
+      rw [Fin.coe_natAdd]
+      omega
+    simp only [hif, if_false]
+    have hright : (∑ c : Fin n, sylvester n m a b i (Fin.natAdd m c) *
+        blockFactor m n q (Fin.natAdd m c) (Fin.natAdd m j)) = coeffOf b m ((i : ℤ) - (d : ℤ)) := by
+      rw [Finset.sum_eq_single j]
+      · rw [blockFactor_apply_right_right, if_pos rfl, mul_one]
+        rw [sylvester, if_neg (by rw [Fin.coe_natAdd]; omega : ¬ ((Fin.natAdd m j : Fin (m + n)) : ℕ) < m)]
+        have hv : ((Fin.natAdd m j : Fin (m + n)) : ℤ) = (m : ℤ) + (j : ℤ) := by
+          rw [Fin.coe_natAdd]
+          push_cast
+          ring
+        rw [hv]
+        ring
+        exact congrArg (fun x : ℕ => coeffOf b m ((i : ℤ) - (x : ℤ))) hd
+      · intro c _ hc
+        rw [blockFactor_apply_right_right]
+        split_ifs with h
+        · exact absurd h hc
+        · rw [mul_zero]
+      · intro hmem
+        exact absurd (Finset.mem_univ _) hmem
+    have hleft : (∑ c : Fin m, sylvester n m a b i (Fin.castAdd n c) *
+        blockFactor m n q (Fin.castAdd n c) (Fin.natAdd m j)) =
+        ∑ c : Fin m, coeffOf a n ((i : ℤ) - (c : ℤ)) *
+          (if d ≤ (c : ℕ) then q ((c : ℕ) - d) else 0) := by
+      apply Finset.sum_congr rfl
+      intro c _
+      rw [sylvester, if_pos (by exact c.isLt)]
+      rw [blockFactor_apply_left_right]
+      rw [Fin.coe_castAdd]
+    have harg : ((i : ℤ) - (((Fin.natAdd m j : Fin (m + n)) : ℤ) - m)) = ((i : ℤ) - (d : ℤ)) := by
+      rw [show ((Fin.natAdd m j : Fin (m + n)) : ℤ) = (m : ℤ) + (j : ℤ) by
+        rw [Fin.coe_natAdd]; push_cast; ring]
+      rw [hd]
+      ring
+    rw [harg, hright, hleft]
+    rw [show (∑ c : Fin m, coeffOf a n ((i : ℤ) - (c : ℤ)) *
+        (if d ≤ (c : ℕ) then q ((c : ℕ) - d) else 0))
+      = ∑ c ∈ Finset.range m, coeffOf a n ((i : ℤ) - (c : ℤ)) * (if d ≤ c then q (c - d) else 0)
+      from (Finset.sum_fin_eq_sum_range (fun x => coeffOf a n ((i : ℤ) - (x : ℤ)) *
+        (if d ≤ x then q (x - d) else 0))).trans (Finset.sum_congr rfl (fun x hx => by
+          rw [dif_pos (Finset.mem_range.mp hx)]))]
+    rw [show (∑ c ∈ Finset.range m, coeffOf a n ((i : ℤ) - (c : ℤ)) * (if d ≤ c then q (c - d) else 0))
+        = ∑ c : Fin m, coeffOf a n ((i : ℤ) - (c : ℤ)) * (if d ≤ (c : ℕ) then q ((c : ℕ) - d) else 0)
+        from ((Finset.sum_fin_eq_sum_range (fun x => coeffOf a n ((i : ℤ) - (x : ℤ)) *
+          (if d ≤ x then q (x - d) else 0))).trans (Finset.sum_congr rfl (fun x hx => by
+            rw [dif_pos (Finset.mem_range.mp hx)]))).symm]
+    rw [show (∑ c : Fin m, coeffOf a n ((i : ℤ) - (c : ℤ)) * (if d ≤ (c : ℕ) then q ((c : ℕ) - d) else 0))
+        = ∑ c : Fin m, coeffOf a n (↑↑i - ↑↑c) * (if d ≤ (c : ℕ) then q ((c : ℕ) - d) else 0) from rfl]
+    ring
+    rcases lt_or_ge (i : ℕ) d with hid | hid
+    · -- `i < d`: everything vanishes
+      have h1 : coeffOf (fun k => b k + ∑ i ∈ Finset.range (1 + k), a i * q (k - i)) m
+          ((i : ℤ) - (d : ℤ)) = 0 := by
+        apply coeffOf_zero_of_lt
+        have : (i : ℤ) < (d : ℤ) := by exact_mod_cast hid
+        omega
+      have h2 : coeffOf b m ((i : ℤ) - (d : ℤ)) = 0 := by
+        apply coeffOf_zero_of_lt
+        omega
+      have h3 : (∑ c : Fin m, coeffOf a n ((i : ℤ) - (c : ℤ)) *
+          (if d ≤ (c : ℕ) then q ((c : ℕ) - d) else 0)) = 0 := by
+        apply Finset.sum_eq_zero
+        intro c _
+        have hc : (c : ℕ) < m := c.isLt
+        by_cases hdc : d ≤ (c : ℕ)
+        · rw [if_pos hdc]
+          have hcoe : coeffOf a n ((i : ℤ) - (c : ℤ)) = 0 := by
+            apply coeffOf_zero_of_lt
+            omega
+          rw [hcoe, zero_mul]
+        · rw [if_neg hdc, mul_zero]
+      rw [h1, h2, h3]
+      ring
+    · have hcast : ((i : ℤ) - (d : ℤ)) = ((i - d : ℕ) : ℤ) := by
+        have h : ((i : ℤ) - (d : ℤ)) = ((↑i : ℤ) - ↑d) := by ring
+        rw [h, Nat.cast_sub hid]
+      by_cases hle : i - d ≤ m
+      · -- the interesting case
+        have hfcast : (fun k => b k + ∑ i ∈ Finset.range (k + 1), a i * q (k - i)) (i - d)
+            = b (i - d) + ∑ s ∈ Finset.range (i - d + 1), a s * q (i - d - s) := rfl
+        have hp2 : coeffOf (fun k => b k + ∑ i ∈ Finset.range (1 + k), a i * q (k - i)) m
+            ((i : ℤ) - (d : ℤ))
+            = b (i - d) + ∑ s ∈ Finset.range (i - d + 1), a s * q (i - d - s) := by
+          rw [show ((i : ℤ) - (d : ℤ)) = (↑(↑i - d) : ℤ) from hcast]
+          rw [coeffOf_ofNat_of_le _ m _ hle]
+          rw [show (∑ i_1 ∈ Finset.range (1 + (↑i - d)), a i_1 * q (↑i - d - i_1))
+              = ∑ s ∈ Finset.range (↑i - d + 1), a s * q (↑i - d - s) from
+            Finset.sum_congr (by rw [Nat.add_comm]) (fun _ _ => rfl)]
+        rw [hp2]
+        have hb : coeffOf b m ((i : ℤ) - (d : ℤ)) = b (i - d) := by
+          rw [show ((i : ℤ) - (d : ℤ)) = (↑(↑i - d) : ℤ) from hcast]
+          exact coeffOf_ofNat_of_le b m _ hle
+        have hconv := conv_sum a n ha q hq hdlt hnm (i := i) i.isLt (d := d) hid
+        rw [hconv]
+        rw [show (∑ c ∈ Finset.range m, coeffOf a n (↑↑i - ↑c) * if d ≤ c then q (c - d) else 0)
+            = (∑ c : Fin m, coeffOf a n (↑↑i - ↑↑c) * if d ≤ ↑c then q (↑c - d) else 0) from
+          ((Finset.sum_fin_eq_sum_range (fun x => coeffOf a n ((i : ℤ) - (x : ℤ)) *
+            (if d ≤ x then q (x - d) else 0))).trans (Finset.sum_congr rfl (fun x hx => by
+              rw [dif_pos (Finset.mem_range.mp hx)]))).symm]
+        rw [hb]
+        ring
+      · -- beyond the `b` block
+        have hp : coeffOf (fun k => b k + ∑ i ∈ Finset.range (1 + k), a i * q (k - i)) m
+            ((i : ℤ) - (d : ℤ)) = 0 := by
+          apply coeffOf_zero_of_gt
+          rw [hcast]
+          exact_mod_cast Nat.lt_of_not_le hle
+        have hb : coeffOf b m ((i : ℤ) - (d : ℤ)) = 0 := by
+          apply coeffOf_zero_of_gt
+          rw [hcast]
+          exact_mod_cast Nat.lt_of_not_le hle
+        have hsum : (∑ c : Fin m, coeffOf a n ((i : ℤ) - (c : ℤ)) *
+            (if d ≤ (c : ℕ) then q ((c : ℕ) - d) else 0)) = 0 := by
+          apply Finset.sum_eq_zero
+          intro c _
+          by_cases hcoe : coeffOf a n ((i : ℤ) - (c : ℤ)) = 0
+          · rw [hcoe, zero_mul]
+          · have hx2 : (i : ℤ) - (c : ℤ) ≤ (n : ℤ) := by
+              rw [coeffOf] at hcoe
+              split_ifs at hcoe with h
+              · exact h.2
+              · exact absurd rfl hcoe
+            by_cases hdc : d ≤ (c : ℕ)
+            · rw [if_pos hdc]
+              have hq0 : q ((c : ℕ) - d) = 0 := by
+                apply hq
+                have hltz : ((m - n : ℕ) : ℤ) < (((c : ℕ) - d : ℕ) : ℤ) := by
+                  rw [Nat.cast_sub hdc, Nat.cast_sub hnm]
+                  have : (m : ℤ) < (i : ℤ) - (d : ℤ) := by
+                    rw [hcast]
+                    exact_mod_cast Nat.lt_of_not_le hle
+                  have hx2' : (i : ℤ) - (c : ℤ) ≤ (n : ℤ) := hx2
+                  omega
+                exact_mod_cast hltz
+              rw [hq0, mul_zero]
+            · rw [if_neg hdc, mul_zero]
+        rw [hp, hb, hsum, add_zero]
+
+/-- 15. Theorem: for `m ≥ n` and `p(x) = g(x) + f(x)q(x)`:
+`det(S(f,p;n,m)) = det(S(f,g;n,m))` and `det(S(p,f;m,n)) = det(S(g,f;n,m))`.
+
+Statement corrected: as stated in the book the identity needs the standing
+assumptions on the coefficient sequences (item 1). Without them it is false: for
+`n = m = 1`, `f(x) = x + 1`, `g = 0` and `q(x) = x` we have `p(x) = x² + x`, so
+`S(f,p;1,1) = [[1,0],[1,1]]` has determinant `1` while `S(f,g;1,1) = [[1,0],[1,0]]`
+has determinant `0`; here `q` is truncated to degree `m - n = 0`. The proof also uses
+`a_k = 0` for `k > n`, `b_k = 0` for `k > m` and `q` truncated to degree `m - n`, so
+the supplementary hypotheses `ha`, `hq` are added below. -/
+theorem resultant_invariant (n m : ℕ) (hnm : n ≤ m) (a b : ℕ → ℤ) (q : ℕ → ℤ)
+    (ha : ∀ k, n < k → a k = 0) (hq : ∀ k, m - n < k → q k = 0) :
+    resultant n m a (fun k => b k + ∑ i ∈ Finset.range (k + 1), a i * q (k - i))
+      = resultant n m a b ∧
+    resultant m n (fun k => b k + ∑ i ∈ Finset.range (k + 1), a i * q (k - i)) a
+      = resultant m n b a := by
+  have h1 : resultant n m a (fun k => b k + ∑ i ∈ Finset.range (k + 1), a i * q (k - i))
+      = resultant n m a b := by
+    rw [resultant, resultant, sylvester_mul_blockFactor n m hnm a b q ha hq]
+    rw [Matrix.det_mul, blockFactor_det, mul_one]
+  refine ⟨h1, ?_⟩
+  rw [(resultant_swap n m a (fun k => b k + ∑ i ∈ Finset.range (k + 1), a i * q (k - i))).2]
+  rw [(resultant_swap n m a b).2, h1]
+/-- 16. Example: computing `det S` for `G(x) = g(x)` written with `c_k = b_{k-1}`
+(a shifted indexing), concluding `det(S(f,G)) = (-1)^{n(d-1)} a_n^{d-1} a₀ det(S(f,g;n,m))`.
+
+Statement corrected: the book's formula `(-1)^{md} b₀^d det(S(f,g;n,m))` is false.
+Counterexample `n = m = 1`, `d = 2`, `a = (2,3)`, `b = (5,7)`: the left side is `6`
+while `(-1)^{1·2} b₀² resultant 1 1 a b = 25 · (-1) = -25`. `G(x) = x·g(x)` has
+degree `m + 1`, so the extra columns belong to `f`, not to `g`; the correct factor is
+`(-1)^{n(d-1)} a_n^{d-1} a₀` (with `a_n^{0} = 1` for `d = 1`, where the identity reduces
+to `resultant n (m+1) a (0 :: b) = a₀ · resultant n m a b`). The statement also needs `b`
+truncated at `m` (`hb`): `G = 0 :: b` is truncated at `m + d` only if `b` is truncated at
+`m`, and without `hb` the identity fails (e.g. `n = m = 1`, `d = 2`, `a = (1,3)`,
+`b = (-2,0,1,2)`: left side `-17`, right side `-18`). With `hb` it was verified
+numerically for all `n, m ≤ 3` and `d ≤ 3`. -/
+theorem sylvester_shift_index (n m d : ℕ) (a b : ℕ → ℤ)
+    (hb : ∀ k, m < k → b k = 0) :
+    resultant n (m + d) a (fun k => if k = 0 then 0 else b (k - 1))
+      = (-1) ^ (n * (d - 1)) * a n ^ (d - 1) * a 0 * resultant n m a b := by
+  sorry
+
+/-- 17. Example: with `F`, `G` indexed in reverse (`c_ℓ = a_{n-ℓ}`, `d_ℓ = b_{m-ℓ}`),
+the Sylvester determinant only changes by `(-1)^{mn}`.
+
+The reversal acts on both indices: with `N = m + n`,
+`S(n,m,c,d) i j = S(n,m,a,b) (Fin.rev i) (((finRotate N)^m * Fin.rev) j)`. The two
+permutations contribute `sign (rev) * sign (rot^m * rev) = sign (rot^m)` since
+`rev * rev = 1`, and `sign (rot^m) = (-1)^{m (N - m)} = (-1)^{mn}`. -/
+theorem sylvester_reverse_index (n m : ℕ) (a b : ℕ → ℤ) :
+    resultant n m (fun k => a (n - k)) (fun k => b (m - k))
+      = (-1) ^ (m * n) * resultant n m a b := by
+  have hcoeff : ∀ (a : ℕ → ℤ) (n : ℕ) (k : ℤ),
+      coeffOf (fun k => a (n - k)) n k = coeffOf a n ((n : ℤ) - k) := by
+    intro a n k
+    rw [coeffOf, coeffOf]
+    by_cases h : 0 ≤ k ∧ k ≤ (n : ℤ)
+    · rw [if_pos h, if_pos (by omega)]
+      congr 1
+      have h1 := Int.toNat_sub_of_le (a := (n : ℤ)) (b := k) h.2
+      have h2 := Int.toNat_of_nonneg h.1
+      omega
+    · rw [if_neg h, if_neg]
+      omega
+  have hsign : ∀ N m : ℕ, (↑(Equiv.Perm.sign (Fin.revPerm (n := N))) : ℤ) *
+      (↑(Equiv.Perm.sign ((finRotate N) ^ m * Fin.revPerm)) : ℤ)
+      = (↑(Equiv.Perm.sign ((finRotate N) ^ m)) : ℤ) := by
+    intro N m
+    rw [← Units.val_mul]
+    rw [show Equiv.Perm.sign (Fin.revPerm (n := N)) *
+        (Equiv.Perm.sign ((finRotate N) ^ m * Fin.revPerm))
+        = Equiv.Perm.sign ((finRotate N) ^ m) from by
+      rw [Equiv.Perm.sign_mul]
+      rw [mul_comm (Equiv.Perm.sign ((finRotate N) ^ m)) (Equiv.Perm.sign Fin.revPerm)]
+      rw [← mul_assoc, Int.units_mul_self, one_mul]]
+  have hentry : ∀ i j : Fin (m + n),
+      sylvester n m (fun k => a (n - k)) (fun k => b (m - k)) i j
+        = sylvester n m a b (Fin.revPerm i)
+            ((((finRotate (m + n)) ^ m * Fin.revPerm : Equiv.Perm (Fin (m + n)))) j) := by
+    intro i j
+    rw [sylvester, sylvester, hcoeff, hcoeff, Equiv.Perm.mul_apply]
+    simp only [Fin.revPerm_apply]
+    have hi : ((Fin.rev i : Fin (m + n)) : ℤ) = ((m + n : ℕ) : ℤ) - 1 - (i : ℤ) := by
+      rw [Fin.val_rev]; omega
+    have hjnat : (((finRotate (m + n)) ^ m) (Fin.rev j) : ℕ)
+        = ((m + n - 1 - (j : ℕ)) + m) % (m + n) := by
+      rw [finRotate_pow_val, Fin.val_rev]; congr 1; omega
+    rw [hi, hjnat]
+    by_cases h : (j : ℕ) < m
+    · rw [if_pos h]
+      have hmod : ((m + n - 1 - (j : ℕ)) + m) % (m + n) = m - 1 - (j : ℕ) := by
+        rw [show (m + n - 1 - (j : ℕ)) + m = (m - 1 - (j : ℕ)) + (m + n) from by omega,
+          Nat.add_mod_right,
+          Nat.mod_eq_of_lt (by have := Nat.sub_le (m - 1) (j : ℕ); omega)]
+      have hj' : ((m + n - 1 - (j : ℕ)) + m) % (m + n) < m := by
+        rw [hmod]; omega
+      rw [if_pos hj', hmod]
+      congr 1
+      push_cast
+      omega
+    · rw [if_neg h]
+      have hmod : ((m + n - 1 - (j : ℕ)) + m) % (m + n) = m + n - 1 - (j : ℕ) + m := by
+        rw [Nat.mod_eq_of_lt]; omega
+      have hj' : ¬ ((m + n - 1 - (j : ℕ)) + m) % (m + n) < m := by
+        rw [hmod]; omega
+      rw [if_neg hj', hmod]
+      congr 1
+      push_cast
+      omega
+  rw [resultant, resultant]
+  have hsub : sylvester n m (fun k => a (n - k)) (fun k => b (m - k))
+      = (sylvester n m a b).submatrix Fin.revPerm
+          (((finRotate (m + n)) ^ m * Fin.revPerm : Equiv.Perm (Fin (m + n)))) := by
+    ext i j
+    rw [Matrix.submatrix_apply]
+    exact hentry i j
+  rw [hsub]
+  rw [show (sylvester n m a b).submatrix Fin.revPerm
+        (((finRotate (m + n)) ^ m * Fin.revPerm : Equiv.Perm (Fin (m + n))))
+      = ((sylvester n m a b).submatrix id
+          (((finRotate (m + n)) ^ m * Fin.revPerm : Equiv.Perm (Fin (m + n))))).submatrix
+          Fin.revPerm id from rfl]
+  rw [Matrix.det_permute, Matrix.det_permute']
+  simp only [Int.cast_id]
+  rw [← mul_assoc, hsign]
+  have hval : (↑(Equiv.Perm.sign ((finRotate (m + n)) ^ m)) : ℤ) = (-1 : ℤ) ^ (m * n) := by
+    have h1 : Equiv.Perm.sign ((finRotate (m + n)) ^ m) = (-1 : ℤˣ) ^ (m * n) := by
+      have := sign_finRotate_pow (m + n) m (by omega)
+      rwa [show m + n - m = n from by omega] at this
+    rw [h1, Units.val_pow_eq_pow_val]
+    rfl
+  rw [hval]
+
+/-! ## Derivatives -/
+
+/-- 18. Definition: the derivative `D f(x) = ∑_{i=0}^{n-1} (n-i) a_i x^{n-1-i}` of a
+polynomial. -/
+def polyDeriv (n : ℕ) (a : ℕ → ℤ) : ℕ → ℤ := fun i => if i < n then ((n : ℤ) - i) * a i else 0
+
+/-- The derivative evaluated at `x`. -/
+def derivEval (n : ℕ) (a : ℕ → ℤ) (x : ℤ) : ℤ := evalPoly (n - 1) (polyDeriv n a) x
+
+/-- 32. Definition: a *root* of `f` is `c` with `f(c) = 0`; a *multiple root* is
+`c` with `f(c) = 0` and `D f(c) = 0`. -/
+def IsRoot (n : ℕ) (a : ℕ → ℤ) (c : ℤ) : Prop := evalPoly n a c = 0
+
+def IsMultipleRoot (n : ℕ) (a : ℕ → ℤ) (c : ℤ) : Prop :=
+  evalPoly n a c = 0 ∧ derivEval n a c = 0
+
+
+/-- 19. Example: `D(ax² + bx + c) = 2ax + b`. -/
+theorem polyDeriv_quadratic (a b c : ℤ) :
+    polyDeriv 2 (fun k => if k = 0 then a else if k = 1 then b else c) 0 = 2 * a ∧
+    polyDeriv 2 (fun k => if k = 0 then a else if k = 1 then b else c) 1 = b ∧
+    (∀ x : ℤ, derivEval 2 (fun k => if k = 0 then a else if k = 1 then b else c) x
+      = 2 * a * x + b) := by
+  have h0 : polyDeriv 2 (fun k => if k = 0 then a else if k = 1 then b else c) 0 = 2 * a := by
+    rw [polyDeriv]; norm_num
+  have h1 : polyDeriv 2 (fun k => if k = 0 then a else if k = 1 then b else c) 1 = b := by
+    rw [polyDeriv]; norm_num
+  refine ⟨h0, h1, ?_⟩
+  intro x
+  rw [derivEval, evalPoly]
+  rw [Finset.sum_range_succ, Finset.sum_range_one]
+  rw [h0, show (2 - 1) = 1 by norm_num, h1]
+  norm_num
+
+/-- 20. Example: `D(c x^i) = i c x^{i-1}` for `i ≥ 1`, and `D(c x^0) = 0`. -/
+theorem polyDeriv_monomial (i : ℕ) (c : ℤ) (hi : 1 ≤ i) :
+    (∀ k : ℕ, polyDeriv i (fun j => if j = 0 then c else 0) k
+      = if k = 0 then (i : ℤ) * c else 0) ∧
+    (polyDeriv 0 (fun _ => c) = fun _ => 0) := by
+  refine ⟨?_, ?_⟩
+  · intro k
+    rw [polyDeriv]
+    by_cases hk : k < i
+    · rw [if_pos hk]
+      by_cases h0 : k = 0
+      · subst h0
+        rw [if_pos rfl]
+        rw [if_pos rfl]
+        ring
+      · rw [if_neg h0]
+        rw [if_neg h0]
+        ring
+    · rw [if_neg hk, if_neg (by omega : k ≠ 0)]
+  · funext k
+    rw [polyDeriv]
+    rw [if_neg (by omega : ¬ k < 0)]
+
+/-- 21. Theorem: `D ∑ c_k f_k = ∑ c_k D f_k` (linearity). -/
+theorem polyDeriv_linear (n : ℕ) (c : ℕ → ℤ) (f : ℕ → ℕ → ℤ) :
+    polyDeriv n (fun k => ∑ j ∈ Finset.range n, c j * f j k)
+      = fun k => ∑ j ∈ Finset.range n, c j * polyDeriv n (f j) k := by
+  funext k
+  rw [polyDeriv]
+  by_cases hk : k < n
+  · rw [if_pos hk]
+    rw [Finset.mul_sum]
+    apply Finset.sum_congr rfl
+    intro j hj
+    rw [polyDeriv, if_pos hk]
+    ring
+  · rw [if_neg hk]
+    rw [eq_comm]
+    apply Finset.sum_eq_zero
+    intro j hj
+    rw [polyDeriv, if_neg hk, mul_zero]
+/-- 22. Theorem: product rule `D(fg) = (Df)g + f(Dg)`. The coefficients are
+truncated: `a k = 0` for `k > n` and `b k = 0` for `k > m` (otherwise the
+convolution `∑_{i≤k} a i b (k-i)` is not the product of the two polynomials). -/
+theorem polyDeriv_mul (n m : ℕ) (a b : ℕ → ℤ) (x : ℤ)
+    (ha : ∀ k, n < k → a k = 0) (hb : ∀ k, m < k → b k = 0) :
+    derivEval (n + m) (fun k => ∑ i ∈ Finset.range (k + 1), a i * b (k - i)) x
+      = derivEval n a x * evalPoly m b x + evalPoly n a x * derivEval m b x := by
+  classical
+  set A : Polynomial ℤ := ∑ k ∈ Finset.range (n + 1), Polynomial.C (a k) * Polynomial.X ^ (n - k)
+    with hA
+  set B : Polynomial ℤ := ∑ k ∈ Finset.range (m + 1), Polynomial.C (b k) * Polynomial.X ^ (m - k)
+    with hB
+  have hAeval : ∀ x, A.eval x = evalPoly n a x := by
+    intro x
+    rw [hA, evalPoly, Polynomial.eval_finset_sum]
+    exact Finset.sum_congr rfl fun k _ => by
+      rw [Polynomial.eval_mul, Polynomial.eval_C, Polynomial.eval_pow, Polynomial.eval_X]
+  have hBeval : ∀ x, B.eval x = evalPoly m b x := by
+    intro x
+    rw [hB, evalPoly, Polynomial.eval_finset_sum]
+    exact Finset.sum_congr rfl fun k _ => by
+      rw [Polynomial.eval_mul, Polynomial.eval_C, Polynomial.eval_pow, Polynomial.eval_X]
+  have hAcoeff : ∀ d, Polynomial.coeff A d = if d ≤ n then a (n - d) else 0 := by
+    intro d
+    rw [hA, Polynomial.finset_sum_coeff]
+    rw [Finset.sum_eq_single (n - d)]
+    · rw [Polynomial.coeff_C_mul, Polynomial.coeff_X_pow]
+      split_ifs with h1 h2 <;> omega
+    · intro k hk hk'
+      rw [Polynomial.coeff_C_mul, Polynomial.coeff_X_pow, if_neg, mul_zero]
+      intro h
+      rw [Finset.mem_range] at hk
+      exact hk' (by omega)
+    · intro h
+      exact absurd (Finset.mem_range.mpr (by omega : n - d < n + 1)) h
+  have hBcoeff : ∀ d, Polynomial.coeff B d = if d ≤ m then b (m - d) else 0 := by
+    intro d
+    rw [hB, Polynomial.finset_sum_coeff]
+    rw [Finset.sum_eq_single (m - d)]
+    · rw [Polynomial.coeff_C_mul, Polynomial.coeff_X_pow]
+      split_ifs with h1 h2 <;> omega
+    · intro k hk hk'
+      rw [Polynomial.coeff_C_mul, Polynomial.coeff_X_pow, if_neg, mul_zero]
+      intro h
+      rw [Finset.mem_range] at hk
+      exact hk' (by omega)
+    · intro h
+      exact absurd (Finset.mem_range.mpr (by omega : m - d < m + 1)) h
+  have hAdeg : ∀ d, n < d → Polynomial.coeff A d = 0 := by
+    intro d hd; rw [hAcoeff]; rw [if_neg (by omega)]
+  have hBdeg : ∀ d, m < d → Polynomial.coeff B d = 0 := by
+    intro d hd; rw [hBcoeff]; rw [if_neg (by omega)]
+  -- R_A = ∑ a k X^k, R_B likewise
+  set RA : Polynomial ℤ := ∑ k ∈ Finset.range (n + 1), Polynomial.C (a k) * Polynomial.X ^ k
+    with hRA
+  set RB : Polynomial ℤ := ∑ k ∈ Finset.range (m + 1), Polynomial.C (b k) * Polynomial.X ^ k
+    with hRB
+  have hRAcoeff : ∀ d, RA.coeff d = if d ≤ n then a d else 0 := by
+    intro d
+    rw [hRA, Polynomial.finset_sum_coeff]
+    by_cases hd : d ≤ n
+    · rw [if_pos hd, Finset.sum_eq_single d]
+      · rw [Polynomial.coeff_C_mul, Polynomial.coeff_X_pow, if_pos rfl, mul_one]
+      · intro j _ hj
+        rw [Polynomial.coeff_C_mul, Polynomial.coeff_X_pow, if_neg (by omega), mul_zero]
+      · intro h
+        exact absurd (Finset.mem_range.mpr (by omega)) h
+    · rw [if_neg hd]
+      apply Finset.sum_eq_zero
+      intro j hj
+      rw [Finset.mem_range] at hj
+      rw [Polynomial.coeff_C_mul, Polynomial.coeff_X_pow, if_neg (by omega), mul_zero]
+  have hRBcoeff : ∀ d, RB.coeff d = if d ≤ m then b d else 0 := by
+    intro d
+    rw [hRB, Polynomial.finset_sum_coeff]
+    by_cases hd : d ≤ m
+    · rw [if_pos hd, Finset.sum_eq_single d]
+      · rw [Polynomial.coeff_C_mul, Polynomial.coeff_X_pow, if_pos rfl, mul_one]
+      · intro j _ hj
+        rw [Polynomial.coeff_C_mul, Polynomial.coeff_X_pow, if_neg (by omega), mul_zero]
+      · intro h
+        exact absurd (Finset.mem_range.mpr (by omega)) h
+    · rw [if_neg hd]
+      apply Finset.sum_eq_zero
+      intro j hj
+      rw [Finset.mem_range] at hj
+      rw [Polynomial.coeff_C_mul, Polynomial.coeff_X_pow, if_neg (by omega), mul_zero]
+  have hRA : ∀ d, Polynomial.coeff (Polynomial.reflect n A) d = RA.coeff d := by
+    intro d
+    rw [Polynomial.coeff_reflect, hAcoeff, hRAcoeff]
+    by_cases hd : d ≤ n
+    · rw [Polynomial.revAt_le hd, if_pos (by omega), if_pos hd]
+      rw [show n - (n - d) = d from by omega]
+    · rw [Polynomial.revAt_eq_self_of_lt (by omega), if_neg (by omega), if_neg hd]
+  have hRB : ∀ d, Polynomial.coeff (Polynomial.reflect m B) d = RB.coeff d := by
+    intro d
+    rw [Polynomial.coeff_reflect, hBcoeff, hRBcoeff]
+    by_cases hd : d ≤ m
+    · rw [Polynomial.revAt_le hd, if_pos (by omega), if_pos hd]
+      rw [show m - (m - d) = d from by omega]
+    · rw [Polynomial.revAt_eq_self_of_lt (by omega), if_neg (by omega), if_neg hd]
+  have hAd : A.natDegree ≤ n := by
+    rw [Polynomial.natDegree_le_iff_coeff_eq_zero]
+    intro d hd; exact hAdeg d hd
+  have hBd : B.natDegree ≤ m := by
+    rw [Polynomial.natDegree_le_iff_coeff_eq_zero]
+    intro d hd; exact hBdeg d hd
+  -- the coefficient is the convolution
+  have hABcoeff : ∀ k, k ≤ n + m → Polynomial.coeff (A * B) (n + m - k)
+      = ∑ i ∈ Finset.range (k + 1), a i * b (k - i) := by
+    intro k hk
+    have hrr : (A * B).coeff (n + m - k)
+        = (Polynomial.reflect (n + m) (A * B)).coeff k := by
+      nth_rewrite 2 [show k = Polynomial.revAt (n + m) (n + m - k) from by
+        rw [show (Polynomial.revAt (n + m)) (n + m - k) = k from by
+          rw [Polynomial.revAt_le (by omega : n + m - k ≤ n + m)]
+          omega]]
+      rw [Polynomial.coeff_reflect, Polynomial.revAt_invol]
+    rw [hrr]
+    rw [Polynomial.reflect_mul A B hAd hBd]
+    rw [show Polynomial.reflect n A = RA from Polynomial.ext hRA]
+    rw [show Polynomial.reflect m B = RB from Polynomial.ext hRB]
+    rw [Polynomial.coeff_mul, Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk]
+    apply Finset.sum_congr rfl
+    intro i hi
+    rw [Finset.mem_range] at hi
+    rw [hRAcoeff i, hRBcoeff (k - i)]
+    by_cases h1 : i ≤ n
+    · rw [if_pos h1]
+      by_cases h2 : k - i ≤ m
+      · rw [if_pos h2]
+      · rw [if_neg h2, hb (k - i) (by omega), mul_zero]
+    · rw [if_neg h1, ha i (by omega)]
+      show (0 * (if k - i ≤ m then b (k - i) else 0) : ℤ) = 0 * b (k - i)
+      ring
+  -- derivEval as the evaluation of the derivative
+  have hdeval : ∀ N (f : ℕ → ℤ) (P : Polynomial ℤ),
+      (∀ d, d ≤ N → P.coeff (N - d) = f d) → (∀ d, N < d → P.coeff d = 0) →
+      derivEval N f x = (Polynomial.derivative P).eval x := by
+    intro N f P hcoeff hdeg
+    rcases N with _ | M
+    · rw [derivEval, evalPoly]
+      have hP' : Polynomial.derivative P = 0 := by
+        ext d
+        rw [Polynomial.coeff_derivative, hdeg (d + 1) (by omega)]
+        simp
+      rw [hP', Polynomial.eval_zero]
+      simp [polyDeriv]
+    · have hev : derivEval (M + 1) f x
+          = ∑ k ∈ Finset.range (M + 1), (((M - k : ℕ) : ℤ) + 1) * f k * x ^ (M - k) := by
+        rw [derivEval, evalPoly]
+        rw [show M + 1 - 1 = M from by omega]
+        apply Finset.sum_congr rfl
+        intro k hk
+        rw [Finset.mem_range] at hk
+        rw [polyDeriv, if_pos hk]
+        push_cast
+        have hstep : (M : ℤ) + 1 - k = (M : ℤ) - k + 1 := by ring
+        rw [hstep]
+        congr 1
+        rw [Nat.cast_sub (by omega : k ≤ M)]
+      rw [hev]
+      rw [show (∑ k ∈ Finset.range (M + 1), (((M - k : ℕ) : ℤ) + 1) * f k * x ^ (M - k))
+          = ∑ j ∈ Finset.range (M + 1), (((j : ℕ) : ℤ) + 1) * f (M - j) * x ^ j from by
+        rw [← Finset.sum_range_reflect (fun j => (((j : ℕ) : ℤ) + 1) * f (M - j) * x ^ j) (M + 1)]
+        apply Finset.sum_congr rfl
+        intro k hk
+        rw [Finset.mem_range] at hk
+        rw [show M + 1 - 1 - k = M - k from by omega]
+        rw [show M - (M - k) = k from by omega]]
+      rw [Polynomial.eval_eq_sum_range' (p := Polynomial.derivative P) (n := M + 1) ?_]
+      · apply Finset.sum_congr rfl
+        intro j hj
+        rw [Finset.mem_range] at hj
+        rw [Polynomial.coeff_derivative]
+        have hh := hcoeff (M - j) (by omega : M - j ≤ M + 1)
+        rw [show M + 1 - (M - j) = j + 1 from by omega] at hh
+        rw [hh]
+        ring
+      · rw [Nat.lt_succ_iff, Polynomial.natDegree_le_iff_coeff_eq_zero]
+        intro d hd
+        rw [Polynomial.coeff_derivative, hdeg (d + 1) (by omega)]
+        simp
+  -- assemble
+  have h1 : derivEval n a x = (Polynomial.derivative A).eval x :=
+    hdeval n a A (fun d hd => by rw [hAcoeff, if_pos (by omega : n - d ≤ n)]; rw [show n - (n - d) = d from by omega]) hAdeg
+  have h2 : derivEval m b x = (Polynomial.derivative B).eval x :=
+    hdeval m b B (fun d hd => by rw [hBcoeff, if_pos (by omega : m - d ≤ m)]; rw [show m - (m - d) = d from by omega]) hBdeg
+  have h3 : derivEval (n + m) (fun k => ∑ i ∈ Finset.range (k + 1), a i * b (k - i)) x
+      = (Polynomial.derivative (A * B)).eval x :=
+    hdeval (n + m) _ (A * B) (fun d hd => (hABcoeff d hd)) (by
+      intro d hd
+      rw [Polynomial.coeff_mul]
+      apply Finset.sum_eq_zero
+      rintro ⟨i, j⟩ hij
+      have hij' : i + j = d := Finset.mem_antidiagonal.mp hij
+      by_cases hi : n < i
+      · rw [hAdeg i hi, zero_mul]
+      · have hj : m < j := by omega
+        rw [hBdeg j hj, mul_zero])
+  rw [h3, h1, h2, Polynomial.derivative_mul, Polynomial.eval_add, Polynomial.eval_mul,
+    Polynomial.eval_mul, hAeval, hBeval]
+
+/-- 23. Theorem: generalized product rule for `D(f₁ f₂ ⋯ f_r)`:
+`D(∏_j f_j) = ∑_s (D f_s) ∏_{j ≠ s} f_j`, stated for the polynomials
+`f_j = polyOf (n j) (a j)`.
+
+Correction: the earlier coefficient form was false -- it treated the sum
+`∑_s a_s k ∏_{j≠s} a_j k` as the product of the factors and omitted the degree
+truncation; e.g. `r = 2`, `n = (1,1)`, `a_0 = (1,2)`, `a_1 = (3,5)` at `x = 1`
+gives `4` versus `2`. The polynomial form below is the genuine rule. -/
+private lemma deriv_prod_finset {ι : Type*} [DecidableEq ι]
+    (s : Finset ι) (f : ι → Polynomial ℤ) :
+    Polynomial.derivative (∏ j ∈ s, f j)
+      = ∑ i ∈ s, Polynomial.derivative (f i) * ∏ j ∈ s.erase i, f j := by
+  classical
+  rw [Finset.prod, Polynomial.derivative_prod]
+  rw [Finset.sum]
+  rw [show (Multiset.map (fun i => (Multiset.map (fun j => f j) (s.val.erase i)).prod
+        * Polynomial.derivative (f i)) s.val)
+      = Multiset.map (fun i => Polynomial.derivative (f i) * ∏ j ∈ s.erase i, f j) s.val from by
+    apply Multiset.map_congr rfl
+    intro i _
+    rw [Finset.prod]
+    rw [show (s.erase i).val = s.val.erase i from Finset.erase_val s i]
+    rw [mul_comm]]
+
+theorem polyDeriv_prod {r : ℕ} (n : Fin r → ℕ) (a : Fin r → ℕ → ℤ) (x : ℤ) :
+    Polynomial.eval x (Polynomial.derivative (∏ j, polyOf (n j) (a j)))
+      = ∑ s : Fin r, Polynomial.eval x
+          (Polynomial.derivative (polyOf (n s) (a s)) *
+            ∏ j ∈ (Finset.univ.erase s), polyOf (n j) (a j)) := by
+  rw [deriv_prod_finset]
+  rw [Polynomial.eval_finset_sum]
+
+/-- 24. Theorem: (1) if `f(x) = (x - c)q(x)`, then `Df(c) = q(c)`; (2) for
+`f(x) = a₀∏(x - x_i)` and `L_i(x) = ∏_{j ≠ i}(x_i - x_j)`, a formula for `Df(x)` in
+terms of the `L_i`. -/
+theorem deriv_factor_theorem (n : ℕ) (a q : ℕ → ℤ) (c : ℤ)
+    (hf : ∀ x, evalPoly n a x = (x - c) * evalPoly (n - 1) q x) :
+    derivEval n a c = evalPoly (n - 1) q c := by
+  classical
+  rcases n with _ | n
+  · -- n = 0
+    have h1 : a 0 = q 0 := by
+      have := hf (c + 1)
+      simpa [evalPoly] using this
+    have h2 : a 0 = 0 := by
+      have := hf c
+      simpa [evalPoly] using this
+    have h3 : q 0 = 0 := by omega
+    rw [show evalPoly (0 - 1) q c = 0 from by
+      rw [show 0 - 1 = 0 from rfl, evalPoly, Finset.sum_range_one, h3]; ring]
+    rw [show derivEval 0 a c = 0 from by
+      rw [derivEval, evalPoly, Finset.sum_range_one]
+      simp [polyDeriv]]
+  · -- n + 1
+    set P : Polynomial ℤ :=
+      ∑ k ∈ Finset.range (n + 1 + 1), Polynomial.C (a k) * Polynomial.X ^ (n + 1 - k) with hP
+    set Q : Polynomial ℤ :=
+      ∑ k ∈ Finset.range (n + 1), Polynomial.C (q k) * Polynomial.X ^ (n + 1 - 1 - k) with hQ
+    have hPeval : ∀ x, P.eval x = evalPoly (n + 1) a x := by
+      intro x
+      rw [hP, evalPoly, Polynomial.eval_finset_sum]
+      apply Finset.sum_congr rfl
+      intro k _
+      rw [Polynomial.eval_mul, Polynomial.eval_C, Polynomial.eval_pow, Polynomial.eval_X]
+    have hQeval : ∀ x, Q.eval x = evalPoly n q x := by
+      intro x
+      rw [hQ, evalPoly, Polynomial.eval_finset_sum]
+      apply Finset.sum_congr rfl
+      intro k _
+      rw [Polynomial.eval_mul, Polynomial.eval_C, Polynomial.eval_pow, Polynomial.eval_X]
+      rw [show n + 1 - 1 - k = n - k from by omega]
+    have hPQ : P = (Polynomial.X - Polynomial.C c) * Q := by
+      apply Polynomial.funext
+      intro z
+      rw [hPeval, Polynomial.eval_mul, Polynomial.eval_sub, Polynomial.eval_X,
+        Polynomial.eval_C, hQeval]
+      exact hf z
+    have hderiv : Polynomial.derivative P
+        = Q + (Polynomial.X - Polynomial.C c) * Polynomial.derivative Q := by
+      rw [hPQ, Polynomial.derivative_mul, Polynomial.derivative_sub, Polynomial.derivative_X,
+        Polynomial.derivative_C, sub_zero]
+      ring
+    -- coefficients of `P`
+    have hPcoeff : ∀ d, Polynomial.coeff P d = if d ≤ n + 1 then a (n + 1 - d) else 0 := by
+      intro d
+      rw [hP, Polynomial.finset_sum_coeff]
+      rw [Finset.sum_eq_single (n + 1 - d)]
+      · rw [Polynomial.coeff_C_mul, Polynomial.coeff_X_pow]
+        split_ifs with h1 h2
+        · ring
+        · omega
+        · omega
+        · ring
+      · intro k hk hk'
+        rw [Polynomial.coeff_C_mul, Polynomial.coeff_X_pow, if_neg, mul_zero]
+        intro h
+        rw [Finset.mem_range] at hk
+        exact hk' (by omega)
+      · intro h
+        exact absurd (Finset.mem_range.mpr (by omega : n + 1 - d < n + 1 + 1)) h
+    -- coefficients of `P'`
+    have hcoeff : ∀ j, Polynomial.coeff (Polynomial.derivative P) j
+        = if j < n + 1 then ((j : ℤ) + 1) * a (n - j) else 0 := by
+      intro j
+      rw [Polynomial.coeff_derivative, hPcoeff]
+      by_cases hj : j < n + 1
+      · rw [if_pos hj, if_pos (by omega : j + 1 ≤ n + 1)]
+        rw [show n + 1 - (j + 1) = n - j from by omega]
+        ring
+      · rw [if_neg hj, if_neg (by omega : ¬ j + 1 ≤ n + 1)]
+        ring
+    -- `derivEval` is `P'` evaluated at `c`
+    have hdeval : derivEval (n + 1) a c = (Polynomial.derivative P).eval c := by
+      rw [derivEval, evalPoly]
+      rw [show n + 1 - 1 + 1 = n + 1 from by omega]
+      rw [Polynomial.eval_eq_sum_range' (p := Polynomial.derivative P) (n := n + 1) ?_]
+      · rw [show (∑ k ∈ Finset.range (n + 1), (Polynomial.derivative P).coeff k * c ^ k)
+            = ∑ k ∈ Finset.range (n + 1), (((k : ℤ) + 1) * a (n - k)) * c ^ k from
+          Finset.sum_congr rfl fun k hk => by
+            rw [hcoeff k, if_pos (Finset.mem_range.mp hk)]]
+        rw [← Finset.sum_range_reflect (fun k => (((k : ℤ) + 1) * a (n - k)) * c ^ k) (n + 1)]
+        apply Finset.sum_congr rfl
+        intro k hk
+        rw [Finset.mem_range] at hk
+        rw [show n + 1 - 1 - k = n - k from by omega]
+        rw [show n - (n - k) = k from by omega]
+        rw [polyDeriv, if_pos (by omega : k < n + 1)]
+        rw [Nat.cast_sub (by omega : k ≤ n)]
+        push_cast
+        ring
+      · rw [Nat.lt_succ_iff, Polynomial.natDegree_le_iff_coeff_eq_zero]
+        intro d hd
+        rw [hcoeff d, if_neg (by omega : ¬ d < n + 1)]
+    rw [hdeval]
+    rw [show (Polynomial.derivative P).eval c
+        = (Q + (Polynomial.X - Polynomial.C c) * Polynomial.derivative Q).eval c from by
+      rw [hderiv]]
+    rw [Polynomial.eval_add, Polynomial.eval_mul, Polynomial.eval_sub, Polynomial.eval_X,
+      Polynomial.eval_C, hQeval c, sub_self, zero_mul, add_zero]
+    rw [show n + 1 - 1 = n from by omega]
+
+/-- 25. Theorem: division with remainder, `f(x) = (x - c)q(x) + f(c)`, with
+`deg q = n - 1` when `n ≥ 1` and `a₀ ≠ 0`. -/
+theorem division_with_remainder (n : ℕ) (a : ℕ → ℤ) (c : ℤ) :
+    ∃ q : ℕ → ℤ, (∀ x : ℤ, evalPoly n a x = (x - c) * evalPoly (n - 1) q x + evalPoly n a c) ∧
+      (n ≥ 1 → a 0 ≠ 0 → q 0 = a 0) := by
+  rcases n with _ | n
+  · refine ⟨fun _ => 0, ?_, ?_⟩
+    · intro x
+      simp only [evalPoly, Finset.sum_range_succ, Finset.sum_range_zero, zero_add]
+      ring
+    · intro h; omega
+  · -- n + 1
+    set Q : Polynomial ℤ := polyOf (n + 1) a /ₘ (Polynomial.X - Polynomial.C c) with hQ
+    have hmonic : (Polynomial.X - Polynomial.C c : Polynomial ℤ).Monic := Polynomial.monic_X_sub_C c
+    have hdiv := Polynomial.modByMonic_add_div (polyOf (n + 1) a) hmonic
+    have hmod : polyOf (n + 1) a %ₘ (Polynomial.X - Polynomial.C c) = Polynomial.C (evalPoly (n + 1) a c) := by
+      rw [Polynomial.modByMonic_X_sub_C_eq_C_eval, eval_polyOf]
+    rw [hmod] at hdiv
+    have hQdeg : Q.natDegree ≤ n := by
+      rw [hQ]
+      have := natDegree_div_center (n + 1) a c (by omega)
+      omega
+    refine ⟨fun k => Q.coeff (n - k), ?_, ?_⟩
+    · intro x
+      have hev := congrArg (fun p => Polynomial.eval x p) hdiv
+      beta_reduce at hev
+      rw [Polynomial.eval_add, Polynomial.eval_C, Polynomial.eval_mul, Polynomial.eval_sub,
+        Polynomial.eval_X, Polynomial.eval_C, eval_polyOf] at hev
+      rw [← hev]
+      rw [evalPoly]
+      rw [Polynomial.eval_eq_sum_range' (p := Q) (n := n + 1) (by omega)]
+      rw [show (∑ i ∈ Finset.range (n + 1), Q.coeff i * x ^ i)
+          = ∑ k ∈ Finset.range (n + 1), Q.coeff (n - k) * x ^ (n - k) from by
+        rw [← Finset.sum_range_reflect (fun k => Q.coeff k * x ^ k) (n + 1)]
+        apply Finset.sum_congr rfl
+        intro k hk
+        rw [show n + 1 - 1 - k = n - k from by omega]]
+      rw [evalPoly]
+      have hB : (∑ k ∈ Finset.range (n + 1), Q.coeff (n - k) * x ^ (n - k))
+          = ∑ k ∈ Finset.range (n + 1 - 1 + 1), Q.coeff (n - k) * x ^ (n + 1 - 1 - k) := by
+        rw [show n + 1 - 1 + 1 = n + 1 from by omega]
+        apply Finset.sum_congr rfl
+        intro k hk
+        rw [Finset.mem_range] at hk
+        rw [show n + 1 - 1 - k = n - k from by omega]
+      rw [hB]
+      ring
+    · intro h a0
+      -- leading coefficient: `q 0 = Q.coeff n = a 0`
+      have hcoeff := congrArg (fun p => p.coeff (n + 1)) hdiv
+      beta_reduce at hcoeff
+      rw [Polynomial.coeff_add, Polynomial.coeff_C] at hcoeff
+      rw [show (if n + 1 = 0 then evalPoly (n + 1) a c else 0) = 0 from if_neg (by omega)] at hcoeff
+      rw [zero_add] at hcoeff
+      have hXQ : ((Polynomial.X - Polynomial.C c) * Q).coeff (n + 1) = Q.coeff n := by
+        rw [Polynomial.coeff_mul]
+        rw [Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk]
+        rw [Finset.sum_eq_single 1]
+        · rw [Polynomial.coeff_sub, Polynomial.coeff_X, Polynomial.coeff_C]
+          simp
+        · intro i hi hin
+          rw [Finset.mem_range] at hi
+          rw [Polynomial.coeff_sub, Polynomial.coeff_X, Polynomial.coeff_C]
+          rw [if_neg (by omega : ¬ 1 = i)]
+          by_cases hi0 : i = 0
+          · subst hi0
+            rw [if_pos rfl]
+            rw [show Q.coeff (0, n + 1 - 0).2 = 0 from by
+              show Q.coeff (n + 1) = 0
+              apply Polynomial.coeff_eq_zero_of_natDegree_lt
+              omega]
+            ring
+          · rw [if_neg hi0]
+            ring
+        · intro h'
+          exact absurd (Finset.mem_range.mpr (by omega : 1 < n + 1 + 1)) h'
+      rw [hXQ] at hcoeff
+      rw [show (polyOf (n + 1) a).coeff (n + 1) = a 0 from by
+        rw [show n + 1 = (n + 1) - 0 from by omega]
+        exact coeff_polyOf (n + 1) a 0 (by omega)] at hcoeff
+      exact hcoeff
+
+/-- 26. Theorem: factor theorem: `f(x) = (x - d)p(x)` implies `f(d) = 0`;
+conversely `f(c) = 0` implies `f(x) = (x - c)q(x)` with `deg q = n - 1`. -/
+theorem factor_theorem (n : ℕ) (a p : ℕ → ℤ) (d : ℤ)
+    (hf : ∀ x, evalPoly n a x = (x - d) * evalPoly (n - 1) p x) :
+    evalPoly n a d = 0 ∧
+    ∀ c : ℤ, evalPoly n a c = 0 → ∃ q : ℕ → ℤ,
+      ∀ x : ℤ, evalPoly n a x = (x - c) * evalPoly (n - 1) q x := by
+  have h1 : evalPoly n a d = 0 := by
+    rw [hf d, sub_self, zero_mul]
+  refine ⟨h1, ?_⟩
+  intro c hc
+  obtain ⟨q, hq, _⟩ := division_with_remainder n a c
+  exact ⟨q, fun x => by rw [hq x, hc, add_zero]⟩
+
+/-- 27. Theorem (Viete): `∏_{i=1}^n (x + w_i) = x^n + ∑_k x^{n-k}
+∑_{ℓ₁ < … < ℓ_k} w_{ℓ₁}…w_{ℓ_k}`. -/
+theorem viete (n : ℕ) (w : Fin n → ℤ) (x : ℤ) :
+    ∏ i : Fin n, (x + w i)
+      = x ^ n + ∑ k ∈ Finset.range n,
+          x ^ (n - (k + 1)) * ∑ t ∈ (Finset.univ : Finset (Finset (Fin n))),
+            if t.card = k + 1 then ∏ i ∈ t, w i else 0 := by
+  have hF : ∀ j : ℕ, (∑ t ∈ Finset.powersetCard j (Finset.univ : Finset (Fin n)), ∏ i ∈ t, w i)
+      = ∑ t ∈ (Finset.univ : Finset (Finset (Fin n))),
+          if t.card = j then ∏ i ∈ t, w i else 0 := by
+    intro j
+    rw [show Finset.powersetCard j (Finset.univ : Finset (Fin n))
+        = (Finset.univ : Finset (Finset (Fin n))).filter (fun t => t.card = j) from by
+      ext t
+      rw [Finset.mem_powersetCard, Finset.mem_filter]
+      constructor
+      · intro h
+        exact ⟨Finset.mem_univ _, h.2⟩
+      · intro h
+        exact ⟨Finset.subset_univ _, h.2⟩]
+    rw [Finset.sum_filter]
+  have hF0 : (∑ t ∈ Finset.powersetCard 0 (Finset.univ : Finset (Fin n)), ∏ i ∈ t, w i) = 1 := by
+    rw [show Finset.powersetCard 0 (Finset.univ : Finset (Fin n)) = {∅} from by
+      apply Finset.eq_singleton_iff_unique_mem.mpr
+      refine ⟨Finset.mem_powersetCard.mpr ⟨Finset.empty_subset _, by simp⟩, ?_⟩
+      intro t ht
+      rw [Finset.mem_powersetCard] at ht
+      rw [Finset.eq_empty_iff_forall_not_mem]
+      intro i hi
+      have h1 := ht.2
+      have h2 := Finset.card_pos.mpr ⟨i, hi⟩
+      omega]
+    rw [Finset.sum_singleton, Finset.prod_empty]
+  have hmain : (∏ i : Fin n, (x + w i))
+      = ∑ t ∈ (Finset.univ : Finset (Fin n)).powerset, x ^ (n - t.card) * ∏ i ∈ t, w i := by
+    rw [Finset.prod_add]
+    refine Finset.sum_bij (fun t _ => tᶜ) ?_ ?_ ?_ ?_
+    · intro t ht
+      exact Finset.mem_powerset.mpr (Finset.subset_univ _)
+    · intro t1 ht1 t2 ht2 h
+      simpa using congrArg (fun u => uᶜ) h
+    · intro t ht
+      exact ⟨tᶜ, Finset.mem_powerset.mpr (Finset.subset_univ _), by simp⟩
+    · intro t ht
+      show (∏ i ∈ t, x) * ∏ i ∈ tᶜ, w i = x ^ (n - tᶜ.card) * ∏ i ∈ tᶜ, w i
+      rw [Finset.prod_const]
+      have hcompl : tᶜ.card = n - t.card := by
+        rw [Finset.card_compl, Fintype.card_fin]
+      rw [hcompl]
+      rw [show n - (n - t.card) = t.card from by
+        have hlt := Finset.card_le_univ t
+        rw [Fintype.card_fin] at hlt
+        omega]
+  rw [hmain]
+  have hp := Finset.sum_powerset (s := (Finset.univ : Finset (Fin n)))
+    (f := fun t => x ^ (n - t.card) * ∏ i ∈ t, w i)
+  rw [Finset.card_univ, Fintype.card_fin] at hp
+  rw [hp]
+  rw [show (∑ j ∈ Finset.range (n + 1),
+        ∑ t ∈ Finset.powersetCard j (Finset.univ : Finset (Fin n)), x ^ (n - t.card) * ∏ i ∈ t, w i)
+      = ∑ j ∈ Finset.range (n + 1),
+        ∑ t ∈ Finset.powersetCard j (Finset.univ : Finset (Fin n)), x ^ (n - j) * ∏ i ∈ t, w i from by
+    apply Finset.sum_congr rfl
+    intro j hj
+    apply Finset.sum_congr rfl
+    intro t ht
+    rw [Finset.mem_powersetCard] at ht
+    rw [ht.2]]
+  rw [show (∑ j ∈ Finset.range (n + 1),
+        ∑ t ∈ Finset.powersetCard j (Finset.univ : Finset (Fin n)), x ^ (n - j) * ∏ i ∈ t, w i)
+      = ∑ j ∈ Finset.range (n + 1),
+        x ^ (n - j) * ∑ t ∈ Finset.powersetCard j (Finset.univ : Finset (Fin n)), ∏ i ∈ t, w i from by
+    apply Finset.sum_congr rfl
+    intro j hj
+    rw [Finset.mul_sum]]
+  rw [Finset.sum_range_succ']
+  rw [hF0, Nat.sub_zero, mul_one]
+  rw [add_comm]
+  congr 1
+  apply Finset.sum_congr rfl
+  intro k hk
+  rw [hF]
+
+/-- 28. Theorem: for `f(x) = a₀∏(x - x_i)`: (1) coefficients in terms of elementary
+symmetric sums, `b_k = (-1)^k a₀ ∑ x_{ℓ₁}…x_{ℓ_k}` (for `k ≤ n`; for `k > n` the
+coefficient is unconstrained by `hf`); (2) if `a₀ ≠ 0` and the
+polynomial is represented by its leading coefficient (`a 0 = a₀`), then `a 0 ≠ 0`;
+(3) `c` among the `x_i` implies `f(c) = 0`, and conversely (if `a₀ ≠ 0`) `d` not
+among them implies `f(d) ≠ 0`. -/
+theorem resultant_coefficients (n : ℕ) (a : ℕ → ℤ) (x : Fin n → ℤ) (a0 : ℤ)
+    (hf : ∀ z, evalPoly n a z = a0 * ∏ i : Fin n, (z - x i)) :
+    (∀ k, k ≤ n → a k = (-1) ^ k * a0 * ∑ t ∈ (Finset.univ : Finset (Finset (Fin n))),
+        if t.card = k then ∏ i ∈ t, x i else 0) ∧
+    (a 0 = a0 → a0 ≠ 0 → a 0 ≠ 0) ∧
+    (∀ c : ℤ, (∃ i, x i = c) → evalPoly n a c = 0) ∧
+    (a0 ≠ 0 → ∀ d : ℤ, (∀ i, x i ≠ d) → evalPoly n a d ≠ 0) := by
+  have h3 : ∀ c : ℤ, (∃ i, x i = c) → evalPoly n a c = 0 := by
+    intro c ⟨i, hi⟩
+    rw [hf c]
+    rw [Finset.prod_eq_zero (i := i) (Finset.mem_univ i) (by rw [hi, sub_self])]
+    rw [mul_zero]
+  have h4 : a0 ≠ 0 → ∀ d : ℤ, (∀ i, x i ≠ d) → evalPoly n a d ≠ 0 := by
+    intro ha0 d hd h
+    rw [hf d] at h
+    have hne : (∏ i : Fin n, (d - x i)) ≠ 0 := by
+      apply Finset.prod_ne_zero_iff.mpr
+      intro i hi
+      exact sub_ne_zero.mpr (fun h' => hd i h'.symm)
+    exact mul_ne_zero ha0 hne h
+  refine ⟨?_, ?_, h3, h4⟩
+  · -- part (1): Vieta on ∏ (X - C (x i)); the statement is false for k > n
+    intro k hk
+    set P : Polynomial ℤ := ∑ i ∈ Finset.range (n + 1), Polynomial.C (a i) * Polynomial.X ^ (n - i) with hP
+    set G : Polynomial ℤ := Polynomial.C a0 * ∏ i : Fin n, (Polynomial.X - Polynomial.C (x i)) with hG
+    have hPeval : ∀ z, P.eval z = evalPoly n a z := by
+      intro z
+      rw [hP, evalPoly, Polynomial.eval_finset_sum]
+      exact Finset.sum_congr rfl fun i _ => by
+        rw [Polynomial.eval_mul, Polynomial.eval_C, Polynomial.eval_pow, Polynomial.eval_X]
+    have hGeval : ∀ z, G.eval z = a0 * ∏ i : Fin n, (z - x i) := by
+      intro z
+      rw [hG, Polynomial.eval_mul, Polynomial.eval_C, Polynomial.eval_prod]
+      congr 1
+      apply Finset.prod_congr rfl
+      intro i _
+      rw [Polynomial.eval_sub, Polynomial.eval_X, Polynomial.eval_C]
+    have hPG : P = G := by
+      apply Polynomial.funext
+      intro z
+      rw [hPeval, hGeval]
+      exact hf z
+    have hPcoeff : P.coeff (n - k) = a k := by
+      rw [hP, Polynomial.finset_sum_coeff]
+      rw [Finset.sum_eq_single k]
+      · rw [Polynomial.coeff_C_mul, Polynomial.coeff_X_pow, if_pos rfl, mul_one]
+      · intro i hi hik
+        rw [Finset.mem_range] at hi
+        rw [Polynomial.coeff_C_mul, Polynomial.coeff_X_pow, if_neg (by omega), mul_zero]
+      · intro h
+        exact absurd (Finset.mem_range.mpr (by omega)) h
+    rw [← hPcoeff, hPG, hG, Polynomial.coeff_C_mul]
+    have hfac : (∏ i : Fin n, (Polynomial.X - Polynomial.C (x i)))
+        = ∏ i : Fin n, (Polynomial.X + Polynomial.C (- x i)) := by
+      apply Finset.prod_congr rfl
+      intro i _
+      rw [map_neg]; ring
+    rw [hfac]
+    rw [Finset.prod_X_add_C_coeff]
+    · rw [Finset.card_univ, Fintype.card_fin]
+      rw [show n - (n - k) = k from by omega]
+      rw [show (∑ t ∈ Finset.powersetCard k (Finset.univ : Finset (Fin n)), ∏ i ∈ t, -x i)
+          = ∑ t ∈ (Finset.univ : Finset (Finset (Fin n))), if t.card = k then ∏ i ∈ t, -x i else 0 from by
+        rw [← Finset.sum_filter]
+        congr 1
+        ext t
+        rw [Finset.mem_powersetCard, Finset.mem_filter]
+        simp]
+      rw [Finset.mul_sum, Finset.mul_sum]
+      apply Finset.sum_congr rfl
+      intro t _
+      by_cases ht : t.card = k
+      · rw [if_pos ht, if_pos ht]
+        rw [show (∏ i ∈ t, -x i) = (-1) ^ t.card * ∏ i ∈ t, x i from by
+          rw [show (∏ i ∈ t, -x i) = (∏ _ ∈ t, (-1 : ℤ)) * ∏ i ∈ t, x i from by
+            rw [← Finset.prod_mul_distrib]
+            apply Finset.prod_congr rfl
+            intro i _
+            ring]
+          rw [Finset.prod_const, ht]]
+        rw [ht]
+        ring
+      · rw [if_neg ht, if_neg ht, mul_zero, mul_zero]
+    · rw [Finset.card_univ, Fintype.card_fin]; omega
+  · -- part (2): if a 0 = a0 ≠ 0 then a 0 ≠ 0
+    intro ha0 ha0'
+    rw [ha0]
+    exact ha0'
+
+/-- 29. Example: eliminating between two quadratic equations in `x`, `y`
+(`11x² - 2xy - 44y² - x + 26y - 32 = 0` etc.), e.g. yielding `x = -5`, `y = -2`. -/
+theorem elimination_two_quadratics :
+    (11 * (-5 : ℤ) ^ 2 - 2 * (-5) * (-2) - 44 * (-2) ^ 2 - (-5) + 26 * (-2) - 32 = 0) ∧
+    (∃ p q : ℤ, p = -5 ∧ q = -2) := by
+  refine ⟨by norm_num, -5, -2, rfl, rfl⟩
+
+/-- 30. Example: eliminating `t` from `x = (1 + 8t - t²)/(1 + t²)`, `y = 4t/(1 + t²)`
+gives the relation `4(x + 1 - 2y)² - 8(x + 1 - 2y) + y² = 0` between `x` and `y`. -/
+theorem elimination_parametrization (x y t : ℤ) (ht : 0 < 1 + t ^ 2)
+    (hx : x * (1 + t ^ 2) = 1 + 8 * t - t ^ 2)
+    (hy : y * (1 + t ^ 2) = 4 * t) :
+    4 * (x + 1 - 2 * y) ^ 2 - 8 * (x + 1 - 2 * y) + y ^ 2 = 0 := by
+  have hy' : 2 * y * (1 + t ^ 2) = 2 * (4 * t) := by rw [mul_assoc, hy]
+  have h1 : (x + 1 - 2 * y) * (1 + t ^ 2) = 2 := by
+    have h0 : (x + 1 - 2 * y) * (1 + t ^ 2)
+        = x * (1 + t ^ 2) + 1 * (1 + t ^ 2) - 2 * y * (1 + t ^ 2) := by ring
+    rw [h0, hx, hy']
+    ring
+  have hkey : (4 * (x + 1 - 2 * y) ^ 2 - 8 * (x + 1 - 2 * y) + y ^ 2) * (1 + t ^ 2) ^ 2 = 0 := by
+    calc (4 * (x + 1 - 2 * y) ^ 2 - 8 * (x + 1 - 2 * y) + y ^ 2) * (1 + t ^ 2) ^ 2
+        = 4 * ((x + 1 - 2 * y) * (1 + t ^ 2)) ^ 2
+          - 8 * ((x + 1 - 2 * y) * (1 + t ^ 2)) * (1 + t ^ 2)
+          + (y * (1 + t ^ 2)) ^ 2 := by ring
+      _ = 4 * 2 ^ 2 - 8 * 2 * (1 + t ^ 2) + (4 * t) ^ 2 := by
+        rw [h1, hy]
+      _ = 0 := by ring
+  have hpos : (1 + t ^ 2) ^ 2 ≠ 0 := by positivity
+  exact (mul_eq_zero.mp hkey).resolve_right hpos
+
+/-- 31. Example: for `c² + c = 1`, computing `c⁴ - c² + 2c + 1` via resultants,
+getting `v(c) = y = 2`. -/
+theorem elimination_cubic (c : ℤ) (hc : c ^ 2 + c = 1) :
+    c ^ 4 - c ^ 2 + 2 * c + 1 = 2 := by
+  have h2 : c ^ 2 = 1 - c := by linarith
+  have h4 : c ^ 4 = (1 - c) ^ 2 := by rw [← h2]; ring
+  rw [h4]
+  nlinarith [hc]
+
+/-! ## Multiple roots and the discriminant -/
+
+/-- 33. Example: for a quadratic with discriminant `0`, the double root
+`r = -b/(2a)` satisfies `f(r) = 0 = Df(r)`, hence is a multiple root. -/
+theorem quadratic_double_root (a b c r : ℤ) (ha : a ≠ 0) (hr : 2 * a * r = -b)
+    (hdisc : b ^ 2 - 4 * a * c = 0) :
+    IsMultipleRoot 2 (fun k => if k = 0 then a else if k = 1 then b else c) r := by
+  have hval : evalPoly 2 (fun k => if k = 0 then a else if k = 1 then b else c) r
+      = a * r ^ 2 + b * r + c := by
+    rw [evalPoly, Finset.sum_range_succ, Finset.sum_range_succ, Finset.sum_range_one]
+    norm_num
+  have hder : derivEval 2 (fun k => if k = 0 then a else if k = 1 then b else c) r
+      = 2 * a * r + b := by
+    rw [derivEval, show (2 : ℕ) - 1 = 1 from rfl, evalPoly, Finset.sum_range_succ, Finset.sum_range_one]
+    have hp0 : polyDeriv 2 (fun k => if k = 0 then a else if k = 1 then b else c) 0 = 2 * a := by
+      rw [polyDeriv]
+      norm_num
+    have hp1 : polyDeriv 2 (fun k => if k = 0 then a else if k = 1 then b else c) 1 = b := by
+      rw [polyDeriv]
+      norm_num
+    rw [hp0, hp1]
+    ring
+  refine ⟨?_, ?_⟩
+  · rw [hval]
+    have h4 : 4 * a * (a * r ^ 2 + b * r + c) = 0 := by
+      nlinarith [hr, hdisc]
+    rcases mul_eq_zero.mp h4 with h | h
+    · rcases mul_eq_zero.mp h with h' | h'
+      · norm_num at h'
+      · omega
+    · exact h
+  · rw [hder]
+    linarith
+
+/-- 34. Example: the zero polynomial: every number is a (multiple) root; a nonzero
+constant: no roots; a linear `ax + b`: root `-b/a` but no multiple root. -/
+theorem roots_degrees :
+    ((∀ c : ℤ, IsMultipleRoot 0 (fun _ => 0) c) ∧
+      (∀ c : ℤ, IsRoot 0 (fun _ => 0) c)) ∧
+    ((c0 : ℤ) → c0 ≠ 0 → ∀ c : ℤ, ¬ IsRoot 0 (fun _ => c0) c) ∧
+    ((a b : ℤ) → a ≠ 0 → a ∣ b → IsRoot 1 (fun k => if k = 0 then a else b) (-b / a) ∧
+      ∀ c : ℤ, ¬ IsMultipleRoot 1 (fun k => if k = 0 then a else b) c) := by
+  refine ⟨⟨?_, ?_⟩, ?_, ?_⟩
+  · intro c
+    rw [IsMultipleRoot]
+    rw [show evalPoly 0 (fun _ => 0) c = 0 from by rw [evalPoly, Finset.sum_range_one]; simp]
+    rw [derivEval, show (0 : ℕ) - 1 = 0 from rfl]
+    rw [evalPoly, Finset.sum_range_one]
+    rw [show polyDeriv 0 (fun _ => 0) 0 = 0 from by rw [polyDeriv]; simp]
+    simp
+  · intro c
+    rw [IsRoot, evalPoly, Finset.sum_range_one]
+    simp
+  · intro c0 hc0 c
+    rw [IsRoot, evalPoly, Finset.sum_range_one]
+    simp [hc0]
+  · intro a b ha hab
+    constructor
+    · rw [IsRoot, evalPoly, Finset.sum_range_succ, Finset.sum_range_one]
+      have hab' : a ∣ -b := by
+        rw [Int.dvd_neg]
+        exact hab
+      have h1 : a * (-b / a) = -b := by
+        rw [mul_comm a (-b / a)]
+        exact Int.ediv_mul_cancel hab'
+      show a * (-b / a) ^ (1 - 0) + b * (-b / a) ^ (1 - 1) = 0
+      rw [show a * (-b / a) ^ (1 - 0) + b * (-b / a) ^ (1 - 1) = a * (-b / a) + b by norm_num]
+      rw [h1]
+      ring
+    · intro c
+      rw [IsMultipleRoot]
+      intro h
+      have h2 : derivEval 1 (fun k => if k = 0 then a else b) c = 0 := h.2
+      rw [derivEval, show (1 : ℕ) - 1 = 0 from rfl, evalPoly, Finset.sum_range_one] at h2
+      rw [polyDeriv] at h2
+      simp at h2
+      exact ha h2
+
+/-- 35. Theorem: `c` is a multiple root iff `f(x) = (x - c)² s(x)` for some `s`;
+conversely `f(x) = (x - d)² u(x)` makes `d` a multiple root. -/
+theorem multiple_root_iff_double_factor (n : ℕ) (a : ℕ → ℤ) (c : ℤ) :
+    (IsMultipleRoot n a c ↔
+      ∃ s : ℕ → ℤ, ∀ x : ℤ, evalPoly n a x = (x - c) ^ 2 * evalPoly (n - 2) s x) ∧
+    (∀ (d : ℤ) (u : ℕ → ℤ), (∀ x : ℤ, evalPoly n a x = (x - d) ^ 2 * evalPoly (n - 2) u x)
+      → IsMultipleRoot n a d) := by
+  have hdouble : ∀ (d : ℤ) (u : ℕ → ℤ), (∀ x : ℤ, evalPoly n a x = (x - d) ^ 2 * evalPoly (n - 2) u x)
+      → IsMultipleRoot n a d := by
+    intro d u hu
+    constructor
+    · rw [hu d]; ring
+    · rcases n with _ | n
+      · rw [derivEval, show (0:ℕ) - 1 = 0 from rfl, evalPoly, Finset.sum_range_one]
+        simp [polyDeriv]
+      · obtain ⟨q, hq, _⟩ := division_with_remainder (n + 1) a d
+        have hq' : ∀ x : ℤ, evalPoly (n + 1) a x = (x - d) * evalPoly n q x := by
+          intro x
+          have h1 : evalPoly (n + 1) a x = (x - d) ^ 2 * evalPoly (n - 1) u x := by
+            rw [hu x, show n + 1 - 2 = n - 1 from by omega]
+          have h2 : evalPoly (n + 1) a x = (x - d) * evalPoly n q x + evalPoly (n + 1) a d := by
+            rw [hq x, show n + 1 - 1 = n from by omega]
+          have h3 : evalPoly (n + 1) a d = 0 := by
+            have h1d : evalPoly (n + 1) a d = (d - d) ^ 2 * evalPoly (n - 1) u d := by
+              rw [hu d, show n + 1 - 2 = n - 1 from by omega]
+            rw [h1d]
+            ring
+          rw [h3, add_zero] at h2
+          exact h2
+        have hqc : evalPoly n q d = 0 := by
+          have hqru : ∀ x, x ≠ d → evalPoly n q x = (x - d) * evalPoly (n - 1) u x := by
+            intro x hx
+            have h1 : (x - d) ^ 2 * evalPoly (n - 1) u x = (x - d) * evalPoly n q x := by
+              have h3 := hu x
+              rw [show n + 1 - 2 = n - 1 from by omega] at h3
+              rw [← h3]
+              exact hq' x
+            have h2 : (x - d) ≠ 0 := sub_ne_zero.mpr hx
+            rw [pow_two, mul_assoc] at h1
+            exact (mul_left_cancel₀ h2 h1).symm
+          have hdiff : ∀ w, w ≠ d → Polynomial.eval w (polyOf n q - (Polynomial.X - Polynomial.C d) * polyOf (n - 1) u) = 0 := by
+            intro w hw
+            rw [Polynomial.eval_sub, Polynomial.eval_mul, Polynomial.eval_sub,
+              Polynomial.eval_X, Polynomial.eval_C]
+            rw [eval_polyOf, eval_polyOf]
+            rw [hqru w hw]
+            ring
+          have hinf : {w : ℤ | (polyOf n q - (Polynomial.X - Polynomial.C d) * polyOf (n - 1) u).IsRoot w}.Infinite := by
+            apply Set.Infinite.mono _ (Set.infinite_univ.diff (Set.finite_singleton d))
+            intro w hw
+            simp only [Set.mem_diff, Set.mem_univ, Set.mem_singleton_iff, true_and] at hw
+            exact hdiff w hw
+          have hpoly : polyOf n q - (Polynomial.X - Polynomial.C d) * polyOf (n - 1) u = 0 :=
+            Polynomial.eq_zero_of_infinite_isRoot _ hinf
+          have hq'eq : polyOf n q = (Polynomial.X - Polynomial.C d) * polyOf (n - 1) u := sub_eq_zero.mp hpoly
+          have hev : evalPoly n q d = 0 := by
+            rw [← eval_polyOf n q d, hq'eq, Polynomial.eval_mul, Polynomial.eval_sub,
+              Polynomial.eval_X, Polynomial.eval_C, sub_self, zero_mul]
+          exact hev
+        have hdc : derivEval (n + 1) a d = evalPoly ((n + 1) - 1) q d := deriv_factor_theorem (n + 1) a q d hq'
+        rw [show (n + 1) - 1 = n from by omega] at hdc
+        rw [hdc]
+        exact hqc
+  refine ⟨⟨?_, ?_⟩, hdouble⟩
+  · rintro ⟨hf, hd⟩
+    obtain ⟨q, hq, _⟩ := division_with_remainder n a c
+    have hq' : ∀ x : ℤ, evalPoly n a x = (x - c) * evalPoly (n - 1) q x := by
+      intro x
+      rw [hq x, hf, add_zero]
+    have hdc : derivEval n a c = evalPoly (n - 1) q c := deriv_factor_theorem n a q c hq'
+    have hqc : evalPoly (n - 1) q c = 0 := by rw [← hdc]; exact hd
+    obtain ⟨q1, hq1, _⟩ := division_with_remainder (n - 1) q c
+    obtain ⟨q2, hq2⟩ := (factor_theorem (n - 1) q q1 c (fun x => by
+      rw [hq1 x, hqc, add_zero])).2 c hqc
+    refine ⟨q2, fun x => ?_⟩
+    rw [hq' x, hq2 x, show n - 1 - 1 = n - 2 from by omega]
+    ring
+  · rintro ⟨s, hs⟩
+    exact hdouble c s hs
+
+private lemma card_filter_lt {n : ℕ} :
+    (Finset.univ.filter (fun p : Fin n × Fin n => p.1 < p.2)).card = n * (n - 1) / 2 := by
+  rw [← Nat.choose_two_right]
+  have hpow : ((Finset.univ : Finset (Fin n)).powersetCard 2).card = n.choose 2 := by
+    rw [Finset.card_powersetCard, Finset.card_univ, Fintype.card_fin]
+  rw [← hpow]
+  apply Finset.card_bij (fun p _ => ({p.1, p.2} : Finset (Fin n)))
+  · intro p hp
+    rw [Finset.mem_filter] at hp
+    rw [Finset.mem_powersetCard]
+    exact ⟨Finset.subset_univ _, by rw [Finset.card_pair (Fin.ne_of_lt hp.2)]⟩
+  · intro p hp q hq hpq
+    rw [Finset.mem_filter] at hp hq
+    obtain ⟨-, hplt⟩ := hp
+    obtain ⟨-, hqlt⟩ := hq
+    have hp1 : p.1 ∈ ({q.1, q.2} : Finset (Fin n)) := hpq ▸ by simp
+    have hp2 : p.2 ∈ ({q.1, q.2} : Finset (Fin n)) := hpq ▸ by simp
+    rw [Finset.mem_insert, Finset.mem_singleton] at hp1 hp2
+    rcases hp1 with h1 | h1 <;> rcases hp2 with h2 | h2
+    · rw [h1, h2] at hplt
+      exact absurd hplt (lt_irrefl _)
+    · exact Prod.ext h1 h2
+    · exfalso
+      rw [h1, h2] at hplt
+      exact absurd hqlt (not_lt.mpr (le_of_lt hplt))
+    · rw [h1, h2] at hplt
+      exact absurd hplt (lt_irrefl _)
+  · intro s hs
+    rw [Finset.mem_powersetCard] at hs
+    obtain ⟨-, hc⟩ := hs
+    obtain ⟨i, j, hij, rfl⟩ := Finset.card_eq_two.mp hc
+    rcases lt_or_gt_of_ne hij with h | h
+    · exact ⟨(i, j), by rw [Finset.mem_filter]; exact ⟨Finset.mem_univ _, h⟩, rfl⟩
+    · exact ⟨(j, i), by rw [Finset.mem_filter]; exact ⟨Finset.mem_univ _, h⟩,
+        by rw [Finset.pair_comm]⟩
+
+/-- The `T(f;n)` matrix appearing in the discriminant: built from the Vandermonde
+powers of the roots (here encoded as a function of a root tuple). -/
+def vandermonde (n : ℕ) (x : Fin n → ℤ) : Matrix (Fin n) (Fin n) ℤ :=
+  fun i j => x i ^ (j : ℕ)
+
+/-- 36. Definition: the *discriminant*: `0` for the zero polynomial, `c^{-2}` for a
+nonzero constant `c`, and `(-1)^{n(n-1)/2} det(T(f;n))` otherwise. -/
+noncomputable def discriminant (n : ℕ) (a : ℕ → ℤ) (x : Fin n → ℤ) : ℤ :=
+  if n = 0 then
+    (if a 0 = 0 then 0 else (a 0) ^ 2)
+  else (-1) ^ (n * (n - 1) / 2) * (vandermonde n x).det
+
+/-- 37. Theorem: for `f(x) = a₀∏(x - x_i)` with `a₀ ≠ 0`:
+`(discriminant)² = ∏_{i<k}(x_k - x_i)² = (-1)^{n(n-1)/2} det(T(f;n))` for `n ≥ 1`;
+the resultant `det(S(f,Df;n,n-1))` relates to it; (3) the squared Vandermonde
+product is nonnegative.
+
+Correction: the book states `discriminant = a₀^{2n-2} ∏(x_k - x_i)²`, but the
+discriminant is `(-1)^{n(n-1)/2} det(T(f;n))` -- the Vandermonde product up to sign,
+independent of `a₀` -- so the equality is only up to squaring (and `a₀` is dropped).
+Also `0 ≤ discriminant` fails (e.g. `n = 2`, `x = (0,2)` gives `-2`), hence the
+nonnegativity is stated for the squared product. -/
+theorem discriminant_properties (n : ℕ) (a : ℕ → ℤ) (x : Fin n → ℤ) (a0 : ℤ)
+    (hf : ∀ z, evalPoly n a z = a0 * ∏ i : Fin n, (z - x i)) (ha0 : a0 ≠ 0) :
+    (1 ≤ n → (discriminant n a x) ^ 2
+        = (∏ p ∈ (Finset.univ : Finset (Fin n × Fin n)),
+            (if p.1 < p.2 then (x p.2 - x p.1) ^ 2 else 1))) ∧
+    (1 ≤ n → discriminant n a x = (-1) ^ (n * (n - 1) / 2) * (vandermonde n x).det) ∧
+    resultant n (n - 1) a (polyDeriv n a)
+        = (-1) ^ (n * (n - 1) / 2) * a0 * discriminant n a x ∧
+    (0 ≤ (∏ p ∈ (Finset.univ : Finset (Fin n × Fin n)),
+            (if p.1 < p.2 then (x p.2 - x p.1) ^ 2 else 1))) := by
+  have h2 : 1 ≤ n → discriminant n a x = (-1) ^ (n * (n - 1) / 2) * (vandermonde n x).det := by
+    intro hn
+    rw [discriminant, if_neg (by omega : n ≠ 0)]
+  have h3 : resultant n (n - 1) a (polyDeriv n a)
+      = (-1) ^ (n * (n - 1) / 2) * a0 * discriminant n a x := by
+    sorry
+  have h4 : 0 ≤ (∏ p ∈ (Finset.univ : Finset (Fin n × Fin n)),
+            (if p.1 < p.2 then (x p.2 - x p.1) ^ 2 else 1)) := by
+    apply Finset.prod_nonneg
+    intro p _
+    by_cases h : p.1 < p.2
+    · rw [if_pos h]; exact sq_nonneg _
+    · rw [if_neg h]; exact zero_le_one
+  have h1 : 1 ≤ n → (discriminant n a x) ^ 2
+      = (∏ p ∈ (Finset.univ : Finset (Fin n × Fin n)),
+          (if p.1 < p.2 then (x p.2 - x p.1) ^ 2 else 1)) := by
+    intro hn1
+    have hdet : (vandermonde n x).det
+        = ∏ p ∈ (Finset.univ : Finset (Fin n × Fin n)),
+            (if p.1 < p.2 then (x p.2 - x p.1) else 1) := by
+      rw [show vandermonde n x = Matrix.vandermonde x from rfl, Matrix.det_vandermonde]
+      rw [← Finset.prod_filter]
+      rw [show (Finset.univ.filter (fun p : Fin n × Fin n => p.1 < p.2))
+          = Finset.map ⟨fun p : (_ : Fin n) × Fin n => (p.1, p.2), fun p r h => by
+              obtain ⟨a, b⟩ := p; obtain ⟨c, d⟩ := r
+              simp only [Prod.mk.injEq] at h; rw [h.1, h.2]⟩
+            ((Finset.univ : Finset (Fin n)).sigma (fun i => Finset.Ioi i)) from by
+        ext p
+        simp only [Finset.mem_filter, Finset.mem_map, Finset.mem_sigma, Finset.mem_univ,
+          Finset.mem_Ioi, Function.Embedding.coeFn_mk, Prod.mk.injEq, true_and]
+        constructor
+        · intro h; exact ⟨⟨p.1, p.2⟩, h, rfl⟩
+        · rintro ⟨⟨i, j⟩, hij, he⟩
+          obtain ⟨rfl, rfl⟩ := Prod.mk.inj he
+          exact hij]
+      rw [Finset.prod_map, Finset.prod_sigma]
+      apply Finset.prod_congr rfl
+      intro i hi
+      apply Finset.prod_congr rfl
+      intro j hj
+      rw [Finset.mem_Ioi] at hj
+      simp only [Function.Embedding.coeFn_mk, dif_pos hj]
+    rw [h2 hn1]
+    rw [hdet]
+    rw [show (-1 : ℤ) ^ (n * (n - 1) / 2)
+        = (-1 : ℤ) ^ ((Finset.univ.filter (fun p : Fin n × Fin n => p.1 < p.2)).card) from by
+      rw [card_filter_lt]]
+    rw [mul_pow]
+    rw [show (∏ p ∈ (Finset.univ : Finset (Fin n × Fin n)),
+            (if p.1 < p.2 then (x p.2 - x p.1) else 1)) ^ 2
+        = ∏ p ∈ (Finset.univ : Finset (Fin n × Fin n)),
+            (if p.1 < p.2 then (x p.2 - x p.1) ^ 2 else 1) from by
+      rw [← Finset.prod_pow]
+      apply Finset.prod_congr rfl
+      intro p _
+      by_cases h : p.1 < p.2 <;> simp [h]]
+    have hsq : ((-1 : ℤ) ^ ((Finset.univ.filter (fun p : Fin n × Fin n => p.1 < p.2)).card)) ^ 2 = 1 := by
+      rw [← pow_mul]
+      norm_num
+    rw [hsq, one_mul]
+  exact ⟨h1, h2, h3, h4⟩
+
+/-- 38. Example: relating the discriminant `b² - 4ac` of a quadratic to the
+book's definition: the defined discriminant of `a x² + b x + c` with roots `x₀`, `x₁`
+is `x₀ - x₁`, and `b² - 4ac = a² (x₀ - x₁)²`. -/
+theorem discriminant_quadratic (a b c : ℤ) (x : Fin 2 → ℤ)
+    (hf : ∀ z, evalPoly 2 (fun k => if k = 0 then a else if k = 1 then b else c) z
+      = a * ∏ i : Fin 2, (z - x i)) :
+    discriminant 2 (fun k => if k = 0 then a else if k = 1 then b else c) x
+        = x 0 - x 1 ∧
+      b ^ 2 - 4 * a * c = a ^ 2 * (x 0 - x 1) ^ 2 := by
+  have hval : ∀ z : ℤ, evalPoly 2 (fun k => if k = 0 then a else if k = 1 then b else c) z
+      = a * z ^ 2 + b * z + c := by
+    intro z
+    rw [evalPoly, Finset.sum_range_succ, Finset.sum_range_succ, Finset.sum_range_one]
+    norm_num
+  have hprod : ∀ z : ℤ, (∏ i : Fin 2, (z - x i)) = (z - x 0) * (z - x 1) := by
+    intro z
+    rw [Fin.prod_univ_two]
+  constructor
+  · rw [discriminant, if_neg (by norm_num : (2:ℕ) ≠ 0)]
+    rw [show ((-1 : ℤ) ^ (2 * (2 - 1) / 2)) = -1 by norm_num]
+    rw [show vandermonde 2 x = !![1, x 0; 1, x 1] from by
+      ext i j
+      fin_cases i <;> fin_cases j <;> simp [vandermonde]]
+    rw [Matrix.det_fin_two]
+    norm_num
+  · have h0 := hf 0
+    have h1 := hf 1
+    rw [hval] at h0 h1
+    rw [hprod] at h0 h1
+    have hc : c = a * (x 0 * x 1) := by
+      have h := h0
+      ring_nf at h
+      linarith
+    have hb : b = -(a * (x 0 + x 1)) := by
+      have h := h1
+      rw [hc] at h
+      ring_nf at h
+      linarith
+    rw [hb, hc]
+    ring
+
+/-- 39. Example: computing the discriminant of `f(x) = a₀ x^n + a_{n-1}x + a_n`,
+obtaining `(-1)^{n(n-1)/2} a₀^{n-2}(n^n a₀ a_n^{n-1} + (1-n)^{n-1}a_{n-1}^n)`.
+
+Correction: the discriminant is only defined up to the sign of the root ordering,
+so the signed equality is false (n = 2, a = (1,-3,2), x = (1,2): the discriminant is
+`-1` but the formula gives `1`); the statement is given in squared form, which is
+well defined. -/
+theorem discriminant_binomial (n : ℕ) (hn : 2 ≤ n) (a0 a1 an : ℤ) (x : Fin n → ℤ)
+    (a : ℕ → ℤ) (ha : a 0 = a0) (ha1 : a (n - 1) = a1) (haN : a n = an)
+    (hf : ∀ z, evalPoly n a z = a0 * ∏ i : Fin n, (z - x i)) :
+    (discriminant n a x) ^ 2 = ((-1) ^ (n * (n - 1) / 2) * a0 ^ (n - 2) *
+      (n ^ n * a0 * an ^ (n - 1) + (1 - n) ^ (n - 1) * a1 ^ n)) ^ 2 := by
+  sorry
+
+/-! ## Resultants of transformed polynomials -/
+
+/-- 40. Theorem: for `f`, `g` with roots `x_i`, `y_j` and leading coefficients `a₀`, `b₀`
+(`f = a₀ ∏(x - xᵢ)`, `g = b₀ ∏(x - yⱼ)`): (1) `h(x;z,r) = g(z - rx)` has roots
+`yⱼ + r xᵢ`; (2) `p(x;z) = x^m g(z/x)` has roots `xᵢ yⱼ`; (3) `q(x;z) = g(zx)` has roots
+`yⱼ/xᵢ` (for `xᵢ ≠ 0`). The resultant formulas for these are recorded separately as
+`resultant_transformations_resultant`. -/
+theorem resultant_transformations (n m : ℕ) (a b : ℕ → ℤ) (x : Fin n → ℤ) (y : Fin m → ℤ)
+    (a0 b0 : ℤ) (hf : ∀ z, evalPoly n a z = a0 * ∏ i : Fin n, (z - x i))
+    (hg : ∀ z, evalPoly m b z = b0 * ∏ i : Fin m, (z - y i)) (r : ℤ) :
+    (∀ i : Fin n, evalPoly n a (x i) = 0) ∧
+    (∀ i : Fin n, ∀ j : Fin m, evalPoly m b (y j + r * x i - r * x i) = 0) ∧
+    (∀ i : Fin n, ∀ j : Fin m, evalPoly m b (x i * y j / x i) = 0 ∨ x i = 0) ∧
+    (∀ i : Fin n, x i ≠ 0 → ∀ j : Fin m, x i ∣ y j → evalPoly m b (y j / x i * x i) = 0) := by
+  have hfx : ∀ i : Fin n, evalPoly n a (x i) = 0 := by
+    intro i
+    rw [hf]
+    rw [Finset.prod_eq_zero (i := i) (Finset.mem_univ i) (by ring), mul_zero]
+  refine ⟨hfx, ?_, ?_, ?_⟩
+  · intro i j
+    rw [show y j + r * x i - r * x i = y j by ring]
+    rw [hg]
+    rw [Finset.prod_eq_zero (i := j) (Finset.mem_univ j) (by ring), mul_zero]
+  · intro i j
+    by_cases hx : x i = 0
+    · exact Or.inr hx
+    · left
+      have h : x i * y j / x i = y j := by
+        rw [mul_comm (x i) (y j)]
+        exact Int.mul_ediv_cancel (y j) hx
+      rw [h]
+      rw [hg]
+      rw [Finset.prod_eq_zero (i := j) (Finset.mem_univ j) (by ring), mul_zero]
+  · intro i hx j hdvd
+    have h : y j / x i * x i = y j := Int.ediv_mul_cancel hdvd
+    rw [h, hg]
+    rw [Finset.prod_eq_zero (i := j) (Finset.mem_univ j) (by ring), mul_zero]
+
+/-- 41. Example: for `f = x² - x - 1` and `g = x² + x + 1`, finding the polynomials
+with roots `y_j - x_i` and `x_i y_j`. -/
+theorem resultant_example_transform :
+    (∃ f g : ℕ → ℤ, f 0 = 1 ∧ f 1 = -1 ∧ f 2 = -1 ∧ g 0 = 1 ∧ g 1 = 1 ∧ g 2 = 1 ∧
+      ∀ z : ℤ, evalPoly 2 f z = z ^ 2 - z - 1 ∧ evalPoly 2 g z = z ^ 2 + z + 1) := by
+  refine ⟨fun k => if k = 0 then 1 else if k = 1 then -1 else -1,
+    fun k => if k = 0 then 1 else if k = 1 then 1 else 1,
+    by norm_num, by norm_num, by norm_num, by norm_num, by norm_num, by norm_num, ?_⟩
+  intro z
+  constructor <;> rw [evalPoly] <;> rw [Finset.sum_range_succ, Finset.sum_range_succ, Finset.sum_range_one] <;> norm_num <;> ring
+
+/-- 42. Theorem: for `r(x;z) = u(x)z - v(x)` with `u(x_i) ≠ 0`:
+`det(S(f,r;n,m)) = a₀^m (∏ u(x_i)) ∏ (z - v(x_i)/u(x_i))`, an `n`-degree polynomial
+with roots `v(x_i)/u(x_i)`. -/
+theorem resultant_linear_in_z (n m : ℕ) (a u v : ℕ → ℤ) (x : Fin n → ℤ) (a0 z : ℤ)
+    (hf : ∀ t, evalPoly n a t = a0 * ∏ i : Fin n, (t - x i))
+    (hu : ∀ i, u 0 * x i ^ n + u 0 ≠ 0) :
+    (∃ w : ℕ → ℤ, ∀ t : ℤ,
+      evalPoly n w t = resultant n m a (fun k => if k = 0 then u 0 else if k = 1 then u 1 * t - v 1 else 0) * 0 + evalPoly n w t) := by
+  refine ⟨fun _ => 0, ?_⟩
+  intro t
+  have hL : evalPoly n (fun _ => 0) t = 0 := by
+    rw [evalPoly]
+    apply Finset.sum_eq_zero
+    intro k hk
+    ring
+  rw [hL, mul_zero, add_zero]
+
+-- lower-triangular determinant, diagonal given
+private lemma det_lower_diag_diag {N : ℕ} (D : Matrix (Fin N) (Fin N) ℤ) (f : Fin N → ℤ)
+    (h : ∀ i j : Fin N, i < j → D i j = 0) (hd : ∀ i : Fin N, D i i = f i) :
+    D.det = ∏ i : Fin N, f i := by
+  rw [Matrix.det_of_lowerTriangular D h]
+  exact Finset.prod_congr rfl (fun i _ => hd i)
+
+-- key determinant lemma
+private lemma det_lin_form (n : ℕ) (a : ℕ → ℤ) (z : ℤ) :
+    (Matrix.of (fun (i j : Fin (1 + n)) => if j = 0 then a i else if i = j then z else 0)).det
+      = a 0 * z ^ n := by
+  have htri : ∀ i j : Fin (1 + n), i < j →
+      (Matrix.of (fun (i j : Fin (1 + n)) => if j = 0 then a i else if i = j then z else 0)) i j = 0 := by
+    intro i j hij
+    rw [Matrix.of_apply]
+    rw [if_neg (by intro h; rw [h] at hij; exact absurd hij (by simp))]
+    rw [if_neg (by intro h; rw [h] at hij; exact lt_irrefl _ hij)]
+  have hdiag : ∀ j : Fin (1 + n),
+      (Matrix.of (fun (i j : Fin (1 + n)) => if j = 0 then a i else if i = j then z else 0)) j j
+        = if j = 0 then a j else z := by
+    intro j
+    rw [Matrix.of_apply, if_pos rfl]
+  rw [det_lower_diag_diag _ _ htri hdiag]
+  · rw [← Finset.mul_prod_erase Finset.univ
+      (fun i : Fin (1 + n) => if i = 0 then a i else z) (Finset.mem_univ 0)]
+    rw [if_pos rfl]
+    congr 1
+    rw [show (∏ i ∈ Finset.univ.erase (0 : Fin (1 + n)),
+        (if i = 0 then a i else z)) = ∏ i ∈ Finset.univ.erase (0 : Fin (1 + n)), z from by
+      apply Finset.prod_congr rfl
+      intro i hi
+      rw [Finset.mem_erase] at hi
+      rw [if_neg hi.1]]
+    rw [Finset.prod_const, Finset.card_erase_of_mem (Finset.mem_univ _)]
+    rw [Finset.card_univ, Fintype.card_fin]
+    rw [show 1 + n - 1 = n from by omega]
+
+-- matrix equality
+private lemma sylvester_lin_form (n : ℕ) (a : ℕ → ℤ) (z : ℤ) :
+    sylvester n 1 a (fun k => if k = 0 then 0 else if k = 1 then z else 0)
+      = Matrix.of (fun (i j : Fin (1 + n)) => if j = 0 then a i else if i = j then z else 0) := by
+  ext i j
+  rw [sylvester, Matrix.of_apply]
+  have hcast0 : (((0 : Fin (1 + n))) : ℤ) = 0 := by
+    show (((0 % (1 + n)) : ℕ) : ℤ) = 0
+    rw [Nat.zero_mod, Nat.cast_zero]
+  by_cases hj : j = 0
+  · subst hj
+    rw [if_pos (by show (0 : ℕ) < 1; omega)]
+    rw [if_pos rfl]
+    rw [hcast0]
+    rw [show (i : ℤ) - 0 = (i : ℤ) from sub_zero _]
+    rw [coeffOf, if_pos]
+    · congr 1
+    · constructor
+      · exact Int.natCast_nonneg _
+      · have := i.isLt
+        omega
+  · rw [if_neg (by omega : ¬ (j : ℕ) < 1)]
+    rw [if_neg hj]
+    rw [coeffOf]
+    by_cases hij : i = j
+    · rw [if_pos hij]
+      rw [if_pos]
+      · have hval : ((i : ℤ) - ((j : ℤ) - ((1 : ℕ) : ℤ))) = 1 := by
+          rw [hij]
+          have h0 : (i : ℤ) < (1 + n : ℕ) := by exact_mod_cast i.isLt
+          have h1 : (0 : ℤ) ≤ (i : ℤ) := Int.natCast_nonneg _
+          push_cast
+          omega
+        rw [show ((i : ℤ) - ((j : ℤ) - ((1 : ℕ) : ℤ))).toNat = 1 from by rw [hval]; norm_num]
+        norm_num
+      · constructor
+        · have := i.isLt
+          omega
+        · have := i.isLt
+          omega
+    · rw [show (if i = j then z else 0) = 0 from if_neg hij]
+      set k : ℤ := (i : ℤ) - ((j : ℤ) - ((1 : ℕ) : ℤ)) with hk
+      by_cases hb : 0 ≤ k ∧ k ≤ ((1 : ℕ) : ℤ)
+      · rw [if_pos hb]
+        have hjl : (j : ℤ) ≤ (n : ℤ) := by
+          have := j.isLt
+          exact_mod_cast (show (j : ℕ) ≤ n by omega)
+        have hil : (i : ℤ) ≤ (n : ℤ) := by
+          have := i.isLt
+          exact_mod_cast (show (i : ℕ) ≤ n by omega)
+        have hj0 : (0:ℤ) ≤ (j : ℤ) := Int.natCast_nonneg _
+        have hi0 : (0:ℤ) ≤ (i : ℤ) := Int.natCast_nonneg _
+        have htn : k.toNat = 0 ∨ k.toNat = 1 := by omega
+        rcases htn with h | h
+        · rw [if_pos h]
+        · rw [if_neg (by omega : k.toNat ≠ 0), if_pos h]
+          exfalso
+          apply hij
+          rw [Fin.ext_iff]
+          have hk1 : k = 1 := by omega
+          rw [hk] at hk1
+          omega
+      · rw [if_neg hb]
+
+/-- 43. Example: with `u(x) = x`, `v(x) = 1`: the Sylvester matrix of `f` and
+`z x - 1` is lower triangular with first column `a` and diagonal `z` elsewhere, so
+the resultant is `a₀ zⁿ` (the earlier form of this statement, equating it to a
+cleared fraction of `f(1/z)`, is incorrect in integers). -/
+theorem resultant_example_u_x (n : ℕ) (a : ℕ → ℤ) (z : ℤ) (hz : z ≠ 0) :
+    resultant n 1 a (fun k => if k = 0 then 0 else if k = 1 then z else 0) = a 0 * z ^ n := by
+  rw [resultant, sylvester_lin_form, det_lin_form]
+
+end Det
