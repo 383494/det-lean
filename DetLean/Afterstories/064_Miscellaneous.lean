@@ -713,6 +713,19 @@ theorem det_xI_sub (n : ℕ) (A : Matrix (Fin n) (Fin n) ℤ) :
     rw [hdet, ← mul_assoc, ← pow_add, show n + n = 2 * n from by omega, pow_mul]
     norm_num
 
+/-- `adj (-A) = (-1)^(n-1) adj A`, or equivalently `adj A = (-1)^(n-1) • adj (-A)`. -/
+lemma adjugate_neg_eq_smul (n : ℕ) (A : Matrix (Fin n) (Fin n) ℤ) :
+    adjugate n A = (-1) ^ (n - 1) • adjugate n (-A) := by
+  unfold adjugate
+  have h : (-A : Matrix (Fin n) (Fin n) ℤ) = (-1 : ℤ) • A := by
+    rw [neg_one_smul]
+  rw [h, Matrix.adjugate_smul, show Fintype.card (Fin n) = n from Fintype.card_fin n]
+  rw [show (-1 : ℤ) ^ (n - 1) • ((-1) ^ (n - 1) • A.adjugate)
+      = ((-1) ^ (n - 1) * (-1) ^ (n - 1)) • A.adjugate from by rw [smul_smul]]
+  rw [show (-1 : ℤ) ^ (n - 1) * (-1) ^ (n - 1) = 1 from by
+    rw [← pow_add, ← two_mul, pow_mul]; norm_num]
+  rw [one_smul]
+
 /-- 9. Theorem: (1) the characteristic polynomial expansion; (2)
 `adj (-A) = ∑_{k<n} cₖ A^{n-1-k}` and `adj A = (-1)^{n-1} adj (-A)`; (3) the
 Cayley–Hamilton identity `∑ₖ cₖ A^{n-k} = 0`. -/
