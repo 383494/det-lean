@@ -68,37 +68,6 @@ private inductive RowOpReach {m n : ℕ} :
       (q : Fin m) (s : ℚ) (hs : s ≠ 0) :
       RowOpReach A (B.updateRow q (fun j => s * B q j))
 
-/-! ## Systems and the qualitative theory -/
-
-/-- 1. Theorem: for `m × n` `A` and `m × 1` `B`, with `G = [A, B]`: if `A` has an
-`r`-order submatrix of nonzero determinant but none of order `r + 1`, then `AX = B` is
-solvable iff `G` has no `(r + 1)`-order submatrix of nonzero determinant; the solution
-is non-unique if `r < n` and unique if `r = n`. -/
-theorem qualitative_theory_of_linear_system (m n : ℕ) (A : Matrix (Fin m) (Fin n) ℚ)
-    (B : Matrix (Fin m) (Fin 1) ℚ) (r : ℕ) (hr : r ≤ min m n)
-    (hrA : HasNonzeroMinor A r) (hrmax : ∀ r' : ℕ, r < r' → ¬ HasNonzeroMinor A r') :
-    (¬ HasNonzeroMinor (blockConcat A B) (r + 1) →
-        eqSystem A B ∧
-        (r < n → ∃ X Y : Matrix (Fin n) (Fin 1) ℚ, X ≠ Y ∧ A * X = B ∧ A * Y = B) ∧
-        (r = n → ∀ X Y : Matrix (Fin n) (Fin 1) ℚ, A * X = B → A * Y = B → X = Y)) ∧
-    (HasNonzeroMinor (blockConcat A B) (r + 1) → ¬ eqSystem A B) := by
-  sorry
-
-/-- 2. Theorem: for `m × n` `A` and `m × t` `B`, with `G = [A, B]` and `A` having an
-`r`-order nonzero-determinant submatrix but none of order `r + 1`: if `AC = B` then `G`
-has no such `(r + 1)`-order submatrix; conversely if `G` has none then some `C` has
-`AC = B`, non-uniquely when `r < n` and uniquely when `r = n`. -/
-theorem qualitative_theory_of_linear_system_general (m n t : ℕ) (A : Matrix (Fin m) (Fin n) ℚ)
-    (B : Matrix (Fin m) (Fin t) ℚ) (r : ℕ) (hr : r ≤ min m n)
-    (hrA : HasNonzeroMinor A r) (hrmax : ∀ r' : ℕ, r < r' → ¬ HasNonzeroMinor A r') :
-    ((∃ C : Matrix (Fin n) (Fin t) ℚ, A * C = B) → ¬ HasNonzeroMinor (blockConcat A B) (r + 1)) ∧
-    (¬ HasNonzeroMinor (blockConcat A B) (r + 1) → ∃ C : Matrix (Fin n) (Fin t) ℚ, A * C = B) ∧
-    (¬ HasNonzeroMinor (blockConcat A B) (r + 1) → r < n →
-        ∃ C C' : Matrix (Fin n) (Fin t) ℚ, C ≠ C' ∧ A * C = B ∧ A * C' = B) ∧
-    (¬ HasNonzeroMinor (blockConcat A B) (r + 1) → r = n →
-        ∀ C C' : Matrix (Fin n) (Fin t) ℚ, A * C = B → A * C' = B → C = C') := by
-  sorry
-
 /-! ## Rank -/
 
 /-- 3. Definition: the rank of `A` is the unique nonnegative `r` such that `A` has an
@@ -4012,5 +3981,289 @@ theorem rref_unique (m n : ℕ) (A B B' : Matrix (Fin m) (Fin n) ℚ)
     (hB : RowOpReach A B) (hB' : RowOpReach A B') (hR : IsRREF B) (hR' : IsRREF B') :
     B = B' := by
   exact rref_unique_of_rowOp A B B' hB hB' hR hR'
+
+/-! ## Systems and the qualitative theory -/
+
+/-- 1. Theorem: for `m × n` `A` and `m × 1` `B`, with `G = [A, B]`: if `A` has an
+`r`-order submatrix of nonzero determinant but none of order `r + 1`, then `AX = B` is
+solvable iff `G` has no `(r + 1)`-order submatrix of nonzero determinant; the solution
+is non-unique if `r < n` and unique if `r = n`. -/
+theorem qualitative_theory_of_linear_system (m n : ℕ) (A : Matrix (Fin m) (Fin n) ℚ)
+    (B : Matrix (Fin m) (Fin 1) ℚ) (r : ℕ) (hr : r ≤ min m n)
+    (hrA : HasNonzeroMinor A r) (hrmax : ∀ r' : ℕ, r < r' → ¬ HasNonzeroMinor A r') :
+    (¬ HasNonzeroMinor (blockConcat A B) (r + 1) →
+        eqSystem A B ∧
+        (r < n → ∃ X Y : Matrix (Fin n) (Fin 1) ℚ, X ≠ Y ∧ A * X = B ∧ A * Y = B) ∧
+        (r = n → ∀ X Y : Matrix (Fin n) (Fin 1) ℚ, A * X = B → A * Y = B → X = Y)) ∧
+    (HasNonzeroMinor (blockConcat A B) (r + 1) → ¬ eqSystem A B) := by
+  classical
+  have hrankA : rank A = r := by
+    rw [rank_finrank_span A]
+    apply le_antisymm
+    · by_contra hcon
+      have hlt : r < Module.finrank ℚ (Submodule.span ℚ (Set.range A.col)) := not_le.mp hcon
+      exact hrmax (r + 1) (by omega)
+        (hasNonzeroMinor_of_le_finrank A (by omega))
+    · have h : r ≤ rank A := Nat.le_findGreatest hr hrA
+      exact h.trans_eq (rank_finrank_span A)
+  refine ⟨?_, ?_⟩
+  · intro hnoG
+    have hle : rank (blockConcat A B) ≤ r := by
+      have hnot : ¬ r < rank (blockConcat A B) := by
+        intro hlt
+        apply hnoG
+        rw [rank_finrank_span] at hlt
+        exact hasNonzeroMinor_of_le_finrank (blockConcat A B) (by omega)
+      exact not_lt.mp hnot
+    have hge : r ≤ rank (blockConcat A B) := by
+      rw [← hrankA]
+      rw [rank_finrank_span A, rank_finrank_span]
+      apply Submodule.finrank_mono
+      rw [Submodule.span_le]
+      rintro _ ⟨j, rfl⟩
+      exact Submodule.subset_span ⟨j.castSucc, col_bc_left20 A B j⟩
+    have hrank : rank (blockConcat A B) = rank A := by
+      rw [hrankA]
+      exact le_antisymm hle hge
+    have huniq := (solvability_criterion_by_rank m n A B).1 hrank
+    refine ⟨huniq.1, ?_, ?_⟩
+    · intro hrn
+      exact huniq.2.1 (by rw [hrankA]; exact hrn)
+    · intro hrn
+      exact huniq.2.2 (by rw [hrankA]; exact hrn)
+  · intro hG hsys
+    obtain ⟨C, hC⟩ := hsys
+    have hrank : rank (blockConcat A B) = r := by
+      rw [show blockConcat A B = blockConcat A (A * C) from congrArg (blockConcat A) hC.symm,
+        rank_blockConcat_mul m n 1 A C]
+      exact hrankA
+    have h1 : r + 1 ≤ m := by
+      obtain ⟨rows, cols, hri, hci, hdet⟩ := hG
+      simpa using Fintype.card_le_of_injective rows hri
+    have h2 : r + 1 ≤ n + 1 := by
+      obtain ⟨rows, cols, hri, hci, hdet⟩ := hG
+      simpa using Fintype.card_le_of_injective cols hci
+    have hle : r + 1 ≤ rank (blockConcat A B) :=
+      Nat.le_findGreatest (Nat.le_min.mpr ⟨h1, h2⟩) hG
+    omega
+
+private lemma col_bc_gen_left {m n t : ℕ} (A : Matrix (Fin m) (Fin n) ℚ)
+    (B : Matrix (Fin m) (Fin t) ℚ) (j : Fin n) :
+    (blockConcat A B).col (Fin.castAdd t j) = A.col j := by
+  funext i
+  simp only [blockConcat, Matrix.submatrix_apply, id, Matrix.col_apply,
+    finSumFinEquiv_symm_apply_castAdd, Matrix.fromCols_apply_inl]
+
+private lemma col_bc_gen_right {m n t : ℕ} (A : Matrix (Fin m) (Fin n) ℚ)
+    (B : Matrix (Fin m) (Fin t) ℚ) (k : Fin t) :
+    (blockConcat A B).col (Fin.natAdd n k) = B.col k := by
+  funext i
+  simp only [blockConcat, Matrix.submatrix_apply, id, Matrix.col_apply,
+    finSumFinEquiv_symm_apply_natAdd, Matrix.fromCols_apply_inr]
+
+private lemma span_col_bc_gen {m n t : ℕ} (A : Matrix (Fin m) (Fin n) ℚ)
+    (B : Matrix (Fin m) (Fin t) ℚ) :
+    Submodule.span ℚ (Set.range (blockConcat A B).col) =
+      Submodule.span ℚ (Set.range A.col) ⊔ Submodule.span ℚ (Set.range B.col) := by
+  have hcast : ∀ (j : Fin n), finSumFinEquiv.symm (Fin.castAdd t j) = Sum.inl j :=
+    fun j => finSumFinEquiv_symm_apply_castAdd j
+  have hnat : ∀ (k : Fin t), finSumFinEquiv.symm (Fin.natAdd n k) = Sum.inr k :=
+    fun k => finSumFinEquiv_symm_apply_natAdd k
+  have hrange : Set.range (blockConcat A B).col = Set.range A.col ∪ Set.range B.col := by
+    ext v
+    constructor
+    · rintro ⟨i, rfl⟩
+      rcases h : finSumFinEquiv.symm i with j | k
+      · left
+        refine ⟨j, ?_⟩
+        have hi : i = Fin.castAdd t j := by
+          apply finSumFinEquiv.symm.injective
+          rw [h, hcast]
+        rw [hi, col_bc_gen_left]
+      · right
+        refine ⟨k, ?_⟩
+        have hi : i = Fin.natAdd n k := by
+          apply finSumFinEquiv.symm.injective
+          rw [h, hnat]
+        rw [hi, col_bc_gen_right]
+    · rintro (⟨j, rfl⟩ | ⟨k, rfl⟩)
+      · exact ⟨Fin.castAdd t j, col_bc_gen_left A B j⟩
+      · exact ⟨Fin.natAdd n k, col_bc_gen_right A B k⟩
+  rw [hrange, Submodule.span_union]
+
+/-- 2. Theorem: for `m × n` `A` and `m × t` `B`, with `G = [A, B]` and `A` having an
+`r`-order nonzero-determinant submatrix but none of order `r + 1`: if `AC = B` then `G`
+has no such `(r + 1)`-order submatrix; conversely if `G` has none then some `C` has
+`AC = B`, non-uniquely when `r < n` and uniquely when `r = n`. (Requires `t > 0`.) -/
+theorem qualitative_theory_of_linear_system_general (m n t : ℕ) (A : Matrix (Fin m) (Fin n) ℚ)
+    (B : Matrix (Fin m) (Fin t) ℚ) (r : ℕ) (hr : r ≤ min m n)
+    (hrA : HasNonzeroMinor A r) (hrmax : ∀ r' : ℕ, r < r' → ¬ HasNonzeroMinor A r')
+    (ht : 0 < t) :
+    ((∃ C : Matrix (Fin n) (Fin t) ℚ, A * C = B) → ¬ HasNonzeroMinor (blockConcat A B) (r + 1)) ∧
+    (¬ HasNonzeroMinor (blockConcat A B) (r + 1) → ∃ C : Matrix (Fin n) (Fin t) ℚ, A * C = B) ∧
+    (¬ HasNonzeroMinor (blockConcat A B) (r + 1) → r < n →
+        ∃ C C' : Matrix (Fin n) (Fin t) ℚ, C ≠ C' ∧ A * C = B ∧ A * C' = B) ∧
+    (¬ HasNonzeroMinor (blockConcat A B) (r + 1) → r = n →
+        ∀ C C' : Matrix (Fin n) (Fin t) ℚ, A * C = B → A * C' = B → C = C') := by
+  classical
+  have hrankA : rank A = r := by
+    rw [rank_finrank_span A]
+    apply le_antisymm
+    · by_contra hcon
+      have hlt : r < Module.finrank ℚ (Submodule.span ℚ (Set.range A.col)) := not_le.mp hcon
+      exact hrmax (r + 1) (by omega)
+        (hasNonzeroMinor_of_le_finrank A (by omega))
+    · have h : r ≤ rank A := Nat.le_findGreatest hr hrA
+      exact h.trans_eq (rank_finrank_span A)
+  have hle_bc : rank A ≤ rank (blockConcat A B) := by
+    rw [rank_finrank_span A, rank_finrank_span]
+    apply Submodule.finrank_mono
+    rw [Submodule.span_le]
+    rintro _ ⟨j, rfl⟩
+    exact Submodule.subset_span ⟨Fin.castAdd t j, col_bc_gen_left A B j⟩
+  have span_B_le : rank (blockConcat A B) = rank A →
+      Submodule.span ℚ (Set.range B.col) ≤ Submodule.span ℚ (Set.range A.col) := by
+    intro h
+    rw [rank_finrank_span, rank_finrank_span, span_col_bc_gen] at h
+    by_contra hcon
+    have hlt : Module.finrank ℚ ↑(Submodule.span ℚ (Set.range A.col)) <
+        Module.finrank ℚ ↑(Submodule.span ℚ (Set.range A.col) ⊔
+          Submodule.span ℚ (Set.range B.col)) := by
+      refine lt_of_le_of_ne (Submodule.finrank_mono le_sup_left) ?_
+      intro heq
+      apply hcon
+      have heq2 : Submodule.span ℚ (Set.range A.col) =
+          Submodule.span ℚ (Set.range A.col) ⊔ Submodule.span ℚ (Set.range B.col) :=
+        Submodule.eq_of_le_of_finrank_eq le_sup_left heq
+      calc Submodule.span ℚ (Set.range B.col)
+          ≤ Submodule.span ℚ (Set.range A.col) ⊔ Submodule.span ℚ (Set.range B.col) := le_sup_right
+        _ = Submodule.span ℚ (Set.range A.col) := heq2.symm
+    have hfr := Submodule.finrank_sup_add_finrank_inf_eq
+      (Submodule.span ℚ (Set.range A.col)) (Submodule.span ℚ (Set.range B.col))
+    have h2 : 0 ≤ Module.finrank ℚ ↑(Submodule.span ℚ (Set.range A.col) ⊓
+        Submodule.span ℚ (Set.range B.col)) := Nat.zero_le _
+    omega
+  have hrank_bc : ¬ HasNonzeroMinor (blockConcat A B) (r + 1) →
+      rank (blockConcat A B) = rank A := by
+    intro hnoG
+    have hle : rank (blockConcat A B) ≤ r := by
+      have hnot : ¬ r < rank (blockConcat A B) := by
+        intro hlt
+        apply hnoG
+        rw [rank_finrank_span] at hlt
+        exact hasNonzeroMinor_of_le_finrank (blockConcat A B) (by omega)
+      exact not_lt.mp hnot
+    rw [hrankA]
+    exact le_antisymm hle (hrankA ▸ hle_bc)
+  -- span-space form of the system
+  have hspanA : Submodule.span ℚ (Set.range A.col) = LinearMap.range A.mulVecLin := by
+    rw [Matrix.range_mulVecLin]
+  have hspanBC : Submodule.span ℚ (Set.range (blockConcat A B).col) =
+      Submodule.span ℚ (Set.range A.col) ⊔ Submodule.span ℚ (Set.range B.col) :=
+    span_col_bc_gen A B
+  have hsys_iff : (∃ C : Matrix (Fin n) (Fin t) ℚ, A * C = B) ↔
+      Submodule.span ℚ (Set.range B.col) ≤ Submodule.span ℚ (Set.range A.col) := by
+    constructor
+    · rintro ⟨C, hC⟩
+      rw [Submodule.span_le]
+      rintro _ ⟨k, rfl⟩
+      show B.col k ∈ Submodule.span ℚ (Set.range A.col)
+      have hcol : B.col k = A.mulVec (C.col k) := by
+        funext i
+        have h := congrFun (congrFun hC i) k
+        simpa [Matrix.mul_apply, Matrix.col, Matrix.mulVec, dotProduct] using h.symm
+      rw [hcol, hspanA]
+      exact ⟨C.col k, rfl⟩
+    · intro h
+      choose c hc using fun k => (Submodule.mem_span_range_iff_exists_fun ℚ).mp
+        (h (Submodule.subset_span ⟨k, rfl⟩))
+      refine ⟨fun j k => c k j, ?_⟩
+      ext i k
+      have hk := congrFun (hc k) i
+      simp only [Matrix.col_apply, Finset.sum_apply, Pi.smul_apply, smul_eq_mul] at hk
+      simpa [Matrix.mul_apply, mul_comm] using hk
+  -- the augmented span is exactly A's span once the system is solvable
+  have hspan_eq_of_sys : (∃ C : Matrix (Fin n) (Fin t) ℚ, A * C = B) →
+      Submodule.span ℚ (Set.range (blockConcat A B).col) =
+        Submodule.span ℚ (Set.range A.col) := by
+    intro hsys
+    rw [hspanBC]
+    exact sup_eq_left.mpr (hsys_iff.mp hsys)
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · -- solvable ⇒ no (r+1)-minor of [A, B]
+    rintro hsys hG
+    have hrank : rank (blockConcat A B) = rank A := by
+      rw [rank_finrank_span, rank_finrank_span, hspan_eq_of_sys hsys]
+    rw [hrankA] at hrank
+    have hle : r + 1 ≤ rank (blockConcat A B) := by
+      have h1 : r + 1 ≤ m := by
+        obtain ⟨rows, cols, hri, hci, hdet⟩ := hG
+        simpa using Fintype.card_le_of_injective rows hri
+      have h2 : r + 1 ≤ n + t := by
+        obtain ⟨rows, cols, hri, hci, hdet⟩ := hG
+        simpa using Fintype.card_le_of_injective cols hci
+      exact Nat.le_findGreatest (Nat.le_min.mpr ⟨h1, h2⟩) hG
+    omega
+  · -- no (r+1)-minor ⇒ solvable
+    intro hnoG
+    have hrank := hrank_bc hnoG
+    exact hsys_iff.mpr (span_B_le hrank)
+  · -- no (r+1)-minor and r < n ⇒ a second solution
+    intro hnoG hrn
+    have hrank := hrank_bc hnoG
+    obtain ⟨C, hC⟩ := hsys_iff.mpr (span_B_le hrank)
+    have hker : LinearMap.ker A.mulVecLin ≠ ⊥ := by
+      intro hbot
+      have hfr := LinearMap.finrank_range_add_finrank_ker A.mulVecLin
+      have hrk : Module.finrank ℚ (LinearMap.range A.mulVecLin) = rank A := by
+        rw [rank_finrank_span, Matrix.range_mulVecLin]
+      have hdom : Module.finrank ℚ (Fin n → ℚ) = n :=
+        (Module.finrank_fintype_fun_eq_card ℚ).trans (by simp)
+      rw [hbot, finrank_bot, hrk, hdom, hrankA] at hfr
+      omega
+    obtain ⟨v, hvker, hvne⟩ := (Submodule.ne_bot_iff _).mp hker
+    have hv : A.mulVec v = 0 := hvker
+    let k0 : Fin t := ⟨0, ht⟩
+    set vv : Matrix (Fin n) (Fin t) ℚ := fun j _ => v j with hvv
+    have hAv : A * vv = 0 := by
+      ext i k
+      have := congrFun hv i
+      simpa [Matrix.mul_apply, Matrix.mulVec, dotProduct, hvv] using this
+    refine ⟨C + vv, C, ?_, ?_, ?_⟩
+    · intro hc
+      apply hvne
+      have := congrArg (fun M => M - C) hc
+      ext i
+      have h2 := congrFun (congrFun this i) k0
+      simp only [Pi.add_apply, add_sub_cancel_left, Pi.sub_apply, hvv, Pi.zero_apply,
+        sub_self] at h2
+      exact h2
+    · rw [Matrix.mul_add, hC, hAv, add_zero]
+    · exact hC
+  · -- no (r+1)-minor and r = n ⇒ unique solution
+    intro hnoG hrn C C' hC hC'
+    have hrank := hrank_bc hnoG
+    have hdiff : A * (C - C') = 0 := by rw [Matrix.mul_sub, hC, hC', sub_self]
+    have hker : LinearMap.ker A.mulVecLin = ⊥ := by
+      have hfr := LinearMap.finrank_range_add_finrank_ker A.mulVecLin
+      have hrk : Module.finrank ℚ (LinearMap.range A.mulVecLin) = rank A := by
+        rw [rank_finrank_span, Matrix.range_mulVecLin]
+      have hdom : Module.finrank ℚ (Fin n → ℚ) = n :=
+        (Module.finrank_fintype_fun_eq_card ℚ).trans (by simp)
+      rw [hrk, hrankA, hrn, hdom] at hfr
+      have hzero : Module.finrank ℚ (LinearMap.ker A.mulVecLin) = 0 := by omega
+      exact Submodule.finrank_eq_zero.mp hzero
+    have hzero : C - C' = 0 := by
+      ext j k
+      have hmem : (C - C').col k ∈ LinearMap.ker A.mulVecLin := by
+        have : A.mulVec ((C - C').col k) = 0 := by
+          funext i
+          have h1 := congrFun (congrFun hdiff i) k
+          simpa [Matrix.mul_apply, Matrix.mulVec, dotProduct, Finset.sum_sub_distrib,
+            sub_mul] using h1
+        exact this
+      rw [hker, Submodule.mem_bot] at hmem
+      exact congrFun hmem j
+    exact sub_eq_zero.mp hzero
 
 end Det
