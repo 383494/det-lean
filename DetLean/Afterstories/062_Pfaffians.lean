@@ -829,6 +829,970 @@ private lemma deleteIJ_eq_submatrix {n : ℕ} (A : Matrix (Fin (n + 2)) (Fin (n 
     exact h.trans (compEmb_eq j hj hcard b').symm
 
 
+/-! ## Counting the crossings of a fixed-point-free involution -/
+
+section
+variable {n : ℕ}
+
+private def complFinset (j : Fin (n + 2)) : Finset (Fin (n + 2)) :=
+  Finset.univ \ {(⟨0, by omega⟩ : Fin (n + 2)), j}
+
+private lemma mem_complFinset {j x : Fin (n + 2)} :
+    x ∈ complFinset j ↔ x ≠ ⟨0, by omega⟩ ∧ x ≠ j := by
+  simp only [complFinset, Finset.mem_sdiff, Finset.mem_insert, Finset.mem_singleton,
+    Finset.mem_univ, true_and, not_or]
+
+private lemma card_complFinset (j : Fin (n + 2)) (hj : 0 < (j : ℕ)) :
+    (complFinset j).card = n + 2 - 2 := by
+  have hne : (⟨0, by omega⟩ : Fin (n + 2)) ≠ j := by
+    intro h
+    have := congrArg Fin.val h
+    simp only [Fin.val_zero, Fin.val_mk] at this
+    omega
+  have h2 : ({(⟨0, by omega⟩ : Fin (n + 2)), j} : Finset (Fin (n + 2))).card = 2 :=
+    Finset.card_pair hne
+  have h := Finset.card_sdiff (s := ({(⟨0, by omega⟩ : Fin (n + 2)), j} : Finset (Fin (n + 2))))
+    (t := Finset.univ) (Finset.subset_univ _)
+  rw [Finset.card_univ, Fintype.card_fin, h2] at h
+  exact h
+
+/-- The increasing enumeration of the complement of `{0, j}`, as an equivalence
+to the subtype `{y // y ∈ complFinset j}`. -/
+private noncomputable def compEquiv (j : Fin (n + 2)) (hj : 0 < (j : ℕ)) :
+    Fin (n + 2 - 2) ≃ {y : Fin (n + 2) // y ∈ complFinset j} :=
+  ((Finset.orderIsoOfFin (complFinset j) (card_complFinset j hj))).toEquiv
+
+private lemma compEquiv_lt_iff {j : Fin (n + 2)} {hj : 0 < (j : ℕ)}
+    (a b : Fin (n + 2 - 2)) : compEquiv j hj a < compEquiv j hj b ↔ a < b :=
+  (Finset.orderIsoOfFin (complFinset j) (card_complFinset j hj)).lt_iff_lt
+
+private lemma compEquiv_symm_lt_iff {j : Fin (n + 2)} {hj : 0 < (j : ℕ)} (a b : Fin (n + 2))
+    (ha : a ∈ complFinset j) (hb : b ∈ complFinset j) :
+    ((compEquiv j hj).symm ⟨a, ha⟩ : Fin (n + 2 - 2)) < (compEquiv j hj).symm ⟨b, hb⟩ ↔ a < b := by
+  rw [← compEquiv_lt_iff]
+  show (compEquiv j hj ((compEquiv j hj).symm ⟨a, ha⟩) : Fin (n + 2)) <
+      (compEquiv j hj ((compEquiv j hj).symm ⟨b, hb⟩) : Fin (n + 2)) ↔ a < b
+  rw [Equiv.apply_symm_apply, Equiv.apply_symm_apply]
+
+/-- The complement of `{0, j}` is closed under an involution `σ` with `σ 0 = j`. -/
+private lemma compl_iff (j : Fin (n + 2)) (hj : 0 < (j : ℕ))
+    (σ : Equiv.Perm (Fin (n + 2))) (hσ : ∀ i, σ (σ i) = i) (hσ0 : σ ⟨0, by omega⟩ = j)
+    (x : Fin (n + 2)) :
+    (x ∈ complFinset j) ↔ (σ x ∈ complFinset j) := by
+  have hz : σ j = ⟨0, by omega⟩ := by rw [← hσ0, hσ]
+  rw [mem_complFinset, mem_complFinset]
+  constructor
+  · rintro ⟨h1, h2⟩
+    refine ⟨?_, ?_⟩
+    · intro h
+      exact h2 (by rw [← hσ x, h]; exact hσ0)
+    · intro h
+      exact h1 (by rw [← hσ x, h]; exact hz)
+  · rintro ⟨h1, h2⟩
+    refine ⟨?_, ?_⟩
+    · intro h
+      exact h2 (by rw [h]; exact hσ0)
+    · intro h
+      exact h1 (by rw [h]; exact hz)
+/-- The conjugate involution `τ = e⁻¹ ∘ σ ∘ e` on `Fin (n - 2)`. -/
+private noncomputable def conjPerm (j : Fin (n + 2)) (hj : 0 < (j : ℕ))
+    (σ : Equiv.Perm (Fin (n + 2))) (hσ : ∀ i, σ (σ i) = i) (hσ0 : σ ⟨0, by omega⟩ = j) :
+    Equiv.Perm (Fin (n + 2 - 2)) :=
+  (compEquiv j hj).symm.permCongr
+    (@Equiv.Perm.subtypePerm (Fin (n + 2)) (fun y => y ∈ complFinset j)
+      σ (fun x => (compl_iff j hj σ hσ hσ0 x).symm))
+
+private lemma conjPerm_apply (j : Fin (n + 2)) (hj : 0 < (j : ℕ))
+    (σ : Equiv.Perm (Fin (n + 2))) (hσ : ∀ i, σ (σ i) = i) (hσ0 : σ ⟨0, by omega⟩ = j)
+    (x : Fin (n + 2 - 2)) :
+    (compEquiv j hj (conjPerm j hj σ hσ hσ0 x) : Fin (n + 2)) = σ (compEquiv j hj x : Fin (n + 2)) := by
+  simp only [conjPerm, Equiv.permCongr_apply, Equiv.symm_apply_apply, Equiv.Perm.subtypePerm_apply,
+    Equiv.symm_symm]
+  exact congrArg Subtype.val (Equiv.apply_symm_apply _ _)
+
+private lemma conjPerm_lt_iff (j : Fin (n + 2)) (hj : 0 < (j : ℕ))
+    (σ : Equiv.Perm (Fin (n + 2))) (hσ : ∀ i, σ (σ i) = i) (hσ0 : σ ⟨0, by omega⟩ = j)
+    (x : Fin (n + 2 - 2)) :
+    x < conjPerm j hj σ hσ hσ0 x ↔ (compEquiv j hj x : Fin (n + 2)) < σ (compEquiv j hj x) := by
+  have h := compEquiv_lt_iff (j := j) (hj := hj) x (conjPerm j hj σ hσ hσ0 x)
+  have h2 : (compEquiv j hj (conjPerm j hj σ hσ hσ0 x) : Fin (n + 2)) =
+      σ (compEquiv j hj x : Fin (n + 2)) := conjPerm_apply j hj σ hσ hσ0 x
+  have h3 : ((compEquiv j hj x : Fin (n + 2)) < (compEquiv j hj (conjPerm j hj σ hσ hσ0 x) : Fin (n + 2))) ↔
+      ((compEquiv j hj x : Fin (n + 2)) < σ (compEquiv j hj x : Fin (n + 2))) := by
+    rw [h2]
+  exact h.symm.trans h3
+
+/-- The number of crossings of a fixed-point-free involution: pairs of arcs
+`(a, σ a)`, `(c, σ c)` with `a < c < σ a < σ c`. -/
+private def crossNum (σ : Equiv.Perm (Fin n)) : ℕ :=
+  (((Finset.univ.filter (fun i => i < σ i)) ×ˢ (Finset.univ.filter (fun i => i < σ i))).filter
+    (fun p : Fin n × Fin n => p.1 < p.2 ∧ p.2 < σ p.1 ∧ σ p.1 < σ p.2)).card
+
+/-- The crossing pairs of `σ`, as a finset of ordered pairs. -/
+private def crossPairs (σ : Equiv.Perm (Fin n)) : Finset (Fin n × Fin n) :=
+  ((Finset.univ.filter (fun i => i < σ i)) ×ˢ (Finset.univ.filter (fun i => i < σ i))).filter
+    (fun p : Fin n × Fin n => p.1 < p.2 ∧ p.2 < σ p.1 ∧ σ p.1 < σ p.2)
+
+private lemma crossNum_eq_card (σ : Equiv.Perm (Fin n)) : crossNum σ = (crossPairs σ).card := rfl
+
+private lemma mem_crossPairs_iff {N : ℕ} {σ : Equiv.Perm (Fin N)} {p : Fin N × Fin N} :
+    p ∈ crossPairs σ ↔
+      p.1 < σ p.1 ∧ p.2 < σ p.2 ∧ p.1 < p.2 ∧ p.2 < σ p.1 ∧ σ p.1 < σ p.2 := by
+  rw [crossPairs, Finset.mem_filter, Finset.mem_product]
+  simp only [Finset.mem_filter, Finset.mem_univ, true_and]
+  tauto
+
+/-- The points in `(0, j)` that are paired outside `(0, j)`. -/
+private def Kset (σ : Equiv.Perm (Fin (n + 2))) (j : Fin (n + 2)) : Finset (Fin (n + 2)) :=
+  Finset.univ.filter (fun c => 0 < c ∧ c < j ∧ j < σ c)
+
+private lemma mem_Kset {σ : Equiv.Perm (Fin (n + 2))} {j c : Fin (n + 2)} :
+    c ∈ Kset σ j ↔ 0 < c ∧ c < j ∧ j < σ c := by
+  simp only [Kset, Finset.mem_filter, Finset.mem_univ, true_and]
+
+/-- Crossing pairs whose entries avoid `{0, j}`. -/
+private def crossAvoid (σ : Equiv.Perm (Fin (n + 2))) (j : Fin (n + 2)) :
+    Finset (Fin (n + 2) × Fin (n + 2)) :=
+  (crossPairs σ).filter (fun p => p.1 ∈ complFinset j ∧ p.2 ∈ complFinset j)
+
+/-- Crossing pairs with an entry in `{0, j}`. -/
+private def crossZero (σ : Equiv.Perm (Fin (n + 2))) (j : Fin (n + 2)) :
+    Finset (Fin (n + 2) × Fin (n + 2)) :=
+  (crossPairs σ).filter (fun p => ¬ (p.1 ∈ complFinset j ∧ p.2 ∈ complFinset j))
+
+private lemma crossPairs_split (σ : Equiv.Perm (Fin (n + 2))) (j : Fin (n + 2)) :
+    crossPairs σ = crossAvoid σ j ∪ crossZero σ j := by
+  rw [crossAvoid, crossZero, Finset.filter_union_filter_neg_eq]
+
+/-- The complement enumeration as an embedding of pairs. -/
+private noncomputable def pairEmb (j : Fin (n + 2)) (hj : 0 < (j : ℕ)) :
+    (Fin (n + 2 - 2) × Fin (n + 2 - 2)) ↪ (Fin (n + 2) × Fin (n + 2)) where
+  toFun p := ((compEquiv j hj p.1 : Fin (n + 2)), (compEquiv j hj p.2 : Fin (n + 2)))
+  inj' := by
+    intro p q h
+    have h1 : (compEquiv j hj p.1 : Fin (n + 2)) = (compEquiv j hj q.1 : Fin (n + 2)) :=
+      congrArg Prod.fst h
+    have h2 : (compEquiv j hj p.2 : Fin (n + 2)) = (compEquiv j hj q.2 : Fin (n + 2)) :=
+      congrArg Prod.snd h
+    exact Prod.ext ((compEquiv j hj).injective (Subtype.ext h1))
+      ((compEquiv j hj).injective (Subtype.ext h2))
+
+private lemma conjPerm_symm {j : Fin (n + 2)} {hj : 0 < (j : ℕ)}
+    (σ : Equiv.Perm (Fin (n + 2))) (hσ : ∀ i, σ (σ i) = i) (hσ0 : σ ⟨0, by omega⟩ = j)
+    (a : Fin (n + 2)) (ha : a ∈ complFinset j) :
+    conjPerm j hj σ hσ hσ0 ((compEquiv j hj).symm ⟨a, ha⟩) =
+      (compEquiv j hj).symm ⟨σ a, (compl_iff j hj σ hσ hσ0 a).mp ha⟩ := by
+  apply (compEquiv j hj).injective
+  apply Subtype.ext
+  show (compEquiv j hj (conjPerm j hj σ hσ hσ0 ((compEquiv j hj).symm ⟨a, ha⟩)) : Fin (n + 2)) =
+    (compEquiv j hj ((compEquiv j hj).symm ⟨σ a, (compl_iff j hj σ hσ hσ0 a).mp ha⟩) : Fin (n + 2))
+  rw [conjPerm_apply, Equiv.apply_symm_apply, Equiv.apply_symm_apply]
+
+private lemma conjPerm_symm_lt_symm {j : Fin (n + 2)} {hj : 0 < (j : ℕ)}
+    (σ : Equiv.Perm (Fin (n + 2))) (hσ : ∀ i, σ (σ i) = i) (hσ0 : σ ⟨0, by omega⟩ = j)
+    (a c : Fin (n + 2)) (ha : a ∈ complFinset j) (hc : c ∈ complFinset j) :
+    ((compEquiv j hj).symm ⟨c, hc⟩ : Fin (n + 2 - 2)) <
+        conjPerm j hj σ hσ hσ0 ((compEquiv j hj).symm ⟨a, ha⟩) ↔ c < σ a := by
+  rw [conjPerm_symm]
+  have h := compEquiv_symm_lt_iff (j := j) (hj := hj) c (σ a) hc ((compl_iff j hj σ hσ hσ0 a).mp ha)
+  exact h
+
+private lemma conjPerm_symm_lt_conjPerm_symm {j : Fin (n + 2)} {hj : 0 < (j : ℕ)}
+    (σ : Equiv.Perm (Fin (n + 2))) (hσ : ∀ i, σ (σ i) = i) (hσ0 : σ ⟨0, by omega⟩ = j)
+    (a c : Fin (n + 2)) (ha : a ∈ complFinset j) (hc : c ∈ complFinset j) :
+    conjPerm j hj σ hσ hσ0 ((compEquiv j hj).symm ⟨a, ha⟩) <
+        conjPerm j hj σ hσ hσ0 ((compEquiv j hj).symm ⟨c, hc⟩) ↔ σ a < σ c := by
+  rw [conjPerm_symm, conjPerm_symm]
+  exact compEquiv_symm_lt_iff _ _ _ _
+/-- The fixed-point-free involutions of `Fin n`, as a subtype. -/
+private abbrev FpfInvol (n : ℕ) :=
+  {σ : Equiv.Perm (Fin n) // (∀ i, σ (σ i) = i) ∧ (∀ i, σ i ≠ i)}
+private abbrev FpfInvolJ (m : ℕ) (j : Fin m) :=
+  {σ : Equiv.Perm (Fin m) // (∀ i, σ (σ i) = i) ∧ (∀ i, σ i ≠ i) ∧ σ ⟨0, j.pos⟩ = j}
+ 
+/-- `conjPerm` is an involution. -/
+private lemma conjPerm_invol {n : ℕ} (j : Fin (n + 2)) (hj : 0 < (j : ℕ))
+    (σ : Equiv.Perm (Fin (n + 2))) (hσ : ∀ i, σ (σ i) = i) (hσ0 : σ ⟨0, by omega⟩ = j)
+    (x : Fin (n + 2 - 2)) :
+    conjPerm j hj σ hσ hσ0 (conjPerm j hj σ hσ hσ0 x) = x := by
+  have h1 : (compEquiv j hj (conjPerm j hj σ hσ hσ0 x) : Fin (n + 2)) =
+      σ (compEquiv j hj x : Fin (n + 2)) := conjPerm_apply j hj σ hσ hσ0 x
+  have h2 : (compEquiv j hj (conjPerm j hj σ hσ hσ0 (conjPerm j hj σ hσ hσ0 x)) : Fin (n + 2)) =
+      σ (compEquiv j hj (conjPerm j hj σ hσ hσ0 x) : Fin (n + 2)) :=
+    conjPerm_apply j hj σ hσ hσ0 (conjPerm j hj σ hσ hσ0 x)
+  apply (compEquiv j hj).injective
+  apply Subtype.ext
+  exact h2.trans ((congrArg σ h1).trans (hσ _))
+
+/-- `conjPerm` has no fixed points. -/
+private lemma conjPerm_ne {n : ℕ} (j : Fin (n + 2)) (hj : 0 < (j : ℕ))
+    (σ : Equiv.Perm (Fin (n + 2))) (hσ : ∀ i, σ (σ i) = i) (hσ0 : σ ⟨0, by omega⟩ = j)
+    (hfp : ∀ i, σ i ≠ i) (x : Fin (n + 2 - 2)) :
+    conjPerm j hj σ hσ hσ0 x ≠ x := by
+  intro h
+  apply hfp (compEquiv j hj x : Fin (n + 2))
+  exact (conjPerm_apply j hj σ hσ hσ0 x).symm.trans
+    (congrArg (fun y => (compEquiv j hj y : Fin (n + 2))) h)
+
+/-- The swap exchanges `0` and `j` with the complement. -/
+private lemma swap_mem_compl_iff (j : Fin (n + 2)) (hj : 0 < (j : ℕ)) (y : Fin (n + 2)) :
+    (Equiv.swap (⟨0, by omega⟩ : Fin (n + 2)) j) y ∈ complFinset j ↔ y ∈ complFinset j := by
+  have hz : (⟨0, by omega⟩ : Fin (n + 2)) ≠ j := by
+    intro h
+    have := congrArg Fin.val h
+    simp only [Fin.val_zero, Fin.val_mk] at this
+    omega
+  have hmem : ∀ z : Fin (n + 2),
+      z ∈ complFinset j ↔ ¬ z ∈ ({⟨0, by omega⟩, j} : Finset (Fin (n + 2))) := by
+    intro z
+    rw [mem_complFinset, Finset.mem_insert, Finset.mem_singleton, not_or]
+  have hpair : ∀ z : Fin (n + 2), z ∈ ({⟨0, by omega⟩, j} : Finset (Fin (n + 2))) ↔
+      (Equiv.swap (⟨0, by omega⟩ : Fin (n + 2)) j) z ∈
+        ({⟨0, by omega⟩, j} : Finset (Fin (n + 2))) := by
+    intro z
+    simp only [Finset.mem_insert, Finset.mem_singleton]
+    constructor
+    · rintro (rfl | rfl)
+      · right; exact Equiv.swap_apply_left _ _
+      · left; exact Equiv.swap_apply_right _ _
+    · rintro (h | h)
+      · right
+        have h' := congrArg (Equiv.swap (⟨0, by omega⟩ : Fin (n + 2)) j) h
+        simpa [Equiv.swap_apply_self] using h'
+      · left
+        have h' := congrArg (Equiv.swap (⟨0, by omega⟩ : Fin (n + 2)) j) h
+        simpa [Equiv.swap_apply_self] using h'
+  rw [hmem, hmem]
+  exact (hpair y).not.symm
+
+/-- The inverse reindexing of `conjPerm`: `σ = s ∘ e ∘ τ ∘ e⁻¹`, where `s` is
+the swap of `0` and `j` on the complement of `{0, j}`. -/
+private noncomputable def invConjPerm (j : Fin (n + 2)) (hj : 0 < (j : ℕ))
+    (τ : Equiv.Perm (Fin (n + 2 - 2))) : Equiv.Perm (Fin (n + 2)) :=
+  Equiv.Perm.subtypeCongr ((compEquiv j hj).permCongr τ)
+    (@Equiv.Perm.subtypePerm (Fin (n + 2)) (fun y => ¬ y ∈ complFinset j)
+      (Equiv.swap (⟨0, by omega⟩ : Fin (n + 2)) j)
+      (fun y => not_congr (swap_mem_compl_iff j hj y)))
+
+/-- Value of the inverse reindexing on the complement. -/
+private lemma invConjPerm_apply_compl (j : Fin (n + 2)) (hj : 0 < (j : ℕ))
+    (τ : Equiv.Perm (Fin (n + 2 - 2))) (a : Fin (n + 2)) (ha : a ∈ complFinset j) :
+    invConjPerm j hj τ a = compEquiv j hj (τ ((compEquiv j hj).symm ⟨a, ha⟩)) := by
+  rw [invConjPerm, Equiv.Perm.subtypeCongr.left_apply _ _ ha]
+  rfl
+
+/-- The inverse reindexing sends `0` to `j`. -/
+private lemma invConjPerm_zero (j : Fin (n + 2)) (hj : 0 < (j : ℕ))
+    (τ : Equiv.Perm (Fin (n + 2 - 2))) :
+    invConjPerm j hj τ ⟨0, by omega⟩ = j := by
+  have h0 : ¬ (⟨0, by omega⟩ : Fin (n + 2)) ∈ complFinset j := by
+    rw [mem_complFinset]
+    exact fun h => h.1 rfl
+  rw [invConjPerm, Equiv.Perm.subtypeCongr.right_apply _ _ h0]
+  exact Equiv.swap_apply_left _ _
+
+/-- The inverse reindexing is a fixed-point-free involution when `τ` is. -/
+private lemma invConjPerm_invol (j : Fin (n + 2)) (hj : 0 < (j : ℕ))
+    (τ : Equiv.Perm (Fin (n + 2 - 2))) (hτ : ∀ i, τ (τ i) = i) :
+    ∀ i, invConjPerm j hj τ (invConjPerm j hj τ i) = i := by
+  intro i
+  by_cases hi : i ∈ complFinset j
+  · have hi' : invConjPerm j hj τ i ∈ complFinset j := by
+      rw [invConjPerm_apply_compl j hj τ i hi]
+      exact (compEquiv j hj _).2
+    have hval : invConjPerm j hj τ i = compEquiv j hj (τ ((compEquiv j hj).symm ⟨i, hi⟩)) :=
+      invConjPerm_apply_compl j hj τ i hi
+    have hval2 : invConjPerm j hj τ (invConjPerm j hj τ i) =
+        compEquiv j hj (τ ((compEquiv j hj).symm ⟨invConjPerm j hj τ i, hi'⟩)) :=
+      invConjPerm_apply_compl j hj τ _ hi'
+    have e1 : ((compEquiv j hj).symm ⟨invConjPerm j hj τ i, hi'⟩ : Fin (n + 2 - 2)) =
+        τ ((compEquiv j hj).symm ⟨i, hi⟩) := by
+      apply (compEquiv j hj).injective
+      apply Subtype.ext
+      have hL : (compEquiv j hj ((compEquiv j hj).symm ⟨invConjPerm j hj τ i, hi'⟩) : Fin (n + 2)) =
+          invConjPerm j hj τ i :=
+        congrArg Subtype.val ((compEquiv j hj).apply_symm_apply ⟨invConjPerm j hj τ i, hi'⟩)
+      have hR : (compEquiv j hj (τ ((compEquiv j hj).symm ⟨i, hi⟩)) : Fin (n + 2)) =
+          invConjPerm j hj τ i := hval.symm
+      rw [hL, hR]
+    rw [hval2, e1]
+    simp only [hτ]
+    show (compEquiv j hj ((compEquiv j hj).symm ⟨i, hi⟩) : Fin (n + 2)) = i
+    exact congrArg Subtype.val ((compEquiv j hj).apply_symm_apply ⟨i, hi⟩)
+  · have hval : invConjPerm j hj τ i = (Equiv.swap (⟨0, by omega⟩ : Fin (n + 2)) j) i := by
+      rw [invConjPerm, Equiv.Perm.subtypeCongr.right_apply _ _ hi]
+      rfl
+    have hi' : ¬ invConjPerm j hj τ i ∈ complFinset j := by
+      rw [hval]
+      exact swap_mem_compl_iff j hj i |>.not |>.mpr hi
+    have hval2 : invConjPerm j hj τ (invConjPerm j hj τ i) =
+        (Equiv.swap (⟨0, by omega⟩ : Fin (n + 2)) j) (invConjPerm j hj τ i) := by
+      show ((Equiv.Perm.subtypeCongr ((compEquiv j hj).permCongr τ)
+        (@Equiv.Perm.subtypePerm (Fin (n + 2)) (fun y => ¬ y ∈ complFinset j)
+          (Equiv.swap (⟨0, by omega⟩ : Fin (n + 2)) j)
+          (fun y => not_congr (swap_mem_compl_iff j hj y)))) (invConjPerm j hj τ i)) = _
+      rw [Equiv.Perm.subtypeCongr.right_apply _ _ hi']
+      rfl
+    rw [hval2, hval, Equiv.swap_apply_self]
+/-- The inverse reindexing has no fixed points when `τ` has none. -/
+private lemma invConjPerm_ne (j : Fin (n + 2)) (hj : 0 < (j : ℕ))
+    (τ : Equiv.Perm (Fin (n + 2 - 2))) (hτ : ∀ i, τ i ≠ i) :
+    ∀ i, invConjPerm j hj τ i ≠ i := by
+  intro i
+  by_cases hi : i ∈ complFinset j
+  · rw [invConjPerm_apply_compl j hj τ i hi]
+    intro h
+    apply hτ ((compEquiv j hj).symm ⟨i, hi⟩)
+    apply (compEquiv j hj).injective
+    apply Subtype.ext
+    rw [Equiv.apply_symm_apply]
+    exact h
+  · have hval : invConjPerm j hj τ i = (Equiv.swap (⟨0, by omega⟩ : Fin (n + 2)) j) i := by
+      rw [invConjPerm, Equiv.Perm.subtypeCongr.right_apply _ _ hi]
+      rfl
+    rw [hval]
+    rw [Equiv.swap_apply_ne_self_iff]
+    refine ⟨?_, ?_⟩
+    · intro h0
+      have := congrArg Fin.val h0
+      simp only [Fin.val_zero, Fin.val_mk] at this
+      omega
+    · by_contra hc
+      push_neg at hc
+      exact hi (by rw [mem_complFinset]; exact ⟨hc.1, hc.2⟩)
+
+/-- Conjugating the inverse reindexing gives back `τ`. -/
+private lemma conjPerm_invConjPerm (j : Fin (n + 2)) (hj : 0 < (j : ℕ))
+    (τ : Equiv.Perm (Fin (n + 2 - 2))) (hτ : ∀ i, τ (τ i) = i) :
+    conjPerm j hj (invConjPerm j hj τ) (invConjPerm_invol j hj τ hτ)
+      (invConjPerm_zero j hj τ) = τ := by
+  apply Equiv.ext
+  intro x
+  have hx : ((compEquiv j hj x : Fin (n + 2)) ∈ complFinset j) := (compEquiv j hj x).2
+  have h1 : (compEquiv j hj (conjPerm j hj (invConjPerm j hj τ) (invConjPerm_invol j hj τ hτ)
+      (invConjPerm_zero j hj τ) x) : Fin (n + 2)) =
+      invConjPerm j hj τ (compEquiv j hj x) :=
+    conjPerm_apply j hj _ _ _ x
+  have h2 : invConjPerm j hj τ (compEquiv j hj x) =
+      compEquiv j hj (τ ((compEquiv j hj).symm ⟨compEquiv j hj x, hx⟩)) :=
+    invConjPerm_apply_compl j hj τ _ hx
+  have h3 : ((compEquiv j hj).symm ⟨compEquiv j hj x, hx⟩ : Fin (n + 2 - 2)) = x :=
+    (compEquiv j hj).symm_apply_apply x
+  have hkey : (compEquiv j hj (conjPerm j hj (invConjPerm j hj τ) (invConjPerm_invol j hj τ hτ)
+      (invConjPerm_zero j hj τ) x) : Fin (n + 2)) = compEquiv j hj (τ x) := by
+    rw [h1, h2, h3]
+  exact (compEquiv j hj).injective (Subtype.ext hkey)
+
+end
+
+/-! ## The involution bijection -/
+
+noncomputable def pairComplementEquiv {n : ℕ} (j : Fin n) (hj : (j : ℕ) ≠ 0) :
+    {i : Fin n // i ≠ ⟨0, by omega⟩ ∧ i ≠ j} ≃ Fin (n - 2) := by
+  have hne : (⟨0, by omega⟩ : Fin n) ≠ j := by
+    intro h
+    exact hj (by rw [← h])
+  have hc : (Finset.univ \ {⟨0, by omega⟩, j}).card = n - 2 := by
+    have h2 : ({⟨0, by omega⟩, j} : Finset (Fin n)).card = 2 := Finset.card_pair hne
+    have h := Finset.card_sdiff (s := ({⟨0, by omega⟩, j} : Finset (Fin n))) (t := Finset.univ) (Finset.subset_univ _)
+    rw [Finset.card_univ, Fintype.card_fin, h2] at h
+    exact h.trans (by omega)
+  have hmem : ∀ i : Fin n, i ∈ (Finset.univ \ {⟨0, by omega⟩, j}) ↔ i ≠ ⟨0, by omega⟩ ∧ i ≠ j := by
+    intro i
+    rw [Finset.mem_sdiff, Finset.mem_insert, Finset.mem_singleton]
+    simp only [Finset.mem_univ, true_and, not_or]
+  exact (Equiv.subtypeEquivRight hmem).symm.trans
+    ((Finset.orderIsoOfFin (Finset.univ \ {⟨0, by omega⟩, j}) hc).toEquiv.symm.trans
+      (finCongr (by simp [Fintype.card_fin])))
+
+/-- `σ` with `σ z = j` (an involution) maps the complement of `{z, j}` into
+itself. -/
+private lemma maps_complement {n : ℕ} (j z : Fin n)
+    (σ : Equiv.Perm (Fin n)) (hinv : ∀ i, σ (σ i) = i)
+    (h0 : σ z = j) (i : Fin n) (hi : i ≠ z ∧ i ≠ j) :
+    σ i ≠ z ∧ σ i ≠ j := by
+  constructor
+  · intro h
+    apply hi.1
+    have h1 : i = j := by rw [← hinv i, h, h0]
+    exact absurd h1 hi.2
+  · intro h
+    apply hi.1
+    have h2 : σ (σ i) = σ j := congrArg σ h
+    rw [hinv i] at h2
+    have h3 : σ j = z := by rw [← h0, hinv]
+    exact h2.trans h3
+
+/-- Applying an involution to a point outside the fixed set `{z, j}` stays
+outside it, in the exact form needed by `subtypePerm`. -/
+private lemma subtype_iff {n : ℕ} (j z : Fin n)
+    (σ : Equiv.Perm (Fin n)) (hinv : ∀ i, σ (σ i) = i)
+    (h0 : σ z = j) (x : Fin n) :
+    (fun x => x ≠ z ∧ x ≠ j) (σ x) ↔ x ≠ z ∧ x ≠ j := by
+  constructor
+  · intro h
+    have h' : σ x ≠ z ∧ σ x ≠ j := h
+    have h2 := maps_complement j z σ hinv h0 (σ x) h'
+    rwa [hinv x] at h2
+  · intro h
+    exact maps_complement j z σ hinv h0 x h
+
+/-- Conjugating by the complement equivalence gives the involution bijection. -/
+noncomputable def involPerm {n : ℕ} (j : Fin n) (hj : (j : ℕ) ≠ 0)
+    (σ : Equiv.Perm (Fin n)) (hinv : ∀ i, σ (σ i) = i) (h0 : σ ⟨0, by omega⟩ = j) :
+    Equiv.Perm (Fin (n - 2)) :=
+  let z : Fin n := ⟨0, Nat.pos_of_ne_zero (by rintro rfl; exact hj (Fin.elim0 j))⟩
+  have hz : z = ⟨0, by omega⟩ := Fin.ext rfl
+  have h0' : σ z = j := by rw [hz]; exact h0
+  (pairComplementEquiv j hj).permCongr
+    (@Equiv.Perm.subtypePerm (Fin n) (fun x => x ≠ z ∧ x ≠ j) σ (subtype_iff j z σ hinv h0'))
+
+private noncomputable def mySymmPerm {n : ℕ} (j : Fin n) (hj : (j : ℕ) ≠ 0)
+    (τ : Equiv.Perm (Fin (n - 2))) : Equiv.Perm {i : Fin n // i ≠ ⟨0, by have := j.isLt; omega⟩ ∧ i ≠ j} :=
+  (pairComplementEquiv j hj).symm.permCongr τ
+
+private lemma permCongr_invol {α β : Type} (e : α ≃ β) (f : Equiv.Perm α) (hf : ∀ x, f (f x) = x) :
+    ∀ x, (e.permCongr f) ((e.permCongr f) x) = x := by
+  intro x
+  simp only [Equiv.permCongr_apply]
+  rw [show e.symm (e (f (e.symm x))) = f (e.symm x) from e.symm_apply_apply _]
+  rw [hf, e.apply_symm_apply]
+
+private def mySub {n : ℕ} (j : Fin n) (hj : (j : ℕ) ≠ 0)
+    (σ : Equiv.Perm (Fin n)) (hinv : ∀ i, σ (σ i) = i) (h0 : σ ⟨0, by omega⟩ = j) :
+    Equiv.Perm {x : Fin n // x ≠ ⟨0, by have := j.isLt; omega⟩ ∧ x ≠ j} :=
+  Equiv.Perm.subtypePerm σ (p := fun x => x ≠ ⟨0, by have := j.isLt; omega⟩ ∧ x ≠ j)
+    (fun x => subtype_iff j ⟨0, by have := j.isLt; omega⟩ σ hinv h0 x)
+
+private lemma mySub_invol {n : ℕ} (j : Fin n) (hj : (j : ℕ) ≠ 0)
+    (σ : Equiv.Perm (Fin n)) (hinv : ∀ i, σ (σ i) = i) (h0 : σ ⟨0, by omega⟩ = j) :
+    ∀ x, mySub j hj σ hinv h0 (mySub j hj σ hinv h0 x) = x := by
+  intro x
+  have hx := hinv (x : Fin n)
+  exact Subtype.ext hx
+
+private lemma involPerm_invol {n : ℕ} (j : Fin n) (hj : (j : ℕ) ≠ 0)
+    (σ : Equiv.Perm (Fin n)) (hinv : ∀ i, σ (σ i) = i) (h0 : σ ⟨0, by omega⟩ = j) :
+    ∀ i, involPerm j hj σ hinv h0 (involPerm j hj σ hinv h0 i) = i := by
+  have h := permCongr_invol (pairComplementEquiv j hj) (mySub j hj σ hinv h0)
+    (mySub_invol j hj σ hinv h0)
+  exact h
+
+/-- The involution `σ` with `σ z = j` restricted to the complement, as a
+permutation of the complement subtype. -/
+private noncomputable def compPerm {n : ℕ} (j : Fin n) (hj : (j : ℕ) ≠ 0)
+    (σ : Equiv.Perm (Fin n)) (hinv : ∀ i, σ (σ i) = i) (h0 : σ ⟨0, by omega⟩ = j) :
+    Equiv.Perm {x : Fin n // x ≠ ⟨0, by have := j.isLt; omega⟩ ∧ x ≠ j} :=
+  @Equiv.Perm.subtypePerm (Fin n) (fun x => x ≠ ⟨0, by have := j.isLt; omega⟩ ∧ x ≠ j) σ
+    (subtype_iff j ⟨0, by have := j.isLt; omega⟩ σ hinv h0)
+
+private lemma compPerm_invol {n : ℕ} (j : Fin n) (hj : (j : ℕ) ≠ 0)
+    (σ : Equiv.Perm (Fin n)) (hinv : ∀ i, σ (σ i) = i) (h0 : σ ⟨0, by omega⟩ = j) :
+    ∀ x, compPerm j hj σ hinv h0 (compPerm j hj σ hinv h0 x) = x := by
+  intro x
+  have hx := hinv (x : Fin n)
+  exact Subtype.ext hx
+
+private noncomputable def involPerm2 {n : ℕ} (j : Fin n) (hj : (j : ℕ) ≠ 0)
+    (σ : Equiv.Perm (Fin n)) (hinv : ∀ i, σ (σ i) = i) (h0 : σ ⟨0, by omega⟩ = j) :
+    Equiv.Perm (Fin (n - 2)) :=
+  (pairComplementEquiv j hj).permCongr (compPerm j hj σ hinv h0)
+
+private lemma involPerm2_invol {n : ℕ} (j : Fin n) (hj : (j : ℕ) ≠ 0)
+    (σ : Equiv.Perm (Fin n)) (hinv : ∀ i, σ (σ i) = i) (h0 : σ ⟨0, by omega⟩ = j) :
+    ∀ i, involPerm2 j hj σ hinv h0 (involPerm2 j hj σ hinv h0 i) = i :=
+  permCongr_invol _ _ (compPerm_invol j hj σ hinv h0)
+
+private lemma permCongr_symm_apply' {α β : Type} (e : α ≃ β) (p : Equiv.Perm β) (x : α) :
+    e ((e.permCongr.symm p) x) = p (e x) := by
+  rw [Equiv.permCongr_symm_apply, e.apply_symm_apply]
+
+private lemma permCongr_symm_invol' {α β : Type} (e : α ≃ β) (p : Equiv.Perm β)
+    (h : ∀ y, p (p y) = y) : ∀ y, (e.permCongr.symm p) ((e.permCongr.symm p) y) = y := by
+  intro y
+  apply e.injective
+  rw [permCongr_symm_apply', permCongr_symm_apply', h]
+
+private lemma subtypeCongr_invol {α : Type} {p : α → Prop} [DecidablePred p]
+    {ep : Equiv.Perm {a // p a}} {en : Equiv.Perm {a // ¬p a}}
+    (hep : ∀ x, ep (ep x) = x) (hen : ∀ x, en (en x) = x) :
+    ∀ x, (ep.subtypeCongr en) ((ep.subtypeCongr en) x) = x := by
+  intro x
+  by_cases hx : p x
+  · have hx' : p ((ep ⟨x, hx⟩ : {a // p a}) : α) := (ep ⟨x, hx⟩).2
+    rw [show (ep.subtypeCongr en) x = (↑(ep ⟨x, hx⟩) : α) from Equiv.Perm.subtypeCongr.left_apply _ _ hx]
+    rw [show (ep.subtypeCongr en) (↑(ep ⟨x, hx⟩) : α) =
+        (↑(ep ⟨(↑(ep ⟨x, hx⟩) : α), hx'⟩) : α) from Equiv.Perm.subtypeCongr.left_apply _ _ hx']
+    exact congrArg Subtype.val (hep ⟨x, hx⟩)
+  · have hx' : ¬p ((en ⟨x, hx⟩ : {a // ¬p a}) : α) := (en ⟨x, hx⟩).2
+    rw [show (ep.subtypeCongr en) x = (↑(en ⟨x, hx⟩) : α) from Equiv.Perm.subtypeCongr.right_apply _ _ hx]
+    rw [show (ep.subtypeCongr en) (↑(en ⟨x, hx⟩) : α) =
+        (↑(en ⟨(↑(en ⟨x, hx⟩) : α), hx'⟩) : α) from Equiv.Perm.subtypeCongr.right_apply _ _ hx']
+    exact congrArg Subtype.val (hen ⟨x, hx⟩)
+
+private lemma subtypeCongr_zero {α : Type} {p : α → Prop} [DecidablePred p]
+    {ep : Equiv.Perm {a // p a}} {en : Equiv.Perm {a // ¬p a}} {z j : α}
+    (hz : ¬p z) (hen : (en ⟨z, hz⟩ : α) = j) : (ep.subtypeCongr en) z = j := by
+  rw [Equiv.Perm.subtypeCongr.right_apply _ _ hz]
+  exact hen
+
+private lemma subtypeCongr_left_val {α : Type} {p : α → Prop} [DecidablePred p]
+    (ep : Equiv.Perm {a // p a}) (en : Equiv.Perm {a // ¬p a}) (x : {a // p a}) :
+    ((ep.subtypeCongr en) x : α) = (ep x : α) :=
+  Equiv.Perm.subtypeCongr.left_apply ep en x.2
+
+private lemma permCongr_cancel {α β : Type} (e : α ≃ β) (f : Equiv.Perm α) (x : α) :
+    e.symm ((e.permCongr f) (e x)) = f x := by
+  rw [Equiv.permCongr_apply, e.symm_apply_apply, e.symm_apply_apply]
+
+set_option maxHeartbeats 2000000 in
+/-- The involution bijection: involutions without fixed points with
+`σ 0 = j` correspond to involutions without fixed points of `Fin (n-2)`. -/
+noncomputable def involBij {n : ℕ} (j : Fin n) (hj : (j : ℕ) ≠ 0) :
+    {σ : Equiv.Perm (Fin n) // (∀ i, σ (σ i) = i) ∧ (∀ i, σ i ≠ i) ∧ σ ⟨0, by omega⟩ = j} ≃
+      {τ : Equiv.Perm (Fin (n - 2)) // (∀ i, τ (τ i) = i) ∧ (∀ i, τ i ≠ i)} :=
+  let z : Fin n := ⟨0, Nat.pos_of_ne_zero (by rintro rfl; exact hj (Fin.elim0 j))⟩
+  have hzj : z ≠ j := by
+    intro h
+    have h' : (z : ℕ) = (j : ℕ) := congrArg Fin.val h
+    simp only [Fin.val_mk] at h'
+    exact hj h'.symm
+  let p : Fin n → Prop := fun x => x ≠ z ∧ x ≠ j
+  have hdec : DecidablePred p := fun x => by
+    dsimp only [p]
+    infer_instance
+  letI := hdec
+  have hswap : ∀ x, p ((Equiv.swap z j) x) ↔ p x := by
+    intro x
+    by_cases h1 : x = z
+    · subst h1
+      rw [Equiv.swap_apply_left]
+      simp only [p, hzj, ne_eq, not_true_eq_false, not_false_eq_true, false_and, and_false,
+        true_and, not_and, not_not]
+    · by_cases h2 : x = j
+      · subst h2
+        rw [Equiv.swap_apply_right]
+        simp only [p, hzj, ne_eq, not_true_eq_false, not_false_eq_true, false_and, and_false,
+          true_and, not_and, not_not]
+      · rw [Equiv.swap_apply_of_ne_of_ne h1 h2]
+  { toFun := fun σ => ⟨involPerm2 j hj σ.1 σ.2.1 σ.2.2.2,
+      involPerm2_invol j hj σ.1 σ.2.1 σ.2.2.2,
+      fun i => by
+        intro h
+        have h1 : compPerm j hj σ.1 σ.2.1 σ.2.2.2 ((pairComplementEquiv j hj).symm i) =
+            (pairComplementEquiv j hj).symm i := by
+          have h' : (pairComplementEquiv j hj).symm ((involPerm2 j hj σ.1 σ.2.1 σ.2.2.2) i) =
+              (pairComplementEquiv j hj).symm i := by rw [h]
+          rw [involPerm2] at h'
+          simpa [Equiv.permCongr_apply] using h'
+        exact σ.2.2.1 _ (Subtype.ext_iff.mp h1)⟩
+    invFun := fun τ =>
+      let G : Equiv.Perm (Fin n) := Equiv.Perm.subtypeCongr
+        ((pairComplementEquiv j hj).permCongr.symm τ.1)
+        (@Equiv.Perm.subtypePerm (Fin n) (fun x => ¬p x) (Equiv.swap z j) (fun x => not_congr (hswap x)))
+      have ep_invol : ∀ y : {x // p x}, ((pairComplementEquiv j hj).permCongr.symm τ.1)
+          (((pairComplementEquiv j hj).permCongr.symm τ.1) y) = y :=
+        permCongr_symm_invol' _ _ τ.2.1
+      have ep_fixed : ∀ y : {x // p x}, ((pairComplementEquiv j hj).permCongr.symm τ.1) y ≠ y := by
+        intro y h
+        apply τ.2.2 ((pairComplementEquiv j hj) y)
+        have h2 := congrArg (pairComplementEquiv j hj) h
+        rw [permCongr_symm_apply'] at h2
+        exact h2
+      have en_invol : ∀ y : {x // ¬p x},
+          (@Equiv.Perm.subtypePerm (Fin n) (fun x => ¬p x) (Equiv.swap z j) (fun x => not_congr (hswap x)))
+            ((@Equiv.Perm.subtypePerm (Fin n) (fun x => ¬p x) (Equiv.swap z j) (fun x => not_congr (hswap x))) y) = y := by
+        intro y
+        apply Subtype.ext
+        show (Equiv.swap z j) ((Equiv.swap z j) y.1) = y.1
+        rw [Equiv.swap_apply_self]
+      have en_fixed : ∀ y : {x // ¬p x},
+          (@Equiv.Perm.subtypePerm (Fin n) (fun x => ¬p x) (Equiv.swap z j) (fun x => not_congr (hswap x))) y ≠ y := by
+        intro y h
+        have hy : y.1 = z ∨ y.1 = j := by
+          by_cases h1 : y.1 = z
+          · exact Or.inl h1
+          · by_cases h2 : y.1 = j
+            · exact Or.inr h2
+            · exact absurd ⟨h1, h2⟩ y.2
+        have hval : (Equiv.swap z j) y.1 = y.1 := by
+          have := congrArg Subtype.val h
+          simpa only [Equiv.Perm.subtypePerm_apply] using this
+        rcases hy with h1 | h1
+        · rw [h1, Equiv.swap_apply_left] at hval
+          exact hzj hval.symm
+        · rw [h1, Equiv.swap_apply_right] at hval
+          exact hzj hval
+      have G_invol : ∀ x, G (G x) = x := by
+        intro x
+        by_cases hx : p x
+        · have hGx : G x = (↑(((pairComplementEquiv j hj).permCongr.symm τ.1) ⟨x, hx⟩) : Fin n) :=
+            Equiv.Perm.subtypeCongr.left_apply _ _ hx
+          have hx' : p (↑(((pairComplementEquiv j hj).permCongr.symm τ.1) ⟨x, hx⟩) : Fin n) :=
+            Subtype.property _
+          have hGG : G (G x) = (↑(((pairComplementEquiv j hj).permCongr.symm τ.1) ⟨
+              (↑(((pairComplementEquiv j hj).permCongr.symm τ.1) ⟨x, hx⟩) : Fin n), hx'⟩) : Fin n) := by
+            rw [hGx]
+            exact Equiv.Perm.subtypeCongr.left_apply _ _ hx'
+          rw [hGG]
+          exact congrArg Subtype.val (ep_invol ⟨x, hx⟩)
+        · have hGx : G x = (↑((@Equiv.Perm.subtypePerm (Fin n) (fun x => ¬p x) (Equiv.swap z j)
+              (fun x => not_congr (hswap x))) ⟨x, hx⟩) : Fin n) :=
+            Equiv.Perm.subtypeCongr.right_apply _ _ hx
+          have hx' : ¬p ((Equiv.swap z j) (x : Fin n)) :=
+            (Subtype.property ((@Equiv.Perm.subtypePerm (Fin n) (fun x => ¬p x) (Equiv.swap z j)
+              (fun x => not_congr (hswap x))) ⟨x, hx⟩))
+          have hGG : G (G x) = (↑((@Equiv.Perm.subtypePerm (Fin n) (fun x => ¬p x)
+              (Equiv.swap z j) (fun x => not_congr (hswap x))) ⟨
+              (↑((@Equiv.Perm.subtypePerm (Fin n) (fun x => ¬p x) (Equiv.swap z j)
+                (fun x => not_congr (hswap x))) ⟨x, hx⟩) : Fin n), hx'⟩) : Fin n) := by
+            rw [hGx]
+            exact Equiv.Perm.subtypeCongr.right_apply _ _ hx'
+          rw [hGG]
+          exact congrArg Subtype.val (en_invol ⟨x, hx⟩)
+      have G_fixed : ∀ x, G x ≠ x := by
+        intro x
+        by_cases hx : p x
+        · rw [show G x = (↑(((pairComplementEquiv j hj).permCongr.symm τ.1) ⟨x, hx⟩) : Fin n) from
+            Equiv.Perm.subtypeCongr.left_apply _ _ hx]
+          intro h
+          exact ep_fixed ⟨x, hx⟩ (Subtype.ext h)
+        · rw [show G x = (↑((@Equiv.Perm.subtypePerm (Fin n) (fun x => ¬p x) (Equiv.swap z j)
+            (fun x => not_congr (hswap x))) ⟨x, hx⟩) : Fin n) from
+            Equiv.Perm.subtypeCongr.right_apply _ _ hx]
+          intro h
+          exact en_fixed ⟨x, hx⟩ (Subtype.ext h)
+      ⟨G, G_invol, G_fixed, by
+        have hz0 : ¬p z := by
+          simp only [p, ne_eq, not_true_eq_false, not_false_eq_true, false_and, and_false]
+        rw [show G z = (↑((@Equiv.Perm.subtypePerm (Fin n) (fun x => ¬p x)
+          (Equiv.swap z j) (fun x => not_congr (hswap x))) ⟨z, hz0⟩) : Fin n) from
+          Equiv.Perm.subtypeCongr.right_apply _ _ hz0]
+        have hval : ((@Equiv.Perm.subtypePerm (Fin n) (fun x => ¬p x) (Equiv.swap z j)
+            (fun x => not_congr (hswap x))) ⟨z, hz0⟩ : Fin n) = (Equiv.swap z j) z := rfl
+        rw [hval, Equiv.swap_apply_left]⟩
+    left_inv := by
+      intro σ
+      apply Subtype.ext
+      show (Equiv.Perm.subtypeCongr
+        ((pairComplementEquiv j hj).permCongr.symm (involPerm2 j hj σ.1 σ.2.1 σ.2.2.2))
+        (@Equiv.Perm.subtypePerm (Fin n) (fun x => ¬p x) (Equiv.swap z j)
+          (fun x => not_congr (hswap x)))) = σ.1
+      have hcomp : (pairComplementEquiv j hj).permCongr.symm (involPerm2 j hj σ.1 σ.2.1 σ.2.2.2) =
+          compPerm j hj σ.1 σ.2.1 σ.2.2.2 := by
+        rw [show involPerm2 j hj σ.1 σ.2.1 σ.2.2.2 =
+            (pairComplementEquiv j hj).permCongr (compPerm j hj σ.1 σ.2.1 σ.2.2.2) from rfl]
+        apply Equiv.Perm.ext
+        intro x
+        exact permCongr_cancel (pairComplementEquiv j hj) (compPerm j hj σ.1 σ.2.1 σ.2.2.2) x
+      rw [hcomp]
+      apply Equiv.Perm.ext
+      intro x
+      by_cases hx : p x
+      · rw [Equiv.Perm.subtypeCongr.left_apply _ _ hx]
+        exact congrArg Subtype.val rfl
+      · rw [Equiv.Perm.subtypeCongr.right_apply _ _ hx]
+        have hxz : x = z ∨ x = j := by
+          by_cases h1 : x = z
+          · exact Or.inl h1
+          · by_cases h2 : x = j
+            · exact Or.inr h2
+            · exact absurd ⟨h1, h2⟩ hx
+        have hswap_x : (Equiv.swap z j) x = σ.1 x := by
+          rcases hxz with h1 | h1
+          · rw [h1, Equiv.swap_apply_left]
+            exact σ.2.2.2.symm
+          · rw [h1, Equiv.swap_apply_right]
+            have h2 := congrArg σ.1 σ.2.2.2
+            rw [σ.2.1] at h2
+            exact h2
+        show ((@Equiv.Perm.subtypePerm (Fin n) (fun x => ¬p x) (Equiv.swap z j)
+          (fun x => not_congr (hswap x))) ⟨x, hx⟩ : Fin n) = σ.1 x
+        rw [show ↑((@Equiv.Perm.subtypePerm (Fin n) (fun x => ¬p x) (Equiv.swap z j)
+          (fun x => not_congr (hswap x))) ⟨x, hx⟩) = (Equiv.swap z j) x from rfl]
+        rw [hswap_x]
+    right_inv := fun τ => Subtype.ext (by
+      let ep : Equiv.Perm {x : Fin n // p x} := (pairComplementEquiv j hj).permCongr.symm τ.1
+      let en : Equiv.Perm {x : Fin n // ¬p x} := Equiv.Perm.subtypePerm (Equiv.swap z j)
+        (p := fun x => ¬p x) (fun x => not_congr (hswap x))
+      let GG : Equiv.Perm (Fin n) := Equiv.Perm.subtypeCongr ep en
+      have hep : ∀ y, ep (ep y) = y := permCongr_symm_invol' _ _ τ.2.1
+      have hen : ∀ y, en (en y) = y := by
+        intro y
+        apply Subtype.ext
+        show (Equiv.swap z j) ((Equiv.swap z j) y.1) = y.1
+        rw [Equiv.swap_apply_self]
+      have hinvG : ∀ i, GG (GG i) = i := subtypeCongr_invol hep hen
+      have h0G : GG z = j := by
+        have hz0 : ¬p z := by
+          simp only [p, ne_eq, not_true_eq_false, not_false_eq_true, false_and, and_false]
+        exact subtypeCongr_zero hz0 (by
+          show (Equiv.swap z j) z = j
+          rw [Equiv.swap_apply_left])
+      have hcomp : compPerm j hj GG hinvG h0G = ep := by
+        apply Equiv.Perm.ext
+        intro x
+        apply Subtype.ext
+        exact subtypeCongr_left_val ep en x
+      show (involPerm2 j hj GG hinvG h0G) = τ.1
+      have h1 : involPerm2 j hj GG hinvG h0G =
+          (pairComplementEquiv j hj).permCongr (compPerm j hj GG hinvG h0G) := rfl
+      rw [h1, hcomp]
+      exact (Equiv.apply_symm_apply (pairComplementEquiv j hj).permCongr τ.1)) }
+
+/-- With `σ 0 = j ≠ 0`, the index `0` is in the set `{i | i < σ i}` and the
+product splits off the factor `A 0 j`. -/
+private lemma prod_split_zero {n : ℕ} (A : Matrix (Fin n) (Fin n) ℤ)
+    (σ : Equiv.Perm (Fin n)) (j : Fin n) (hj : 0 < (j : ℕ))
+    (h0 : σ ⟨0, by omega⟩ = j) :
+    ∏ i ∈ (Finset.univ.filter (fun i => i < σ i)), A i (σ i) =
+      A ⟨0, by omega⟩ j * ∏ i ∈ (Finset.univ.filter (fun i => i < σ i)).erase ⟨0, by omega⟩,
+        A i (σ i) := by
+  have hmem : (⟨0, by omega⟩ : Fin n) ∈ Finset.univ.filter (fun i => i < σ i) := by
+    simp only [Finset.mem_filter, Finset.mem_univ, true_and, Fin.lt_def]
+    simp only [Fin.val_zero, h0]
+    exact hj
+  rw [← Finset.mul_prod_erase _ _ hmem]
+  rw [h0]
+
+/-- The complement-avoiding crossing pairs of `σ` are the crossing pairs of `τ`. -/
+lemma card_crossAvoid (j : Fin (n + 2)) (hj : 0 < (j : ℕ))
+    (σ : Equiv.Perm (Fin (n + 2))) (hσ : ∀ i, σ (σ i) = i) (hσ0 : σ ⟨0, by omega⟩ = j) :
+    (crossAvoid σ j).card = crossNum (conjPerm j hj σ hσ hσ0) := by
+  rw [crossNum_eq_card]
+  -- the value of the enumeration on an inverse image
+  have key2 : ∀ s : {y : Fin (n + 2) // y ∈ complFinset j},
+      (compEquiv j hj ((compEquiv j hj).symm s) : Fin (n + 2)) = s.val :=
+    fun s => congrArg Subtype.val ((compEquiv j hj).apply_symm_apply s)
+  -- the enumeration reverses nothing: it preserves order both ways
+  have key3 : ∀ (a b : Fin (n + 2)) (ha : a ∈ complFinset j) (hb : b ∈ complFinset j),
+      ((compEquiv j hj).symm ⟨a, ha⟩ : Fin (n + 2 - 2)) < (compEquiv j hj).symm ⟨b, hb⟩ ↔ a < b := by
+    intro a b ha hb
+    rw [← compEquiv_lt_iff]
+    show (compEquiv j hj ((compEquiv j hj).symm ⟨a, ha⟩) : Fin (n + 2)) <
+        (compEquiv j hj ((compEquiv j hj).symm ⟨b, hb⟩) : Fin (n + 2)) ↔ a < b
+    rw [Equiv.apply_symm_apply, Equiv.apply_symm_apply]
+  have himg : crossAvoid σ j = (crossPairs (conjPerm j hj σ hσ hσ0)).image (pairEmb j hj) := by
+    ext p
+    rw [crossAvoid, Finset.mem_filter, Finset.mem_image]
+    constructor
+    · rintro ⟨hpair, h1, h2⟩
+      obtain ⟨hlt1, hlt2, hltac, hltc, hltσ⟩ := mem_crossPairs_iff.mp hpair
+      refine ⟨((compEquiv j hj).symm ⟨p.1, h1⟩, (compEquiv j hj).symm ⟨p.2, h2⟩), ?_, ?_⟩
+      · rw [mem_crossPairs_iff]
+        refine ⟨?_, ?_, ?_, ?_, ?_⟩
+        · rw [conjPerm_lt_iff, key2]
+          exact hlt1
+        · rw [conjPerm_lt_iff, key2]
+          exact hlt2
+        · rw [key3 p.1 p.2 h1 h2]
+          exact hltac
+        · rw [conjPerm_symm_lt_symm]
+          exact hltc
+        · rw [conjPerm_symm_lt_conjPerm_symm]
+          exact hltσ
+      · exact Prod.ext (key2 _) (key2 _)
+    · rintro ⟨q, hq, rfl⟩
+      obtain ⟨hx, hy, hxy, hylt, hσlt⟩ := mem_crossPairs_iff.mp hq
+      have e := conjPerm_lt_iff j hj σ hσ hσ0
+      have h1 : (compEquiv j hj q.1 : Fin (n + 2)) < σ (compEquiv j hj q.1) := (e q.1).mp hx
+      have h2 : (compEquiv j hj q.2 : Fin (n + 2)) < σ (compEquiv j hj q.2) := (e q.2).mp hy
+      have h3 : (compEquiv j hj q.2 : Fin (n + 2)) < σ (compEquiv j hj q.1) := by
+        rw [← conjPerm_apply j hj σ hσ hσ0 q.1]
+        exact (compEquiv_lt_iff _ _).mpr hylt
+      have h5 : σ (compEquiv j hj q.1) < σ (compEquiv j hj q.2) := by
+        rw [← conjPerm_apply j hj σ hσ hσ0 q.1, ← conjPerm_apply j hj σ hσ hσ0 q.2]
+        exact (compEquiv_lt_iff _ _).mpr hσlt
+      refine ⟨mem_crossPairs_iff.mpr ⟨?_, ?_, ?_, ?_, ?_⟩,
+        (compEquiv j hj q.1).2, (compEquiv j hj q.2).2⟩
+      · exact h1
+      · exact h2
+      · exact (compEquiv_lt_iff (j := j) (hj := hj) q.1 q.2).mpr hxy
+      · exact h3
+      · exact h5
+  rw [himg, Finset.card_image_of_injective _ (pairEmb j hj).injective]
+
+/-- The complement-avoiding part is the `Kset`-indexed family of pairs `(0, c)`. -/
+lemma crossZero_eq (j : Fin (n + 2)) (hj : 0 < (j : ℕ))
+    (σ : Equiv.Perm (Fin (n + 2))) (hσ : ∀ i, σ (σ i) = i) (hσ0 : σ ⟨0, by omega⟩ = j) :
+    crossZero σ j = (Kset σ j).image (fun c => ((⟨0, by omega⟩ : Fin (n + 2)), c)) := by
+  have hz : σ j = (⟨0, by omega⟩ : Fin (n + 2)) := by rw [← hσ0, hσ]
+  have hj' : (⟨0, by omega⟩ : Fin (n + 2)) < j := hj
+  have h0σ : (⟨0, by omega⟩ : Fin (n + 2)) < σ ⟨0, by omega⟩ := by rw [hσ0]; exact hj
+  ext p
+  rw [crossZero, Finset.mem_filter, Finset.mem_image]
+  constructor
+  · rintro ⟨hpair, hnc⟩
+    obtain ⟨hlt1, hlt2, hlt12, hlt2σ, hltσ⟩ := mem_crossPairs_iff.mp hpair
+    have h1j : p.1 ≠ j := by
+      intro h
+      rw [h, hz] at hlt2σ
+      exact absurd hlt2σ (not_lt.mpr (Fin.zero_le' p.2))
+    have h2j : p.2 ≠ j := by
+      intro h
+      rw [h, hz] at hltσ
+      exact absurd hltσ (not_lt.mpr (Fin.zero_le' (σ p.1)))
+    have h2_0 : p.2 ≠ ⟨0, by omega⟩ := ne_of_gt (lt_of_le_of_lt (Fin.zero_le' p.1) hlt12)
+    have h1_0 : p.1 = ⟨0, by omega⟩ := by
+      by_contra h
+      exact hnc ⟨(mem_complFinset.mpr ⟨h, h1j⟩), (mem_complFinset.mpr ⟨h2_0, h2j⟩)⟩
+    refine ⟨p.2, ?_, ?_⟩
+    · rw [mem_Kset]
+      refine ⟨?_, ?_, ?_⟩
+      · rw [h1_0] at hlt12
+        exact lt_of_le_of_lt (Fin.zero_le' _) hlt12
+      · rw [h1_0] at hlt2σ
+        rw [hσ0] at hlt2σ
+        exact hlt2σ
+      · rw [h1_0] at hltσ
+        rwa [hσ0] at hltσ
+    · exact Prod.ext h1_0.symm rfl
+  · rintro ⟨c, hc, rfl⟩
+    obtain ⟨h0c, hcj, hjc⟩ := mem_Kset.mp hc
+    refine ⟨mem_crossPairs_iff.mpr ⟨?_, ?_, ?_, ?_, ?_⟩, ?_⟩
+    · show (⟨0, by omega⟩ : Fin (n + 2)) < σ ⟨0, by omega⟩
+      rw [hσ0]; exact hj' 
+    · show c < σ c
+      exact hcj.trans hjc
+    · show (⟨0, by omega⟩ : Fin (n + 2)) < c
+      exact h0c
+    · show c < σ (⟨0, by omega⟩ : Fin (n + 2))
+      rw [hσ0]; exact hcj
+    · show σ (⟨0, by omega⟩ : Fin (n + 2)) < σ c
+      rw [hσ0]; exact hjc
+    · intro h1
+      have hne : ((⟨0, by omega⟩ : Fin (n + 2)), c).1 ≠ ⟨0, by omega⟩ := (mem_complFinset.mp h1.1).1
+      exact hne rfl
+
+/-- The crossings of `σ` split into those of `τ` and the `#Kset` crossings of the
+arc through `0`. -/
+lemma crossNum_split (j : Fin (n + 2)) (hj : 0 < (j : ℕ))
+    (σ : Equiv.Perm (Fin (n + 2))) (hσ : ∀ i, σ (σ i) = i) (hσ0 : σ ⟨0, by omega⟩ = j) :
+    crossNum σ = crossNum (conjPerm j hj σ hσ hσ0) + (Kset σ j).card := by
+  rw [crossNum_eq_card, crossPairs_split]
+  have hdisj : Disjoint (crossAvoid σ j) (crossZero σ j) :=
+    Finset.disjoint_filter_filter_neg _ _ _
+  rw [Finset.card_union_of_disjoint hdisj, card_crossAvoid j hj σ hσ hσ0, crossZero_eq j hj σ hσ hσ0,
+    Finset.card_image_of_injective _ (fun a b h => (Prod.mk.inj h).2)]
+
+/-- A `σ`-invariant finset for a fixed-point-free involution splits into pairs. -/
+lemma pair_even (σ : Equiv.Perm (Fin N)) (hσ : ∀ i, σ (σ i) = i)
+    (hfp : ∀ i, σ i ≠ i) (S : Finset (Fin N)) (hSinv : ∀ x, x ∈ S ↔ σ x ∈ S) :
+    S.card = 2 * (S.filter (fun c => c < σ c)).card := by
+  have hinj : ∀ x y, σ x = σ y → x = y := fun x y h => by
+    have := congrArg σ h; rwa [hσ, hσ] at this
+  have hbij : S = (S.filter (fun c => c < σ c)) ∪ (S.filter (fun c => σ c < c)) := by
+    ext c; simp only [Finset.mem_union, Finset.mem_filter]
+    constructor
+    · intro hc
+      rcases lt_trichotomy c (σ c) with h | h | h
+      · exact Or.inl ⟨hc, h⟩
+      · exact absurd h.symm (hfp c)
+      · exact Or.inr ⟨hc, h⟩
+    · rintro (⟨h, _⟩ | ⟨h, _⟩) <;> exact h
+  have hdisj : Disjoint (S.filter (fun c => c < σ c)) (S.filter (fun c => σ c < c)) := by
+    rw [Finset.disjoint_left]; intro c h1 h2
+    rw [Finset.mem_filter] at h1 h2; exact absurd h1.2 (not_lt.mpr h2.2.le)
+  have hmap : (S.filter (fun c => σ c < c)) =
+      (S.filter (fun c => c < σ c)).image (⟨σ, fun a b h => hinj a b h⟩ : Fin N ↪ Fin N) := by
+    ext c; simp only [Finset.mem_image, Finset.mem_filter, Function.Embedding.coeFn_mk]
+    constructor
+    · rintro ⟨hc, hlt⟩
+      exact ⟨σ c, ⟨(hSinv c).mp hc, by rw [hσ]; exact hlt⟩, hσ c⟩
+    · rintro ⟨d, ⟨hd, hlt⟩, rfl⟩
+      exact ⟨(hSinv d).mp hd, by rw [hσ]; exact hlt⟩
+  have hcard2 : ((S.filter (fun c => c < σ c)) ∪ (S.filter (fun c => σ c < c))).card =
+      2 * (S.filter (fun c => c < σ c)).card := by
+    rw [Finset.card_union_of_disjoint hdisj, hmap, Finset.card_image_of_injective _ (by
+      intro a b h; exact hinj a b h)]
+    ring
+  have hfix : ((S.filter (fun c => c < σ c) ∪ S.filter (fun c => σ c < c)).filter
+      (fun c => c < σ c)) = S.filter (fun c => c < σ c) := by
+    ext c; simp only [Finset.mem_filter, Finset.mem_union]
+    constructor
+    · rintro ⟨(⟨h, _⟩ | ⟨h, _⟩), hlt⟩ <;> exact ⟨h, hlt⟩
+    · intro hc; exact ⟨Or.inl hc, hc.2⟩
+  rw [hbij, hcard2, hfix]
+
+/-- The points of `(0, j)` are partitioned into pairs of `σ` and the `Kset`
+points, so `j - 1 ≡ #Kset (mod 2)`. -/
+lemma card_Kset_mod (σ : Equiv.Perm (Fin (n + 2))) (hσ : ∀ i, σ (σ i) = i)
+    (hfp : ∀ i, σ i ≠ i)
+    (j : Fin (n + 2)) (hj : 0 < (j : ℕ)) (hσ0 : σ ⟨0, by omega⟩ = j) :
+    (Kset σ j).card % 2 = ((j : ℕ) + 1) % 2 := by
+  have hz : σ j = (⟨0, by omega⟩ : Fin (n + 2)) := by rw [← hσ0, hσ]
+  have h0j : (⟨0, by omega⟩ : Fin (n + 2)) < j := hj
+  set S : Finset (Fin (n + 2)) := (Finset.Iio j).erase ⟨0, by omega⟩ with hSdef
+  have hScard : S.card = (j : ℕ) - 1 := by
+    rw [hSdef, Finset.card_erase_of_mem (Finset.mem_Iio.mpr h0j), Fin.card_Iio]
+  have hK : S.filter (fun c => j < σ c) = Kset σ j := by
+    ext c
+    rw [Finset.mem_filter, Finset.mem_erase, Finset.mem_Iio, mem_Kset]
+    constructor
+    · rintro ⟨⟨hne, hcj⟩, hjc⟩
+      exact ⟨(Fin.pos_iff_ne_zero' c |>.mpr hne), hcj, hjc⟩
+    · rintro ⟨h0c, hcj, hjc⟩
+      exact ⟨⟨(Fin.pos_iff_ne_zero' c |>.mp h0c), hcj⟩, hjc⟩
+  have hclosed : ∀ c ∈ S.filter (fun c => ¬ j < σ c), σ c ∈ S.filter (fun c => ¬ j < σ c) := by
+    rintro c hc
+    rw [Finset.mem_filter, Finset.mem_erase, Finset.mem_Iio] at hc
+    obtain ⟨⟨hne, hcj⟩, hnc⟩ := hc
+    rw [Finset.mem_filter, Finset.mem_erase, Finset.mem_Iio]
+    have hσc_ne0 : σ c ≠ ⟨0, by omega⟩ := by
+      intro h
+      have hcj' : c = j := by rw [← hσ c, h, hσ0]
+      exact absurd hcj (hcj' ▸ lt_irrefl _)
+    have hσc_lt : σ c < j := by
+      rcases lt_trichotomy (σ c) j with h | h | h
+      · exact h
+      · exact absurd (by rw [← hσ c, h, hz] : c = ⟨0, by omega⟩) hne
+      · exact absurd h hnc
+    refine ⟨⟨hσc_ne0, hσc_lt⟩, ?_⟩
+    rw [hσ]
+    omega
+  have hTinv : ∀ x, x ∈ S.filter (fun c => ¬ j < σ c) ↔
+      σ x ∈ S.filter (fun c => ¬ j < σ c) := by
+    intro x
+    constructor
+    · exact hclosed x
+    · intro hx
+      have h2 := hclosed (σ x) hx
+      rwa [hσ] at h2
+  have hTcard : (S.filter (fun c => ¬ j < σ c)).card =
+      2 * ((S.filter (fun c => ¬ j < σ c)).filter (fun c => c < σ c)).card :=
+    pair_even σ hσ hfp _ hTinv
+  have hSsplit : S.card = (Kset σ j).card + (S.filter (fun c => ¬ j < σ c)).card := by
+    rw [← hK, ← Finset.filter_card_add_filter_neg_card_eq_card (s := S) (p := fun c => j < σ c)]
+  omega
+
+/-- The crossing-parity recursion: `τ = e⁻¹ σ e` satisfies
+`(-1)^{cross τ} = (-1)^{j+1} (-1)^{cross σ}`, given the parity of `#Kset`. -/
+lemma crossNum_conjPerm_parity (j : Fin (n + 2)) (hj : 0 < (j : ℕ))
+    (σ : Equiv.Perm (Fin (n + 2))) (hσ : ∀ i, σ (σ i) = i) (hσ0 : σ ⟨0, by omega⟩ = j)
+    (hfp : ∀ i, σ i ≠ i) :
+    (-1 : ℤ) ^ crossNum (conjPerm j hj σ hσ hσ0) =
+      (-1) ^ ((j : ℕ) + 1) * (-1 : ℤ) ^ crossNum σ := by
+  have hK := card_Kset_mod σ hσ hfp j hj hσ0
+  have hsplit := crossNum_split j hj σ hσ hσ0
+  have hK' : (-1 : ℤ) ^ (Kset σ j).card = (-1 : ℤ) ^ ((j : ℕ) + 1) := by
+    rw [neg_one_pow_eq_pow_mod_two ((Kset σ j).card),
+      neg_one_pow_eq_pow_mod_two ((j : ℕ) + 1), hK]
+  have hsq : (-1 : ℤ) ^ (Kset σ j).card * (-1 : ℤ) ^ (Kset σ j).card = 1 := by
+    rw [← pow_add]
+    exact Even.neg_one_pow ⟨(Kset σ j).card, by ring⟩
+  have h1 : (-1 : ℤ) ^ crossNum σ =
+      (-1 : ℤ) ^ crossNum (conjPerm j hj σ hσ hσ0) * (-1 : ℤ) ^ (Kset σ j).card := by
+    rw [← pow_add, ← hsplit]
+  calc (-1 : ℤ) ^ crossNum (conjPerm j hj σ hσ hσ0)
+      = (-1 : ℤ) ^ crossNum (conjPerm j hj σ hσ hσ0) *
+          ((-1 : ℤ) ^ (Kset σ j).card * (-1 : ℤ) ^ (Kset σ j).card) := by
+        rw [hsq, mul_one]
+    _ = ((-1 : ℤ) ^ crossNum (conjPerm j hj σ hσ hσ0) * (-1 : ℤ) ^ (Kset σ j).card) *
+          (-1 : ℤ) ^ (Kset σ j).card := by ring
+    _ = (-1 : ℤ) ^ crossNum σ * (-1 : ℤ) ^ (Kset σ j).card := by rw [← h1]
+    _ = (-1 : ℤ) ^ crossNum σ * (-1 : ℤ) ^ ((j : ℕ) + 1) := by rw [hK']
+    _ = (-1 : ℤ) ^ ((j : ℕ) + 1) * (-1 : ℤ) ^ crossNum σ := by ring
+
 /-- Deleting rows and columns `i`, `j` of an antisymmetric matrix leaves an
 antisymmetric matrix. -/
 theorem IsAntisymmetric.submatrix {n m : ℕ} (A : Matrix (Fin n) (Fin n) ℤ)
