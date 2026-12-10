@@ -1793,6 +1793,88 @@ lemma crossNum_conjPerm_parity (j : Fin (n + 2)) (hj : 0 < (j : ℕ))
     _ = (-1 : ℤ) ^ crossNum σ * (-1 : ℤ) ^ ((j : ℕ) + 1) := by rw [hK']
     _ = (-1 : ℤ) ^ ((j : ℕ) + 1) * (-1 : ℤ) ^ crossNum σ := by ring
 
+/-- With `σ 0 = j ≠ 0` and `σ` an involution, the product over `{i | i < σ i}`
+reindexes along the complement enumeration `e` of `{0, j}` against the deleted
+matrix and the conjugate involution `τ = e⁻¹ ∘ σ ∘ e` on `Fin (n - 2)`.  This
+is the reindexing step needed for `pfaffian = pfPerm`. -/
+private lemma prod_reindex {n : ℕ} (A : Matrix (Fin (n + 2)) (Fin (n + 2)) ℤ) (j : Fin (n + 2))
+    (hj : 0 < (j : ℕ)) (σ : Equiv.Perm (Fin (n + 2))) (hσ : ∀ i, σ (σ i) = i)
+    (hσ0 : σ ⟨0, by omega⟩ = j) :
+    ∏ i ∈ Finset.univ.filter (fun i => i < σ i), A i (σ i) =
+      A ⟨0, by omega⟩ j *
+        ∏ x ∈ Finset.univ.filter (fun x => x < conjPerm j hj σ hσ hσ0 x),
+          deleteIJ A ⟨0, by omega⟩ j (by
+            intro h
+            have := congrArg Fin.val h
+            simp only [Fin.val_zero] at this
+            omega) x (conjPerm j hj σ hσ hσ0 x) := by
+  have hdel : ∀ a b : Fin (n + 2 - 2),
+      deleteIJ A ⟨0, by omega⟩ j (by
+        intro h
+        have := congrArg Fin.val h
+        simp only [Fin.val_zero] at this
+        omega) a b = A (compEquiv j hj a : Fin (n + 2)) (compEquiv j hj b : Fin (n + 2)) := by
+    intro a b
+    rw [deleteIJ_eq_submatrix A j hj]
+    rfl
+  have hmem : (⟨0, by omega⟩ : Fin (n + 2)) ∈ Finset.univ.filter (fun i => i < σ i) := by
+    rw [Finset.mem_filter]
+    exact ⟨Finset.mem_univ _, by rw [hσ0]; exact Fin.pos_iff_ne_zero.mpr (by simpa using hj.ne')⟩
+  rw [← Finset.mul_prod_erase _ _ hmem, hσ0]
+  rw [show (Finset.univ.filter (fun i : Fin (n + 2) => i < σ i)).erase ⟨0, by omega⟩ =
+      Finset.univ.filter (fun i : Fin (n + 2) => i ≠ ⟨0, by omega⟩ ∧ i < σ i) from by
+    rw [← Finset.filter_ne', Finset.filter_filter]
+    exact Finset.filter_congr (fun a _ => and_comm) ]
+  have hmain : ∏ x ∈ Finset.univ.filter (fun x : Fin (n + 2 - 2) => x < conjPerm j hj σ hσ hσ0 x),
+        A (compEquiv j hj x : Fin (n + 2)) (σ (compEquiv j hj x : Fin (n + 2))) =
+      ∏ i ∈ Finset.univ.filter (fun i : Fin (n + 2) => i ≠ ⟨0, by omega⟩ ∧ i < σ i),
+        A i (σ i) := by
+    refine Finset.prod_bij (fun x _ => (compEquiv j hj x : Fin (n + 2))) ?_ ?_ ?_ ?_
+    · intro x hx
+      rw [Finset.mem_filter]
+      refine ⟨Finset.mem_univ _, ?_, ?_⟩
+      · intro h
+        have h0 := (compEquiv j hj x).2
+        rw [mem_complFinset] at h0
+        exact h0.1 h
+      · have hlt : (compEquiv j hj x : Fin (n + 2)) < σ (compEquiv j hj x : Fin (n + 2)) := by
+          rw [← conjPerm_apply j hj σ hσ hσ0]
+          exact (compEquiv_lt_iff (j := j) (hj := hj) x (conjPerm j hj σ hσ hσ0 x)).mpr
+            ((Finset.mem_filter.mp hx).2)
+        exact hlt
+    · intro a1 _ a2 _ heq
+      exact (compEquiv j hj).injective (Subtype.val_injective heq)
+    · intro b hb
+      obtain ⟨_, hbne, hblt⟩ := Finset.mem_filter.mp hb
+      have hz : σ j = ⟨0, by omega⟩ := by rw [← hσ0, hσ]
+      have hbj : b ≠ j := by
+        intro h
+        rw [h, hz] at hblt
+        exact absurd hblt (not_lt.mpr (Fin.zero_le _))
+      have hb' : b ∈ Finset.univ \ {(⟨0, by omega⟩ : Fin (n + 2)), j} := by
+        rw [Finset.mem_sdiff, Finset.mem_insert, Finset.mem_singleton]
+        exact ⟨Finset.mem_univ _, not_or.mpr ⟨hbne, hbj⟩⟩
+      refine ⟨(compEquiv j hj).symm ⟨b, hb'⟩, ?_,
+        congrArg Subtype.val ((compEquiv j hj).apply_symm_apply ⟨b, hb'⟩)⟩
+      rw [Finset.mem_filter]
+      refine ⟨Finset.mem_univ _, ?_⟩
+      have hx1 : (compEquiv j hj ((compEquiv j hj).symm ⟨b, hb'⟩) : Fin (n + 2)) = b :=
+        congrArg Subtype.val ((compEquiv j hj).apply_symm_apply ⟨b, hb'⟩)
+      have hlt2 : compEquiv j hj ((compEquiv j hj).symm ⟨b, hb'⟩) <
+          compEquiv j hj (conjPerm j hj σ hσ hσ0 ((compEquiv j hj).symm ⟨b, hb'⟩)) := by
+        show ((compEquiv j hj ((compEquiv j hj).symm ⟨b, hb'⟩)) : Fin (n + 2)) <
+          (compEquiv j hj (conjPerm j hj σ hσ hσ0 ((compEquiv j hj).symm ⟨b, hb'⟩)) : Fin (n + 2))
+        simp only [conjPerm_apply, hx1]
+        exact hblt
+      exact (compEquiv_lt_iff (j := j) (hj := hj) _ _).mp hlt2
+    · intro x _
+      rfl
+  rw [← hmain]
+  congr 1
+  apply Finset.prod_congr rfl
+  intro x _
+  rw [hdel, conjPerm_apply]
+
 /-- Deleting rows and columns `i`, `j` of an antisymmetric matrix leaves an
 antisymmetric matrix. -/
 theorem IsAntisymmetric.submatrix {n m : ℕ} (A : Matrix (Fin n) (Fin n) ℤ)
@@ -1813,6 +1895,112 @@ theorem IsAntisymmetric.deleteIJ {n : ℕ} (A : Matrix (Fin n) (Fin n) ℤ)
     have h1 : IsAntisymmetric (k + 1) (A.submatrix (Fin.succAbove i) (Fin.succAbove i)) :=
       IsAntisymmetric.submatrix A hA _
     exact IsAntisymmetric.submatrix _ h1 _
+
+/-- The signed sum over fixed-point-free involutions, each weighted by the
+parity of its number of crossings. -/
+private def pfPerm {n : ℕ} (A : Matrix (Fin n) (Fin n) ℤ) : ℤ :=
+  ∑ σ : FpfInvol n,
+    (-1 : ℤ) ^ crossNum σ.1 * ∏ i ∈ Finset.univ.filter (fun i => i < σ.1 i), A i (σ.1 i)
+
+/-- Grouping the `pfPerm` sum by `σ 0` and reindexing each fibre by conjugation
+reproduces the recursive expansion of the pfaffian. -/
+private lemma pfPerm_eq_sum {n : ℕ} (A : Matrix (Fin (n + 2)) (Fin (n + 2)) ℤ) :
+    pfPerm A = ∑ j : Fin (n + 2),
+      if h : (j : ℕ) = 0 then 0
+      else (-1 : ℤ) ^ ((j : ℕ) + 1) * A ⟨0, by omega⟩ j * pfPerm (deleteIJ A ⟨0, by omega⟩ j
+        (fun h0 => h (congrArg Fin.val h0).symm)) := by
+  rw [pfPerm]
+  rw [← Finset.sum_fiberwise Finset.univ (fun σ : FpfInvol (n + 2) => σ.1 ⟨0, by omega⟩)
+    (fun σ => (-1 : ℤ) ^ crossNum σ.1 * ∏ i ∈ Finset.univ.filter (fun i => i < σ.1 i), A i (σ.1 i))]
+  refine Finset.sum_congr rfl ?_
+  intro j _
+  by_cases hj : (j : ℕ) = 0
+  · rw [dif_pos hj]
+    have hempty : Finset.univ.filter (fun σ : FpfInvol (n + 2) => σ.1 ⟨0, by omega⟩ = j) = ∅ := by
+      apply Finset.filter_eq_empty_iff.mpr
+      rintro σ - hσ0
+      have hj' : j = ⟨0, by omega⟩ := Fin.ext hj
+      exact σ.2.2 ⟨0, by omega⟩ (by rw [hσ0, hj'])
+    rw [hempty, Finset.sum_empty]
+  · rw [dif_neg hj]
+    have hpos : 0 < (j : ℕ) := Nat.pos_of_ne_zero hj
+    have hne : (⟨0, by omega⟩ : Fin (n + 2)) ≠ j := fun h0 => hj (congrArg Fin.val h0).symm
+    -- the bijection `σ ↦ e⁻¹ ∘ σ ∘ e` from the fibre to the involutions on `Fin (n + 2 - 2)`
+    have hbij2 : ∑ σ ∈ Finset.univ.filter (fun σ : FpfInvol (n + 2) => σ.1 ⟨0, by omega⟩ = j),
+        (-1 : ℤ) ^ crossNum σ.1 * ∏ i ∈ Finset.univ.filter (fun i => i < σ.1 i), A i (σ.1 i) =
+        (-1) ^ ((j : ℕ) + 1) * A ⟨0, by omega⟩ j *
+          ∑ τ : FpfInvol (n + 2 - 2),
+            (-1 : ℤ) ^ crossNum τ.1 *
+              ∏ i ∈ Finset.univ.filter (fun i => i < τ.1 i),
+                deleteIJ A ⟨0, by omega⟩ j hne i (τ.1 i) := by
+      rw [Finset.mul_sum]
+      refine Finset.sum_bij (fun σ hσ =>
+        (⟨conjPerm j hpos σ.1 σ.2.1 (by rw [(Finset.mem_filter.mp hσ).2]),
+          conjPerm_invol j hpos σ.1 σ.2.1 _,
+          conjPerm_ne j hpos σ.1 σ.2.1 _ σ.2.2⟩ : FpfInvol (n + 2 - 2))) ?_ ?_ ?_ ?_
+      · intro σ hσ
+        exact Finset.mem_univ _
+      · -- injectivity
+        intro a ha b hb heq
+        have ha0 : a.1 ⟨0, by omega⟩ = j := (Finset.mem_filter.mp ha).2
+        have hb0 : b.1 ⟨0, by omega⟩ = j := (Finset.mem_filter.mp hb).2
+        have hja : a.1 j = ⟨0, by omega⟩ := by rw [← ha0]; exact a.2.1 _
+        have hjb : b.1 j = ⟨0, by omega⟩ := by rw [← hb0]; exact b.2.1 _
+        apply Subtype.ext
+        apply Equiv.ext
+        intro c
+        by_cases hc : c ∈ complFinset j
+        · have heq1 : conjPerm j hpos a.1 a.2.1 ha0 = conjPerm j hpos b.1 b.2.1 hb0 :=
+            congrArg Subtype.val heq
+          have heq2 : ∀ z : Fin (n + 2 - 2),
+              (compEquiv j hpos (conjPerm j hpos a.1 a.2.1 ha0 z) : Fin (n + 2)) =
+              (compEquiv j hpos (conjPerm j hpos b.1 b.2.1 hb0 z) : Fin (n + 2)) := by
+            intro z
+            rw [heq1]
+          have e := heq2 ((compEquiv j hpos).symm ⟨c, hc⟩)
+          have h1 : (compEquiv j hpos (conjPerm j hpos a.1 a.2.1 ha0 ((compEquiv j hpos).symm ⟨c, hc⟩))
+              : Fin (n + 2)) = a.1 c := by
+            rw [conjPerm_apply]
+            simpa using congrArg Subtype.val ((compEquiv j hpos).apply_symm_apply ⟨c, hc⟩)
+          have h2 : (compEquiv j hpos (conjPerm j hpos b.1 b.2.1 hb0 ((compEquiv j hpos).symm ⟨c, hc⟩))
+              : Fin (n + 2)) = b.1 c := by
+            rw [conjPerm_apply]
+            simpa using congrArg Subtype.val ((compEquiv j hpos).apply_symm_apply ⟨c, hc⟩)
+          rw [h1, h2] at e
+          exact e
+        · have hc0 : c = ⟨0, by omega⟩ ∨ c = j := by
+            rcases em (c = ⟨0, by omega⟩ ∨ c = j) with h | h
+            · exact h
+            · exact absurd (mem_complFinset.mpr ⟨fun h0 => h (Or.inl h0), fun h0 => h (Or.inr h0)⟩) hc
+          rcases hc0 with h0 | h0
+          · rw [h0, ha0, hb0]
+          · rw [h0, hja, hjb]
+      · -- surjectivity
+        intro τ _
+        let s : FpfInvol (n + 2) := ⟨invConjPerm j hpos τ.1,
+          invConjPerm_invol j hpos τ.1 τ.2.1, invConjPerm_ne j hpos τ.1 τ.2.2⟩
+        have hs0 : s.1 ⟨0, by omega⟩ = j := invConjPerm_zero j hpos τ.1
+        exact ⟨s, Finset.mem_filter.mpr ⟨Finset.mem_univ _, hs0⟩, Subtype.ext
+          (conjPerm_invConjPerm j hpos τ.1 τ.2.1)⟩
+      · -- term equality
+        intro σ hσ
+        have hσ0 : σ.1 ⟨0, by omega⟩ = j := (Finset.mem_filter.mp hσ).2
+        rw [prod_reindex A j hpos σ.1 σ.2.1 hσ0]
+        rw [crossNum_conjPerm_parity j hpos σ.1 σ.2.1 hσ0 σ.2.2]
+        have hsq : ((-1 : ℤ) ^ ((j : ℕ) + 1)) * ((-1 : ℤ) ^ ((j : ℕ) + 1)) = 1 := by
+          rw [← pow_add]
+          exact Even.neg_one_pow ⟨(j : ℕ) + 1, by ring⟩
+        rw [show (-1 : ℤ) ^ ((j : ℕ) + 1) * A ⟨0, by omega⟩ j *
+              (((-1 : ℤ) ^ ((j : ℕ) + 1) * (-1 : ℤ) ^ crossNum σ.1) *
+                ∏ i ∈ Finset.univ.filter (fun i => i < conjPerm j hpos σ.1 σ.2.1 hσ0 i),
+                  deleteIJ A ⟨0, by omega⟩ j hne i (conjPerm j hpos σ.1 σ.2.1 hσ0 i)) =
+            (((-1 : ℤ) ^ ((j : ℕ) + 1)) * ((-1 : ℤ) ^ ((j : ℕ) + 1))) *
+              (A ⟨0, by omega⟩ j * ((-1 : ℤ) ^ crossNum σ.1 *
+                ∏ i ∈ Finset.univ.filter (fun i => i < conjPerm j hpos σ.1 σ.2.1 hσ0 i),
+                  deleteIJ A ⟨0, by omega⟩ j hne i (conjPerm j hpos σ.1 σ.2.1 hσ0 i))) from by ring]
+        rw [hsq, one_mul]
+        ring
+    rw [hbij2, pfPerm]
 
 /-- 19. Definition: the pfaffian of an `n`-square antisymmetric matrix:
 `0` for `n = 1`, `[A]_{1,2}` for `n = 2`, and
