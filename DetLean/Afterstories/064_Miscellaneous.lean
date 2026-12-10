@@ -131,6 +131,15 @@ noncomputable def matPow {s : ℕ} (A : Matrix (Fin s) (Fin s) ℤ) : ℕ → Ma
   | 0 => 1
   | k + 1 => matPow A k * A
 
+/-- `matPow` is the ordinary matrix power. -/
+lemma matPow_eq_pow (s : ℕ) (A : Matrix (Fin s) (Fin s) ℤ) (m : ℕ) :
+    matPow A m = A ^ m := by
+  induction m with
+  | zero => simp [matPow]
+  | succ k ih =>
+    show matPow A k * A = A ^ (k + 1)
+    rw [ih, pow_succ]
+
 /-- 6. Example: `(kA)ᵐ = kᵐ Aᵐ`, `det (Aᵐ) = (det A)ᵐ`, `(Aᵐ)ᵀ = (Aᵀ)ᵐ` and
 `adj (Aᵐ) = (adj A)ᵐ`. -/
 theorem matPow_properties (s : ℕ) (A : Matrix (Fin s) (Fin s) ℤ) (k : ℤ) (m : ℕ) :
@@ -648,6 +657,25 @@ lemma charpoly_coeff (n : ℕ) (A : Matrix (Fin n) (Fin n) ℤ) (j : ℕ) (hj : 
     A.charpoly.coeff (n - j) = charCoeff n A j := by
   rw [charCoeff]
   exact charpoly_coeff_charpoly n A j hj
+
+/-- Cayley-Hamilton as a sum of `charCoeff` times matrix powers. -/
+lemma charCoeff_sum_matPow_eq_zero (n : ℕ) (A : Matrix (Fin n) (Fin n) ℤ) :
+    ∑ k ∈ Finset.range (n + 1), charCoeff n A k • matPow A (n - k) = 0 := by
+  have h := A.aeval_self_charpoly
+  rw [Polynomial.aeval_eq_sum_range] at h
+  rw [show A.charpoly.natDegree = n from by
+    rw [Matrix.charpoly_natDegree_eq_dim, Fintype.card_fin]] at h
+  rw [← Finset.sum_range_reflect (fun j => A.charpoly.coeff j • A ^ j) (n + 1)] at h
+  rw [show (∑ j ∈ Finset.range (n + 1),
+        A.charpoly.coeff ((n + 1) - 1 - j) • A ^ ((n + 1) - 1 - j))
+      = ∑ k ∈ Finset.range (n + 1), charCoeff n A k • matPow A (n - k) from by
+    apply Finset.sum_congr rfl
+    intro k hk
+    rw [Finset.mem_range] at hk
+    rw [show n + 1 - 1 - k = n - k from by omega]
+    rw [charpoly_coeff n A k (by omega)]
+    rw [matPow_eq_pow]] at h
+  exact h
 
 
 /-- 8. Example: `det (xI - A) = ∑ₖ cₖ x^{n-k}` with `c₀ = 1` and `cₙ = (-1)ⁿ det A`. -/
