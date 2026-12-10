@@ -194,7 +194,46 @@ their entries with `det (xA + B) = ∑ₖ dₖ x^{n-k}`, `d₀ = det A` and `d�
 theorem det_scalar_mul_add (n : ℕ) (A B : Matrix (Fin n) (Fin n) ℤ) :
     ∃ d : ℕ → ℤ, (∀ x : ℤ, det n (x • A + B) = ∑ k ∈ Finset.range (n + 1), d k * x ^ (n - k)) ∧
       d 0 = det n A ∧ d n = det n B := by
-  sorry
+  classical
+  set P : Polynomial ℤ := (Matrix.det ((Polynomial.X : Polynomial ℤ) • A.map Polynomial.C
+    + B.map Polynomial.C)) with hPdef
+  have hdeg : P.natDegree ≤ n := by
+    rw [hPdef]
+    simpa using Polynomial.natDegree_det_X_add_C_le A B
+  refine ⟨fun k => P.coeff (n - k), ?_, ?_, ?_⟩
+  · intro x
+    have hmap : (Polynomial.evalRingHom x).mapMatrix ((Polynomial.X : Polynomial ℤ) • A.map Polynomial.C
+        + B.map Polynomial.C) = x • A + B := by
+      ext i j
+      show Polynomial.eval x (Polynomial.X * Polynomial.C (A i j) + Polynomial.C (B i j))
+        = (x • A + B) i j
+      rw [Polynomial.eval_add, Polynomial.eval_mul, Polynomial.eval_X, Polynomial.eval_C,
+        Polynomial.eval_C, Matrix.add_apply]
+      rw [show (x • A) i j = x * A i j from rfl]
+    have hev : Polynomial.eval x P = (x • A + B).det := by
+      rw [hPdef, ← hmap, ← Polynomial.coe_evalRingHom]
+      exact RingHom.map_det _ _
+    rw [show det n (x • A + B) = (x • A + B).det from det_eq_mathlib n _]
+    rw [← hev, Polynomial.eval_eq_sum_range]
+    have hrange : P.natDegree + 1 ≤ n + 1 := by omega
+    simp only [Nat.add_one_sub_one]
+    have h := Finset.sum_range_reflect (f := fun j => P.coeff j * x ^ j) (n := n + 1)
+    rw [show n + 1 - 1 = n by omega] at h
+    rw [h]
+    exact Finset.sum_subset (Finset.range_mono hrange) (fun i _ hi => by
+      rw [Finset.mem_range, not_lt] at hi
+      rw [Polynomial.coeff_eq_zero_of_natDegree_lt (by omega), zero_mul])
+  · show P.coeff (n - 0) = det n A
+    rw [Nat.sub_zero, hPdef]
+    have hc : Polynomial.coeff ((Polynomial.X : Polynomial ℤ) • A.map Polynomial.C
+        + B.map Polynomial.C).det (Fintype.card (Fin n)) = A.det :=
+      Polynomial.coeff_det_X_add_C_card A B
+    rw [Fintype.card_fin] at hc
+    rw [hc]
+    exact (det_eq_mathlib n A).symm
+  · show P.coeff (n - n) = det n B
+    rw [Nat.sub_self, hPdef, Polynomial.coeff_det_X_add_C_zero]
+    exact (det_eq_mathlib n B).symm
 
 /-- The coefficient `c_k = (-1)^k ∑_{j₁<…<j_k} det (A{j₁,…,j_k}{j₁,…,j_k})` of the
 characteristic polynomial. -/
