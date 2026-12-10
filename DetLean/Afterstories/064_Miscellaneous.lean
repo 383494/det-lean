@@ -341,65 +341,42 @@ theorem trace_properties (n m : ℕ) (A B : Matrix (Fin n) (Fin n) ℤ) (k : ℤ
 `tr (AB) = 0` while `tr A = 1 = tr B`. -/
 theorem trace_mul_ne_trace_mul_trace (n : ℕ) (hn : 2 ≤ n) :
     ∃ A B : Matrix (Fin n) (Fin n) ℤ, (A * B).trace = 0 ∧ A.trace = 1 ∧ B.trace = 1 := by
-  have hn0 : 0 < n := by omega
-  have h01 : (⟨0, hn0⟩ : Fin n) ≠ ⟨1, by omega⟩ := by
+  have h0 : (⟨0, by omega⟩ : Fin n) ≠ ⟨1, by omega⟩ := by
     intro h
-    have := congrArg Fin.val h
-    simp at this
-  refine ⟨fun i j => if i = ⟨0, hn0⟩ ∧ j = ⟨0, hn0⟩ then 1 else 0,
-    fun i j => if i = ⟨1, by omega⟩ ∧ j = ⟨1, by omega⟩ then 1 else 0, ?_, ?_, ?_⟩
+    exact absurd (congrArg Fin.val h) (by simp)
+  refine ⟨Matrix.of (fun i j => if i = ⟨0, by omega⟩ ∧ j = ⟨0, by omega⟩ then 1 else 0),
+    Matrix.of (fun i j => if i = ⟨1, by omega⟩ ∧ j = ⟨1, by omega⟩ then 1 else 0), ?_, ?_, ?_⟩
   · rw [Matrix.trace]
     apply Finset.sum_eq_zero
     intro k _
     rw [Matrix.diag_apply, Matrix.mul_apply]
     apply Finset.sum_eq_zero
     intro l _
-    by_cases h1 : k = ⟨0, hn0⟩ ∧ l = ⟨0, hn0⟩
-    · rw [if_pos h1]
-      have h2 : ¬ (l = ⟨1, by omega⟩ ∧ k = ⟨1, by omega⟩) := by
-        rintro ⟨h1l, h1k⟩
-        have hk : k = ⟨0, hn0⟩ := h1.1
-        rw [hk] at h1k
-        exact h01 (by rw [← h1k, ← hk])
-      rw [if_neg h2]
-      rfl
-    · rw [if_neg h1, zero_mul]
+    by_cases h1 : k = ⟨0, by omega⟩ ∧ l = ⟨0, by omega⟩
+    · have h2 : ¬ (l = ⟨1, by omega⟩ ∧ k = ⟨1, by omega⟩) := by
+        rintro ⟨hl, hk⟩
+        rw [h1.1] at hk
+        exact h0 hk
+      rw [Matrix.of_apply, Matrix.of_apply, if_pos h1, if_neg h2, mul_zero]
+    · rw [Matrix.of_apply, if_neg h1, zero_mul]
   · rw [Matrix.trace]
-    rw [Finset.sum_eq_single ⟨0, hn0⟩]
-    · simp [Matrix.diag_apply]
+    rw [Finset.sum_eq_single ⟨0, by omega⟩]
+    · rw [Matrix.diag_apply, Matrix.of_apply, if_pos ⟨rfl, rfl⟩]
     · intro b _ hb
-      have : ¬ (b = ⟨0, hn0⟩ ∧ b = ⟨0, hn0⟩) := by
-        rintro ⟨rfl, -⟩
-        exact hb rfl
-      rw [Matrix.diag_apply]
-      simp [this, hb]
+      rw [Matrix.diag_apply, Matrix.of_apply, if_neg]
+      rintro ⟨h1, -⟩
+      exact hb h1
     · intro h
       exact absurd (Finset.mem_univ _) h
   · rw [Matrix.trace]
     rw [Finset.sum_eq_single ⟨1, by omega⟩]
-    · simp
+    · rw [Matrix.diag_apply, Matrix.of_apply, if_pos ⟨rfl, rfl⟩]
     · intro b _ hb
-      have : ¬ (b = ⟨1, by omega⟩ ∧ b = ⟨1, by omega⟩) := by
-        rintro ⟨rfl, -⟩
-        exact hb rfl
-      rw [Matrix.diag_apply]
-      simp [this, hb]
+      rw [Matrix.diag_apply, Matrix.of_apply, if_neg]
+      rintro ⟨h1, -⟩
+      exact hb h1
     · intro h
       exact absurd (Finset.mem_univ _) h
-
-/-- 18. Example: for `n`-square `A` there is an `n`-square `B` with
-`AB = det A · Iₙ = BA`. -/
-theorem exists_mul_eq_det_smul (n : ℕ) (A : Matrix (Fin n) (Fin n) ℤ) :
-    ∃ B : Matrix (Fin n) (Fin n) ℤ, A * B = det n A • 1 ∧ B * A = det n A • 1 := by
-  refine ⟨adjugate n A, ?_, ?_⟩
-  · show A * A.adjugate = Det.det n A • 1
-    rw [Matrix.mul_adjugate]
-    congr 1
-    exact (det_eq_mathlib n A).symm
-  · show A.adjugate * A = Det.det n A • 1
-    rw [Matrix.adjugate_mul]
-    congr 1
-    exact (det_eq_mathlib n A).symm
 
 /-! ## A Hermitian matrix over the complex numbers -/
 
