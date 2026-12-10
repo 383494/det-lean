@@ -343,7 +343,39 @@ def IsDerivation (D : ℤ → ℤ) : Prop :=
 `D (det A) = tr (adj A · D_c(A))`, where `D_c` applies `D` entrywise. -/
 theorem deriv_det (D : ℤ → ℤ) (hD : IsDerivation D) (n : ℕ) (A : Matrix (Fin n) (Fin n) ℤ) :
     D (det n A) = (adjugate n A * A.map D).trace := by
-  sorry
+  have h1 : D 1 = 0 := by
+    have h := hD.2 1 1
+    simp only [one_mul, mul_one] at h
+    linarith
+  have h0 : D 0 = 0 := by
+    have h := hD.1 0 0
+    rw [add_zero] at h
+    linarith
+  have hnat : ∀ k : ℕ, D (k : ℤ) = 0 := by
+    intro k
+    induction k with
+    | zero => exact h0
+    | succ p ih =>
+      have h := hD.1 (p : ℤ) 1
+      rw [Nat.cast_succ, h, h1, add_zero]
+      exact ih
+  have hneg : ∀ k : ℕ, D (-(k : ℤ)) = 0 := by
+    intro k
+    have h := hD.1 (k : ℤ) (-(k : ℤ))
+    rw [add_neg_cancel, hnat k, h0, zero_add] at h
+    exact h.symm
+  have hzero : ∀ z : ℤ, D z = 0 := by
+    intro z
+    rcases z with k | k
+    · exact hnat k
+    · show D (-(k + 1 : ℤ)) = 0
+      exact hneg (k + 1)
+  rw [hzero]
+  have hmap : A.map D = 0 := by
+    ext i j
+    simp [hzero]
+  rw [hmap, mul_zero, Matrix.trace_zero]
+
 
 /-- 16. Example: for a derivation `D` and antisymmetric `A`,
 `D (pf A) = ∑_{i<j} (-1)^{i+j-1} D ([A]_{i,j}) pf (A({i,j}|{i,j}))`. -/
@@ -662,6 +694,37 @@ theorem newton_formula (n : ℕ) (x : Fin n → ℤ) (ℓ : ℕ) :
       = -∑ k ∈ Finset.range ℓ, (-1) ^ k * elemSymm n x k * powSum n x (ℓ - k) := by
     rw [h, ← mul_assoc, h3, neg_one_mul]
   linear_combination key
+
+/-- The elementary symmetric polynomials in terms of the lower ones and the power
+sums: `l c_l = ∑_{k<l} (-1)^{l+1+k} c_k s_{l-k}`. -/
+lemma mul_elemSymm_eq_sum_powSum (n : ℕ) (x : Fin n → ℤ) (l : ℕ) :
+    (l : ℤ) * elemSymm n x l =
+      ∑ k ∈ Finset.range l, (-1) ^ (l + 1 + k) * elemSymm n x k * powSum n x (l - k) := by
+  have h := newton_formula n x l
+  have hsum : ∑ k ∈ Finset.range l, (-1) ^ (l + 1 + k) * elemSymm n x k * powSum n x (l - k)
+      = (-1) ^ (l + 1) * ∑ k ∈ Finset.range l,
+        (-1) ^ k * elemSymm n x k * powSum n x (l - k) := by
+    rw [Finset.mul_sum]
+    apply Finset.sum_congr rfl
+    intro k _
+    rw [← mul_assoc, ← mul_assoc, ← pow_add]
+  have h2 : (-1 : ℤ) ^ l * ((l : ℤ) * elemSymm n x l)
+      = -∑ k ∈ Finset.range l, (-1) ^ k * elemSymm n x k * powSum n x (l - k) := by
+    nlinarith [h]
+  have hl : (-1 : ℤ) ^ l * (-1) ^ l = 1 := by
+    rw [← pow_add]
+    exact Even.neg_one_pow ⟨l, by ring⟩
+  have h3 : (-1 : ℤ) ^ l * (-1) = (-1) ^ (l + 1) := by rw [pow_succ]
+  rw [hsum]
+  calc (l : ℤ) * elemSymm n x l
+      = ((-1) ^ l * (-1) ^ l) * ((l : ℤ) * elemSymm n x l) := by rw [hl, one_mul]
+    _ = (-1) ^ l * ((-1) ^ l * ((l : ℤ) * elemSymm n x l)) := by ring
+    _ = (-1) ^ l * (-∑ k ∈ Finset.range l, (-1) ^ k * elemSymm n x k * powSum n x (l - k)) := by
+      rw [h2]
+    _ = (-1) ^ (l + 1) * ∑ k ∈ Finset.range l,
+        (-1) ^ k * elemSymm n x k * powSum n x (l - k) := by
+      rw [← h3]
+      ring
 
 /-- 26. Example: Newton's formula solved for `s_m`,
 `s_m = ∑_{1≤k<m} s_{m-k} (-1)^{k-1} cₖ + m (-1)^{m-1} c_m`. -/
