@@ -585,6 +585,503 @@ theorem resultant_bezout (n m : ℕ) (hnm : 1 ≤ m + n) (a b : ℕ → ℤ) :
   · intro c hf hg
     exact resultant_eq_zero_of_common_root n m hnm a b c hf hg
 
+/-! ## The recursive formula (item 12)
+
+For `h(x) = f(x)(x - t)` with `f = a₀xⁿ + … + aₙ` (so `a k = 0` for `k > n`) and
+`g = b₀xᵐ + … + bₘ` (so `b k = 0` for `k > m`), the matrix `S1` below is
+`S(h,g;n+1,m)` with rows `i+1` replaced by row `i + t·row (i+1)`; restoring the
+columns one at a time (`Nstep`) preserves the determinant, and the final matrix
+is block triangular with blocks `S(f,g;n,m)`, a column, and `g(t)`. -/
+private lemma coeffOf_neg_one (a : ℕ → ℤ) (n : ℕ) : coeffOf a n (-((1:ℕ):ℤ)) = 0 := by
+  rw [coeffOf]
+  have h : ¬ (0 ≤ -((1:ℕ):ℤ) ∧ -((1:ℕ):ℤ) ≤ ((n:ℕ):ℤ)) := by
+    intro hh
+    omega
+  rw [if_neg h]
+
+private lemma coeffOf_eq (a : ℕ → ℤ) (n : ℕ) (k : ℕ) (hk : k ≤ n) : coeffOf a n k = a k := by
+  rw [coeffOf]
+  have h : (0:ℤ) ≤ (k:ℤ) ∧ (k:ℤ) ≤ ((n:ℕ):ℤ) := ⟨Nat.cast_nonneg k, by exact_mod_cast hk⟩
+  rw [if_pos h]
+  simp
+
+private lemma coeffOf_eq_zero (a : ℕ → ℤ) (n : ℕ) (k : ℕ) (hk : n < k) : coeffOf a n k = 0 := by
+  have hk' : (n : ℤ) < (k : ℤ) := by exact_mod_cast hk
+  rw [coeffOf, if_neg (fun h => absurd h.2 (not_le.mpr hk'))]
+
+private lemma coeff_h_int {n : ℕ} (a : ℕ → ℤ) (ha : ∀ k, n < k → a k = 0) (t : ℤ) (k : ℕ) :
+    coeffOf (fun k => if k = 0 then a 0 else a k - t * a (k - 1)) (n + 1) (k : ℤ)
+      = coeffOf a n (k : ℤ) - t * coeffOf a n ((k : ℤ) - 1) := by
+  cases k with
+  | zero =>
+    rw [coeffOf_eq _ (n+1) 0 (Nat.zero_le _)]
+    rw [if_pos rfl]
+    rw [coeffOf_eq a n 0 (Nat.zero_le _)]
+    have h3 : coeffOf a n (((0:ℕ):ℤ) - 1) = 0 := by
+      rw [show ((0:ℕ):ℤ) - 1 = -((1:ℕ):ℤ) by norm_num]
+      exact coeffOf_neg_one a n
+    rw [h3]
+    ring
+  | succ k =>
+    by_cases hk0 : k + 1 ≤ n + 1
+    · have h1 : coeffOf (fun k => if k = 0 then a 0 else a k - t * a (k - 1)) (n + 1) ((k+1 : ℕ) : ℤ)
+          = a (k+1) - t * a k := by
+        rw [coeffOf_eq _ (n+1) (k+1) hk0]
+        rw [if_neg (show ¬ (k + 1 = 0) from by omega), show (k+1) - 1 = k from Nat.succ_sub_one k]
+      rw [h1]
+      rw [show ((k+1 : ℕ) : ℤ) = (k : ℤ) + 1 from by push_cast; ring]
+      rw [show ((k : ℤ) + 1) - 1 = (k : ℤ) from by ring]
+      rw [show ((k : ℤ) + 1) = ((k+1 : ℕ) : ℤ) from by push_cast; ring]
+      by_cases hk : k + 1 ≤ n
+      · rw [coeffOf_eq a n (k+1) hk, coeffOf_eq a n k (by omega)]
+      · by_cases hk2 : k ≤ n
+        · have hk' : k = n := by omega
+          rw [coeffOf_eq_zero a n (k+1) (by omega), coeffOf_eq a n k hk2]
+          rw [hk', ha (n+1) (by omega)]
+        · rw [coeffOf_eq_zero a n (k+1) (by omega), coeffOf_eq_zero a n k (by omega)]
+          rw [ha (k+1) (by omega), ha k (by omega)]
+    · have h1 : coeffOf (fun k => if k = 0 then a 0 else a k - t * a (k - 1)) (n + 1) ((k+1 : ℕ) : ℤ)
+          = 0 := coeffOf_eq_zero _ (n+1) (k+1) (by omega)
+      rw [h1]
+      rw [show ((k+1 : ℕ) : ℤ) = (k : ℤ) + 1 from by push_cast; ring]
+      rw [show ((k : ℤ) + 1) - 1 = (k : ℤ) from by ring]
+      rw [show ((k : ℤ) + 1) = ((k+1 : ℕ) : ℤ) from by push_cast; ring]
+      rw [coeffOf_eq_zero a n (k+1) (by omega), coeffOf_eq_zero a n k (by omega)]
+      ring
+
+private noncomputable def G (b : ℕ → ℤ) (t : ℤ) (l : ℤ) : ℤ :=
+  if h : 0 ≤ l then ∑ k ∈ Finset.range (l.toNat + 1), b k * t ^ (l.toNat - k) else 0
+
+lemma G_eq_sum (b : ℕ → ℤ) (t : ℤ) {l : ℕ} :
+    G b t (l : ℤ) = ∑ k ∈ Finset.range (l + 1), b k * t ^ (l - k) := by
+  rw [G, dif_pos (by exact_mod_cast Nat.zero_le l)]
+  simp
+
+lemma G_succ (b : ℕ → ℤ) (t : ℤ) (l : ℕ) : G b t (l + 1) = b (l + 1) + t * G b t l := by
+  rw [show ((l : ℕ) + 1 : ℤ) = ((l + 1 : ℕ) : ℤ) from by push_cast; ring, G_eq_sum, G_eq_sum]
+  rw [Finset.sum_range_succ (f := fun k => b k * t ^ (l + 1 - k))]
+  rw [show (∑ k ∈ Finset.range (l + 1), b k * t ^ (l + 1 - k))
+      = t * ∑ k ∈ Finset.range (l + 1), b k * t ^ (l - k) from by
+    rw [Finset.mul_sum]
+    apply Finset.sum_congr rfl
+    intro k hk
+    rw [Finset.mem_range] at hk
+    rw [show l + 1 - k = (l - k) + 1 from by omega, pow_succ]
+    ring]
+  rw [Nat.sub_self, pow_zero, mul_one, add_comm]
+
+private noncomputable def S1 (n m : ℕ) (a b : ℕ → ℤ) (t : ℤ) :
+    Matrix (Fin (m + n + 1)) (Fin (m + n + 1)) ℤ :=
+  fun i j => if hj : (j : ℕ) < m then coeffOf a n ((i : ℤ) - (j : ℤ))
+    else G b t ((i : ℤ) - ((j : ℤ) - m))
+
+lemma coeffOf_neg (a : ℕ → ℤ) (n : ℕ) {k : ℤ} (hk : k < 0) : coeffOf a n k = 0 := by
+  rw [coeffOf, if_neg (by omega : ¬ (0 ≤ k ∧ k ≤ (n : ℤ)))]
+
+lemma coeffOf_nat_zero (a : ℕ → ℤ) (n : ℕ) : coeffOf a n 0 = a 0 := by
+  rw [coeffOf, if_pos (show (0:ℤ) ≤ 0 ∧ (0:ℤ) ≤ ((n:ℕ):ℤ) from ⟨le_refl 0, Nat.cast_nonneg _⟩)]
+  rw [show (0:ℤ).toNat = 0 from rfl]
+
+lemma coeffOf_of_toNat (a : ℕ → ℤ) (n : ℕ) {x : ℤ} (h : 0 ≤ x) :
+    coeffOf a n (x.toNat : ℤ) = coeffOf a n x := by
+  rw [show ((x.toNat : ℕ) : ℤ) = x from Int.toNat_of_nonneg h]
+
+lemma coeffOf_nat_one (a : ℕ → ℤ) (n : ℕ) : coeffOf a n 1 = if 1 ≤ n then a 1 else 0 := by
+  rw [coeffOf]
+  by_cases h : 1 ≤ n
+  · rw [if_pos (show (0:ℤ) ≤ 1 ∧ (1:ℤ) ≤ ((n:ℕ):ℤ) from ⟨by norm_num, by exact_mod_cast h⟩), if_pos h]
+    norm_num
+  · rw [if_neg (show ¬ ((0:ℤ) ≤ 1 ∧ (1:ℤ) ≤ ((n:ℕ):ℤ)) from by omega), if_neg h]
+
+lemma coeffOf_h_zero (n : ℕ) (a : ℕ → ℤ) (t : ℤ) :
+    coeffOf (fun k => if k = 0 then a 0 else a k - t * a (k - 1)) (n + 1) 0 = a 0 := by
+  rw [coeffOf, if_pos (show (0:ℤ) ≤ 0 ∧ (0:ℤ) ≤ ((n+1:ℕ):ℤ) from ⟨le_refl 0, Nat.cast_nonneg _⟩)]
+  rw [show (0:ℤ).toNat = 0 from rfl]
+  rw [if_pos rfl]
+
+lemma coeffOf_h_one (n : ℕ) (a : ℕ → ℤ) (t : ℤ) :
+    coeffOf (fun k => if k = 0 then a 0 else a k - t * a (k - 1)) (n + 1) 1
+      = a 1 - t * a 0 := by
+  rw [coeffOf, if_pos (show (0:ℤ) ≤ 1 ∧ (1:ℤ) ≤ ((n+1:ℕ):ℤ) from ⟨by norm_num, by omega⟩)]
+  norm_num
+
+-- The `coeff_h_int` identity for an arbitrary integer index `K + 1`.
+lemma coeff_h_int_succ {n : ℕ} (a : ℕ → ℤ) (ha : ∀ k, n < k → a k = 0) (t : ℤ) (K : ℤ) :
+    coeffOf (fun k => if k = 0 then a 0 else a k - t * a (k - 1)) (n + 1) (K + 1)
+      = coeffOf a n (K + 1) - t * coeffOf a n K := by
+  by_cases hK : 0 ≤ K
+  · have hcast : ((K.toNat + 1 : ℕ) : ℤ) = K + 1 := by
+      push_cast
+      rw [Int.toNat_of_nonneg hK]
+    rw [← hcast]
+    rw [coeff_h_int a ha t (K.toNat + 1)]
+    rw [show (((K.toNat + 1 : ℕ)) : ℤ) - 1 = K from by
+      rw [show ((K.toNat + 1 : ℕ) : ℤ) - 1 = (K.toNat : ℤ) from by push_cast; ring]
+      exact Int.toNat_of_nonneg hK]
+  · have hK' : K < 0 := by omega
+    rcases lt_trichotomy (K + 1) 0 with h | h | h
+    · rw [coeffOf_neg _ (n+1) h, coeffOf_neg a n h, coeffOf_neg a n hK']
+      ring
+    · have hKval : K = -1 := by omega
+      rw [h, coeffOf_h_zero, coeffOf_nat_zero, hKval]
+      rw [coeffOf_neg a n (by norm_num)]
+      ring
+    · omega
+
+lemma G_eq_evalPoly (m : ℕ) (b : ℕ → ℤ) (t : ℤ) : G b t (m : ℤ) = evalPoly m b t :=
+  G_eq_sum b t
+lemma G_succ' (m : ℕ) (b : ℕ → ℤ) (hb : ∀ k, m < k → b k = 0) (t : ℤ) (K : ℤ) :
+    G b t (K + 1) = coeffOf b m (K + 1) + t * G b t K := by
+  rcases lt_trichotomy K (-1) with h | h | h
+  · -- K < -1
+    have h1 : K + 1 < 0 := by omega
+    rw [show G b t (K + 1) = 0 from by rw [G, dif_neg (by omega)]]
+    rw [show G b t K = 0 from by rw [G, dif_neg (by omega)]]
+    rw [show coeffOf b m (K + 1) = 0 from by
+      rw [coeffOf, if_neg (by omega : ¬ (0 ≤ K + 1 ∧ K + 1 ≤ ((m:ℕ):ℤ)))]]
+    ring
+  · -- K = -1
+    subst h
+    rw [show (-1 : ℤ) + 1 = 0 by ring]
+    rw [show G b t 0 = b 0 from by
+      rw [G, dif_pos (by omega : (0:ℤ) ≤ 0)]
+      rw [show (0:ℤ).toNat = 0 from rfl]
+      simp]
+    rw [show coeffOf b m 0 = b 0 from by
+      rw [coeffOf, if_pos (show (0:ℤ) ≤ 0 ∧ (0:ℤ) ≤ ((m:ℕ):ℤ) from ⟨le_refl 0, Nat.cast_nonneg m⟩)]
+      rw [show (0:ℤ).toNat = 0 from rfl]]
+    rw [show G b t (-1) = 0 from by rw [G, dif_neg (by omega : ¬ (0:ℤ) ≤ -1)]]
+    ring
+  · -- K ≥ 0
+    obtain ⟨L, hL⟩ : ∃ L : ℕ, K = L := ⟨K.toNat, by omega⟩
+    subst hL
+    rw [show ((L : ℤ) + 1) = ((L + 1 : ℕ) : ℤ) from by push_cast; ring]
+    rw [show G b t ((L + 1 : ℕ) : ℤ) = G b t ((L : ℤ) + 1) from by congr 1]
+    rw [G_succ]
+    by_cases hLm : L + 1 ≤ m
+    · rw [show coeffOf b m (((L + 1 : ℕ)) : ℤ) = b (L + 1) from by
+        rw [coeffOf, if_pos (show (0:ℤ) ≤ ((L + 1:ℕ) : ℤ) ∧ ((L + 1:ℕ) : ℤ) ≤ ((m:ℕ):ℤ) from
+          ⟨Nat.cast_nonneg _, by exact_mod_cast hLm⟩)]
+        simp]
+    · rw [show coeffOf b m (((L + 1 : ℕ)) : ℤ) = 0 from by
+        rw [coeffOf, if_neg (by
+          intro hh
+          have : ((L + 1 : ℕ) : ℤ) ≤ (m : ℤ) := hh.2
+          have : L + 1 ≤ m := by exact_mod_cast this
+          omega)]]
+      rw [hb (L + 1) (by omega)]
+lemma S1_entry_f (n m : ℕ) (a b : ℕ → ℤ) (t : ℤ) (i : Fin (m+n+1)) (j : Fin (m+n+1)) (hj : (j:ℕ) < m) :
+    S1 n m a b t i j = coeffOf a n ((i : ℤ) - (j : ℤ)) := by
+  rw [S1, dif_pos hj]
+
+lemma S1_entry_b (n m : ℕ) (a b : ℕ → ℤ) (t : ℤ) (i : Fin (m+n+1)) (j : Fin (m+n+1)) (hj : ¬ (j:ℕ) < m) :
+    S1 n m a b t i j = G b t ((i : ℤ) - ((j : ℤ) - m)) := by
+  rw [S1, dif_neg hj]
+
+lemma S1_row_succ (n m : ℕ) (a b : ℕ → ℤ) (t : ℤ)
+    (ha : ∀ k, n < k → a k = 0) (hb : ∀ k, m < k → b k = 0)
+    (i : Fin (m+n)) (j : Fin (m+n+1)) :
+    S1 n m a b t ⟨(i:ℕ)+1, by omega⟩ j
+      = sylvester (n+1) m (fun k => if k = 0 then a 0 else a k - t * a (k - 1)) b ⟨(i:ℕ)+1, by omega⟩ j
+        + t * S1 n m a b t ⟨(i:ℕ), by omega⟩ j := by
+  have hi1 : (i:ℕ) + 1 < m + n + 1 := by omega
+  have hi0 : (i:ℕ) < m + n + 1 := by omega
+  by_cases hj : (j : ℕ) < m
+  · rw [S1, dif_pos hj, sylvester, if_pos hj,
+      show ((⟨(i:ℕ)+1, by omega⟩ : Fin (m+n+1)) : ℤ) = ((i : ℤ) + 1) from by push_cast; ring,
+      show ((⟨(i:ℕ), by omega⟩ : Fin (m+n+1)) : ℤ) = ((i : ℤ)) from by push_cast; ring,
+      S1, dif_pos hj]
+    rw [show ((i : ℤ) + 1) - (j : ℤ) = ((i : ℤ) - (j : ℤ)) + 1 from by ring]
+    rw [coeff_h_int_succ a ha t ((i : ℤ) - (j : ℤ))]
+    ring
+  · rw [S1, dif_neg hj, sylvester, if_neg hj,
+      show ((⟨(i:ℕ)+1, by omega⟩ : Fin (m+n+1)) : ℤ) = ((i : ℤ) + 1) from by push_cast; ring,
+      show ((⟨(i:ℕ), by omega⟩ : Fin (m+n+1)) : ℤ) = ((i : ℤ)) from by push_cast; ring,
+      S1, dif_neg hj]
+    rw [show ((i : ℤ) + 1) - ((j : ℤ) - m) = (((i : ℤ) - ((j : ℤ) - m)) + 1) from by ring]
+    rw [G_succ' m b hb t ((i : ℤ) - ((j : ℤ) - m))]
+lemma G_zero (b : ℕ → ℤ) (t : ℤ) : G b t 0 = b 0 := by
+  rw [G, dif_pos (le_refl (0:ℤ))]
+  simp
+
+lemma G_eq_zero (b : ℕ → ℤ) (t : ℤ) {l : ℤ} (hl : l < 0) : G b t l = 0 := by
+  rw [G, dif_neg (by omega)]
+
+lemma coeffOf_h_nonpos (n : ℕ) (a : ℕ → ℤ) (t : ℤ) (K : ℤ) (hK : K ≤ 0) :
+    coeffOf (fun k => if k = 0 then a 0 else a k - t * a (k - 1)) (n + 1) K = coeffOf a n K := by
+  rcases lt_or_eq_of_le hK with h | h
+  · rw [coeffOf_neg _ (n+1) h, coeffOf_neg a n h]
+  · subst h
+    rw [coeffOf_h_zero, coeffOf_nat_zero]
+
+lemma G_eq_coeffOf_nonpos (m : ℕ) (b : ℕ → ℤ) (t : ℤ) (K : ℤ) (hK : K ≤ 0) :
+    G b t K = coeffOf b m K := by
+  rcases lt_or_eq_of_le hK with h | h
+  · rw [G_eq_zero b t h, coeffOf_neg b m h]
+  · subst h
+    rw [G_zero b t, coeffOf_nat_zero]
+
+lemma S1_zero_row (n m : ℕ) (a b : ℕ → ℤ) (t : ℤ) (j : Fin (m+n+1)) :
+    S1 n m a b t 0 j
+      = sylvester (n+1) m (fun k => if k = 0 then a 0 else a k - t * a (k - 1)) b 0 j := by
+  by_cases hj : (j : ℕ) < m
+  · rw [S1_entry_f n m a b t 0 j hj, sylvester, if_pos hj]
+    show coeffOf a n (0 - (j : ℤ))
+      = coeffOf (fun k => if k = 0 then a 0 else a k - t * a (k - 1)) (n + 1) (0 - (j : ℤ))
+    rw [coeffOf_h_nonpos n a t _ (by omega)]
+  · rw [S1_entry_b n m a b t 0 j hj, sylvester, if_neg hj]
+    show G b t (0 - ((j : ℤ) - m)) = coeffOf b m (0 - ((j : ℤ) - m))
+    rw [G_eq_coeffOf_nonpos m b t _ (by omega)]
+
+lemma S1_det (n m : ℕ) (a b : ℕ → ℤ) (t : ℤ)
+    (ha : ∀ k, n < k → a k = 0) (hb : ∀ k, m < k → b k = 0) :
+    (S1 n m a b t).det
+      = (sylvester (n+1) m (fun k => if k = 0 then a 0 else a k - t * a (k - 1)) b).det :=
+  Matrix.det_eq_of_forall_row_eq_smul_add_pred (c := fun _ => t)
+    (A_zero := fun j => S1_zero_row n m a b t j)
+    (A_succ := fun i j => S1_row_succ n m a b t ha hb i j)
+private noncomputable def Sfinal (n m : ℕ) (a b : ℕ → ℤ) (t : ℤ) :
+    Matrix (Fin (m + n + 1)) (Fin (m + n + 1)) ℤ :=
+  fun i j => if (j : ℕ) < m then coeffOf a n ((i : ℤ) - (j : ℤ))
+    else if ((j : ℕ) - m) < n then coeffOf b m ((i : ℤ) - (((j : ℕ) - m : ℕ) : ℤ))
+    else G b t ((i : ℤ) - (((j : ℕ) - m : ℕ) : ℤ))
+
+-- The block column of `Sfinal` (top-right block, a single column).
+private noncomputable def Bcol (n m : ℕ) (b : ℕ → ℤ) (t : ℤ) : Matrix (Fin (m + n)) (Fin 1) ℤ :=
+  fun i _ => G b t ((i : ℤ) - (n : ℤ))
+
+-- The 1x1 bottom-right block.
+private def Dblk (m : ℕ) (b : ℕ → ℤ) (t : ℤ) : Matrix (Fin 1) (Fin 1) ℤ :=
+  fun _ _ => evalPoly m b t
+
+lemma Sfinal_block (n m : ℕ) (a b : ℕ → ℤ) (t : ℤ) :
+    fromBlocks (sylvester n m a b) (Bcol n m b t) 0 (Dblk m b t)
+      = (Sfinal n m a b t).submatrix finSumFinEquiv finSumFinEquiv := by
+  ext x y
+  rcases x with i | i <;> rcases y with j | j
+  · rw [fromBlocks_apply₁₁, submatrix_apply, finSumFinEquiv_apply_left, finSumFinEquiv_apply_left,
+      Sfinal, sylvester, Fin.coe_castAdd, Fin.coe_castAdd]
+    by_cases hj : (j : ℕ) < m
+    · rw [if_pos hj, if_pos hj]
+    · rw [if_neg hj, if_neg hj, if_pos (by omega : ((j : ℕ) - m) < n)]
+      congr 2
+      push_cast [Nat.cast_sub (by omega : m ≤ (j:ℕ))]
+      ring
+  · rw [fromBlocks_apply₁₂, submatrix_apply, finSumFinEquiv_apply_left, finSumFinEquiv_apply_right,
+      Sfinal, Bcol, Fin.coe_castAdd, Fin.coe_natAdd]
+    have hj : (j : ℕ) = 0 := by have := j.isLt; omega
+    rw [if_neg (by show ¬ (m + n + (j : ℕ) < m); omega)]
+    rw [if_neg (by show ¬ (m + n + (j : ℕ) - m) < n; omega)]
+    congr 2
+    omega
+  · rw [fromBlocks_apply₂₁, submatrix_apply, finSumFinEquiv_apply_right, finSumFinEquiv_apply_left,
+      Sfinal, Fin.coe_castAdd, zero_apply]
+    have hi : ((Fin.natAdd (m + n) i : Fin (m + n + 1)) : ℤ) = (m : ℤ) + (n : ℤ) := by
+      rw [Fin.coe_natAdd]
+      have : (i : ℕ) = 0 := by have := i.isLt; omega
+      push_cast [this]
+      ring
+    by_cases hj : (j : ℕ) < m
+    · rw [if_pos hj]
+      have harg : ((Fin.natAdd (m + n) i : Fin (m + n + 1)) : ℤ) - (j : ℤ)
+          = ((m + n - (j : ℕ) : ℕ) : ℤ) := by
+        rw [hi, Nat.cast_sub (by omega : (j:ℕ) ≤ m + n)]
+        push_cast
+        ring
+      rw [harg]
+      rw [coeffOf_eq_zero a n (m + n - j) (by omega)]
+    · rw [if_neg hj]
+      rw [if_pos (by have := j.isLt; omega : ((j : ℕ) - m) < n)]
+      have harg : ((Fin.natAdd (m + n) i : Fin (m + n + 1)) : ℤ) - ((j : ℤ) - m)
+          = ((2 * m + n - (j : ℕ) : ℕ) : ℤ) := by
+        rw [hi]
+        rw [show (m : ℤ) + (n : ℤ) - ((j : ℤ) - m) = (((m + n) - ((j : ℕ) - m) : ℕ) : ℤ) from by
+          rw [Nat.cast_sub (by have := j.isLt; omega : ((j : ℕ) - m) ≤ m + n)]
+          rw [Nat.cast_sub (by have := j.isLt; omega : m ≤ (j:ℕ))]
+          push_cast
+          ring]
+        congr 1
+        omega
+      rw [show ((Fin.natAdd (m + n) i : Fin (m + n + 1)) : ℤ) - ↑(↑j - m) = ((2 * m + n - (j : ℕ) : ℕ) : ℤ) from by
+        rw [Nat.cast_sub (by have := j.isLt; omega : m ≤ (j:ℕ))]
+        exact harg]
+      rw [coeffOf_eq_zero b m (2 * m + n - j) (by have := j.isLt; omega)]
+  · rw [fromBlocks_apply₂₂, submatrix_apply, finSumFinEquiv_apply_right, finSumFinEquiv_apply_right,
+      Sfinal, Dblk, Fin.coe_natAdd]
+    have hj : (j : ℕ) = 0 := by have := j.isLt; omega
+    have hi : (i : ℕ) = 0 := by have := i.isLt; omega
+    have hcast : m + n + (j : ℕ) - m = n := by omega
+    have h1 : ¬ (m + n + (j : ℕ) < m) := by omega
+    have h2 : ¬ (m + n + (j : ℕ) - m) < n := by omega
+    rw [if_neg h1, if_neg h2, ← G_eq_evalPoly m b t]
+    congr 2
+    simp only [Fin.coe_natAdd, hcast]
+    omega
+
+lemma det_fromBlocks_final (A : Matrix (Fin (m + n)) (Fin (m + n)) ℤ)
+    (B : Matrix (Fin (m + n)) (Fin 1) ℤ) (D : Matrix (Fin 1) (Fin 1) ℤ) :
+    (fromBlocks A B 0 D).det = A.det * D.det :=
+  Matrix.det_fromBlocks_zero₂₁ A B D
+
+/-- Determinant of the final block-triangular matrix. -/
+lemma Sfinal_det (n m : ℕ) (a b : ℕ → ℤ) (t : ℤ) :
+    (Sfinal n m a b t).det = (sylvester n m a b).det * evalPoly m b t := by
+  have h := Sfinal_block n m a b t
+  have hdet : (Sfinal n m a b t).det
+      = (fromBlocks (sylvester n m a b) (Bcol n m b t) 0 (Dblk m b t)).det := by
+    have h1 : (Sfinal n m a b t).det
+        = ((Sfinal n m a b t).submatrix finSumFinEquiv finSumFinEquiv).det := by
+      rw [Matrix.det_submatrix_equiv_self]
+    rw [h1, ← h]
+  rw [hdet, det_fromBlocks_final, Matrix.det_fin_one]
+  rfl
+
+private noncomputable def Nstep (n m : ℕ) (a b : ℕ → ℤ) (t : ℤ) (s : ℕ) :
+    Matrix (Fin (m + n + 1)) (Fin (m + n + 1)) ℤ :=
+  fun i j => if (j : ℕ) < m then coeffOf a n ((i : ℤ) - (j : ℤ))
+    else if ((j : ℕ) - m) < s then coeffOf b m ((i : ℤ) - (((j : ℕ) - m : ℕ) : ℤ))
+    else G b t ((i : ℤ) - (((j : ℕ) - m : ℕ) : ℤ))
+
+lemma Nstep_zero (n m : ℕ) (a b : ℕ → ℤ) (t : ℤ) : Nstep n m a b t 0 = S1 n m a b t := by
+  ext i j
+  rw [Nstep]
+  by_cases hj : (j : ℕ) < m
+  · rw [if_pos hj, S1_entry_f n m a b t i j hj]
+  · rw [if_neg hj, if_neg (Nat.not_lt_zero _), S1_entry_b n m a b t i j hj]
+    congr 1
+    rw [Nat.cast_sub (by omega : m ≤ (j:ℕ))]
+
+lemma Nstep_natAdd (n m : ℕ) (a b : ℕ → ℤ) (t : ℤ) (s : ℕ) (i : Fin (m+n+1)) (r : Fin (n+1)) :
+    Nstep n m a b t s i (Fin.natAdd m r)
+      = if (r:ℕ) < s then coeffOf b m ((i:ℤ) - (r:ℤ)) else G b t ((i:ℤ) - (r:ℤ)) := by
+  rw [Nstep]
+  rw [if_neg (by show ¬ (m + (r:ℕ) < m); omega)]
+  rw [show ((Fin.natAdd m r : Fin (m+n+1)) : ℕ) - m = (r:ℕ) from by show m + (r:ℕ) - m = _; omega]
+
+lemma Nstep_castAdd (n m : ℕ) (a b : ℕ → ℤ) (t : ℤ) (s : ℕ) (i : Fin (m+n+1)) (r : Fin m) :
+    Nstep n m a b t s i (Fin.castAdd (n+1) r) = coeffOf a n ((i:ℤ) - (r:ℤ)) := by
+  rw [Nstep]
+  rw [if_pos (by show (r:ℕ) < m; exact r.isLt)]
+  rfl
+lemma Nstep_b (n m : ℕ) (a b : ℕ → ℤ) (t : ℤ) (s : ℕ) (i : Fin (m+n+1)) (r : ℕ)
+    (h : m + r < m + n + 1) :
+    Nstep n m a b t s i ⟨m + r, h⟩
+      = if r < s then coeffOf b m ((i:ℤ) - r) else G b t ((i:ℤ) - r) := by
+  rw [Nstep]
+  rw [if_neg (by show ¬ (m + r < m); omega)]
+  have hcm : ((⟨m + r, h⟩ : Fin (m+n+1)) : ℕ) - m = r := by
+    show m + r - m = r; omega
+  rw [hcm]
+
+lemma Nstep_f (n m : ℕ) (a b : ℕ → ℤ) (t : ℤ) (s : ℕ) (i : Fin (m+n+1)) (r : ℕ)
+    (h : r < m + n + 1) (hr : r < m) :
+    Nstep n m a b t s i ⟨r, h⟩ = coeffOf a n ((i:ℤ) - r) := by
+  rw [Nstep]
+  rw [if_pos hr]
+lemma Nstep_succ (n m : ℕ) (a b : ℕ → ℤ) (t : ℤ) (s : ℕ) (hs : s < n)
+    (hb : ∀ k, m < k → b k = 0) :
+    Nstep n m a b t (s+1)
+      = updateCol (Nstep n m a b t s) ⟨m + s, by omega⟩
+          (fun i => Nstep n m a b t s i ⟨m + s, by omega⟩
+            - t * Nstep n m a b t s i ⟨m + s + 1, by omega⟩) := by
+  ext i j
+  rw [updateCol_apply]
+  by_cases hj : (j:ℕ) < m
+  · have hne : ¬ j = ⟨m + s, by omega⟩ := by
+      intro h
+      rw [h] at hj
+      simp only [Fin.val_mk] at hj
+      omega
+    rw [if_neg hne]
+    rw [Nstep_f n m a b t (s+1) i (j:ℕ) j.isLt hj, Nstep_f n m a b t s i (j:ℕ) j.isLt hj]
+  · obtain ⟨r, hr⟩ : ∃ r, (j:ℕ) = m + r := ⟨(j:ℕ) - m, by omega⟩
+    have hjval : ((⟨m + r, by omega⟩ : Fin (m+n+1)) : ℕ) = (j:ℕ) := by
+      simp only [Fin.val_mk]; omega
+    rw [if_congr (show (j = ⟨m + s, by omega⟩) ↔ (r = s) from by
+      constructor
+      · intro h
+        have h1 : ((⟨m + s, by omega⟩ : Fin (m+n+1)) : ℕ) = m + s := rfl
+        have h2 : (j:ℕ) = m + s := by rw [h, h1]
+        omega
+      · intro h
+        apply Fin.ext
+        show (j:ℕ) = m + s
+        omega) rfl rfl]
+    by_cases hrs : r < s
+    · rw [if_neg (by omega : ¬ r = s)]
+      rw [show Nstep n m a b t s i j = Nstep n m a b t s i ⟨m+r, by omega⟩ from by
+        congr 2
+        apply Fin.ext
+        simp only [Fin.val_mk]
+        omega]
+      rw [Nstep_b n m a b t s i r (h := by omega), if_pos hrs]
+      rw [show Nstep n m a b t (s+1) i j = Nstep n m a b t (s+1) i ⟨m+r, by omega⟩ from by
+        congr 2
+        apply Fin.ext
+        simp only [Fin.val_mk]
+        omega]
+      rw [Nstep_b n m a b t (s+1) i r (h := by omega), if_pos (by omega : r < s+1)]
+    · by_cases hre : r = s
+      · rw [if_pos hre]
+        rw [show Nstep n m a b t (s+1) i j = Nstep n m a b t (s+1) i ⟨m+s, by omega⟩ from by
+          congr 2
+          apply Fin.ext
+          simp only [Fin.val_mk]
+          omega]
+        rw [Nstep_b n m a b t (s+1) i s (h := by omega)]
+        rw [if_pos (by omega : s < s+1)]
+        rw [show Nstep n m a b t s i ⟨m + s, by omega⟩ = G b t ((i:ℤ) - s) from by
+          rw [Nstep_b n m a b t s i s (h := by omega)]
+          rw [if_neg (by omega : ¬ s < s)]]
+        rw [show Nstep n m a b t s i ⟨m + s + 1, by omega⟩ = G b t ((i:ℤ) - ((s:ℤ) + 1)) from by
+          have h1 : (⟨m + s + 1, by omega⟩ : Fin (m+n+1)) = ⟨m + (s+1), by omega⟩ := rfl
+          rw [h1]
+          rw [Nstep_b n m a b t s i (r := s+1) (h := by omega)]
+          rw [if_neg (by omega : ¬ s+1 < s)]
+          have h2 : ((s + 1 : ℕ) : ℤ) = (s:ℤ) + 1 := by push_cast; ring
+          rw [h2]]
+        rw [show G b t ((i:ℤ) - (s:ℤ))
+            = coeffOf b m ((i:ℤ) - (s:ℤ)) + t * G b t (((i:ℤ) - (s:ℤ)) - 1) from by
+          have := G_succ' m b hb t (((i:ℤ) - (s:ℤ)) - 1)
+          rwa [show ((i:ℤ) - (s:ℤ)) - 1 + 1 = ((i:ℤ) - (s:ℤ)) by ring] at this]
+        have h3 : ((i:ℤ) - ((s:ℤ) + 1)) = (((i:ℤ) - (s:ℤ)) - 1) := by ring
+        rw [h3]
+        ring
+      · rw [if_neg hre]
+        rw [show Nstep n m a b t (s+1) i j = Nstep n m a b t (s+1) i ⟨m+r, by omega⟩ from by
+          congr 2
+          apply Fin.ext
+          simp only [Fin.val_mk]
+          omega]
+        rw [show Nstep n m a b t s i j = Nstep n m a b t s i ⟨m+r, by omega⟩ from by
+          congr 2
+          apply Fin.ext
+          simp only [Fin.val_mk]
+          omega]
+        rw [Nstep_b n m a b t (s+1) i r (h := by omega), Nstep_b n m a b t s i r (h := by omega)]
+        rw [if_congr (show r < s + 1 ↔ r < s by omega) rfl rfl]
+lemma Nstep_det (n m : ℕ) (a b : ℕ → ℤ) (t : ℤ) (hb0 : ∀ k, m < k → b k = 0) (s : ℕ) (hs : s ≤ n) :
+    (Nstep n m a b t s).det = (S1 n m a b t).det := by
+  induction s with
+  | zero => rw [Nstep_zero]
+  | succ s ih =>
+    have hs' : s < n := by omega
+    rw [Nstep_succ n m a b t s hs' hb0]
+    have hne : (⟨m + s, by omega⟩ : Fin (m+n+1)) ≠ ⟨m + s + 1, by omega⟩ := by
+      intro h
+      have hh := congrArg Fin.val h
+      simp only [Fin.val_mk] at hh
+      omega
+    rw [show (fun i => Nstep n m a b t s i ⟨m + s, by omega⟩ - t * Nstep n m a b t s i ⟨m + s + 1, by omega⟩)
+        = (fun i => Nstep n m a b t s i ⟨m + s, by omega⟩ + (-t) • Nstep n m a b t s i ⟨m + s + 1, by omega⟩) from by
+      funext i; rw [smul_eq_mul]; ring]
+    rw [Matrix.det_updateCol_add_smul_self _ hne]
+    exact ih (by omega)
+lemma Sfinal_eq_Nstep (n m : ℕ) (a b : ℕ → ℤ) (t : ℤ) :
+    Sfinal n m a b t = Nstep n m a b t n := by
+  ext i j
+  rw [Sfinal, Nstep]
+
 /-- 11. Theorem: (1) `S(g,f;m,n)` has its columns obtained from those of
 `S(f,g;n,m)` by a cyclic shift; (2) `det(S(g,f;m,n)) = (-1)^{mn} det(S(f,g;n,m))`.
 (1) is `swap_entry` below: `S(g,f;m,n) i j = S(f,g;n,m) i ((finRotate (m+n))^m j)`
@@ -691,15 +1188,48 @@ theorem resultant_swap (n m : ℕ) (a b : ℕ → ℤ) :
     ring
   · omega
 
-/-- 12. Theorem: for `h(x) = f(x)(x - t)`:
+/-- 12. Theorem: for `h(x) = f(x)(x - t)`, where `f` has coefficients `a` truncated
+at degree `n` (`ha : ∀ k, n < k → a k = 0`) and `g` has coefficients `b` truncated
+at degree `m` (`hb : ∀ k, m < k → b k = 0`):
 `det(S(h,g;n+1,m)) = det(S(f,g;n,m)) g(t)`, and
 `det(S(g,h;m,n+1)) = (-1)^m det(S(g,f;m,n)) g(t)`. -/
-theorem resultant_recursive (n m : ℕ) (a b : ℕ → ℤ) (t : ℤ) :
+theorem resultant_recursive (n m : ℕ) (a b : ℕ → ℤ) (t : ℤ)
+    (ha : ∀ k, n < k → a k = 0) (hb : ∀ k, m < k → b k = 0) :
     resultant (n + 1) m (fun k => if k = 0 then a 0 else a k - t * a (k - 1)) b
       = resultant n m a b * evalPoly m b t ∧
     resultant m (n + 1) b (fun k => if k = 0 then a 0 else a k - t * a (k - 1))
       = (-1) ^ m * resultant m n b a * evalPoly m b t := by
-  sorry
+  have hmain : resultant (n + 1) m (fun k => if k = 0 then a 0 else a k - t * a (k - 1)) b
+      = resultant n m a b * evalPoly m b t := by
+    have hcol : (Sfinal n m a b t).det = (S1 n m a b t).det := by
+      rw [Sfinal_eq_Nstep, Nstep_det n m a b t hb n (le_refl n)]
+    rw [resultant, ← S1_det n m a b t ha hb, ← hcol, Sfinal_det, resultant]
+  refine ⟨hmain, ?_⟩
+  have hswap1 := (resultant_swap m (n + 1) b (fun k => if k = 0 then a 0 else a k - t * a (k - 1))).2
+  have hswap2 := (resultant_swap n m a b).2
+  have hR : resultant (n + 1) m (fun k => if k = 0 then a 0 else a k - t * a (k - 1)) b
+      = (-1) ^ ((n + 1) * m) * resultant m (n + 1) b (fun k => if k = 0 then a 0 else a k - t * a (k - 1)) :=
+    hswap1
+  have hv : (-1 : ℤ) ^ ((n + 1) * m) * (-1 : ℤ) ^ ((n + 1) * m) = 1 := by
+    rw [← pow_add, show (n + 1) * m + (n + 1) * m = 2 * ((n + 1) * m) from by ring,
+      pow_mul]
+    norm_num
+  have h1 : (-1 : ℤ) ^ ((n + 1) * m) * resultant m (n + 1) b (fun k => if k = 0 then a 0 else a k - t * a (k - 1))
+      = resultant n m a b * evalPoly m b t := by
+    rw [← hR, hmain]
+  have hgoal : resultant m (n + 1) b (fun k => if k = 0 then a 0 else a k - t * a (k - 1))
+      = (-1) ^ ((n + 1) * m) * (resultant n m a b * evalPoly m b t) := by
+    calc resultant m (n + 1) b (fun k => if k = 0 then a 0 else a k - t * a (k - 1))
+        = 1 * resultant m (n + 1) b (fun k => if k = 0 then a 0 else a k - t * a (k - 1)) := by rw [one_mul]
+      _ = ((-1 : ℤ) ^ ((n + 1) * m) * (-1 : ℤ) ^ ((n + 1) * m)) * resultant m (n + 1) b (fun k => if k = 0 then a 0 else a k - t * a (k - 1)) := by rw [hv]
+      _ = (-1 : ℤ) ^ ((n + 1) * m) * ((-1 : ℤ) ^ ((n + 1) * m) * resultant m (n + 1) b (fun k => if k = 0 then a 0 else a k - t * a (k - 1))) := by ring
+      _ = (-1 : ℤ) ^ ((n + 1) * m) * (resultant n m a b * evalPoly m b t) := by rw [h1]
+  have hgoal2 : resultant m (n + 1) b (fun k => if k = 0 then a 0 else a k - t * a (k - 1))
+      = (-1 : ℤ) ^ m * resultant m n b a * evalPoly m b t := by
+    rw [hgoal, hswap2]
+    rw [show (n + 1) * m = m * n + m from by ring, pow_add]
+    ring
+  exact hgoal2
 
 /-- 13. Theorem: if `f(x) = a₀(x - x₁)…(x - xₙ)`, then
 `det(S(f,g;n,m)) = a₀^m g(x₁)…g(xₙ)`; if `g(x) = b₀(x - y₁)…(x - yₘ)`, then
