@@ -2149,6 +2149,76 @@ def blockDiagonalSum {n t : ℕ} (A : Matrix (Fin n) (Fin n) ℤ)
   Matrix.reindex finSumFinEquiv finSumFinEquiv
     (Matrix.fromBlocks A 0 0 D)
 
+theorem pfaffian_eq_pfPerm : ∀ (n : ℕ) (A : Matrix (Fin n) (Fin n) ℤ),
+    pfaffian n A = pfPerm A := by
+  intro n
+  induction n using Nat.strong_induction_on with
+  | _ n ih =>
+    intro A
+    match n with
+    | 0 =>
+      rw [pfaffian]
+      rw [pfPerm, Fintype.sum_eq_single ⟨Equiv.refl _, fun i => i.elim0, fun i => i.elim0⟩]
+      · have hc : crossNum (Equiv.refl (Fin 0)) = 0 := by decide
+        rw [hc]; simp
+      · intro x hx
+        have hxe : x = ⟨Equiv.refl _, fun i => i.elim0, fun i => i.elim0⟩ :=
+          Subtype.ext (Equiv.ext (fun i => i.elim0))
+        exact absurd hxe hx
+    | 1 =>
+      rw [pfaffian, pfPerm]
+      symm
+      apply Finset.sum_eq_zero
+      rintro ⟨σ, hσ, hfp⟩ -
+      exact (hfp ⟨0, by omega⟩ (Subsingleton.elim _ _)).elim
+    | 2 =>
+      rw [pfaffian]
+      have hval : pfPerm A = (-1 : ℤ) ^ crossNum (Equiv.swap (0 : Fin 2) 1) *
+          ∏ i ∈ Finset.univ.filter (fun i : Fin 2 => i < (Equiv.swap 0 1) i),
+            A i ((Equiv.swap 0 1) i) := by
+        rw [pfPerm, Fintype.sum_eq_single ⟨Equiv.swap 0 1, by intro i; fin_cases i <;> simp,
+          by intro i; fin_cases i <;> simp⟩]
+        · intro x hx
+          have hxe : x = ⟨Equiv.swap 0 1, by intro i; fin_cases i <;> simp,
+              by intro i; fin_cases i <;> simp⟩ := by
+            refine Subtype.ext (Equiv.ext (fun i => ?_))
+            fin_cases i
+            · show x.1 0 = Equiv.swap 0 1 0
+              have h1 : x.1 0 = 1 := by
+                have hne : x.1 0 ≠ 0 := x.2.2 0
+                have := (x.1 0).isLt; omega
+              exact h1.trans (Equiv.swap_apply_left (0 : Fin 2) 1).symm
+            · show x.1 1 = Equiv.swap 0 1 1
+              have h0 : x.1 1 = 0 := by
+                have hne : x.1 1 ≠ 1 := x.2.2 1
+                have := (x.1 1).isLt; omega
+              exact h0.trans (Equiv.swap_apply_right (0 : Fin 2) 1).symm
+          exact absurd hxe hx
+      rw [hval]
+      have hc : crossNum (Equiv.swap (0 : Fin 2) 1) = 0 := by decide
+      have hprod : ∏ i ∈ Finset.univ.filter (fun i : Fin 2 => i < (Equiv.swap 0 1) i),
+          A i ((Equiv.swap 0 1) i) = A 0 1 := by
+        rw [show (Finset.univ.filter (fun i : Fin 2 => i < (Equiv.swap 0 1) i)) = {0} from by decide]
+        simp [Equiv.swap_apply_left]
+      rw [hc, hprod]
+      norm_num
+    | k + 3 =>
+      rw [pfaffian]
+      have hstep : ∑ j : Fin (k + 3),
+          (if h : (j : ℕ) = 0 then (0 : ℤ)
+          else (-1 : ℤ) ^ ((j : ℕ) + 1) * A ⟨0, by omega⟩ j *
+            pfaffian (k + 1) (deleteIJ A ⟨0, by omega⟩ j (fun h0 => h (congrArg Fin.val h0).symm))) =
+          ∑ j : Fin (k + 3),
+          (if h : (j : ℕ) = 0 then (0 : ℤ)
+          else (-1 : ℤ) ^ ((j : ℕ) + 1) * A ⟨0, by omega⟩ j *
+            pfPerm (deleteIJ A ⟨0, by omega⟩ j (fun h0 => h (congrArg Fin.val h0).symm))) := by
+        apply Finset.sum_congr rfl
+        intro j _
+        by_cases hj : (j : ℕ) = 0
+        · rw [dif_pos hj, dif_pos hj]
+        · rw [dif_neg hj, dif_neg hj, ih (k + 1) (by omega)]
+      rw [hstep, ← pfPerm_eq_sum A]
+
 /-- 24. Example: for the `2m`-square antisymmetric `B` with `2 × 2` blocks
 `[[0, b_i], [-b_i, 0]]`, `pf(B) = (-1)^{m(m-1)/2} b_1 b_2 ⋯ b_m` and
 `det(B) = (pf(B))^2`.
