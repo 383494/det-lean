@@ -83,7 +83,45 @@ theorem det_scalar_add_mul (m n : ℕ) (hmn : n ≤ m) (A : Matrix (Fin m) (Fin 
 theorem det_one_add_vecMul (m : ℕ) (a b : Fin m → ℤ) :
     det m (fun i j => if i = j then 1 + a i * b i else a i * b j)
       = 1 + ∑ i : Fin m, b i * a i := by
-  sorry
+  have hmat : (fun i j : Fin m => if i = j then 1 + a i * b i else a i * b j)
+      = (1 : Matrix (Fin m) (Fin m) ℤ) +
+        (Matrix.of (fun i (_ : Fin 1) => a i) * Matrix.of (fun (_ : Fin 1) j => b j)) := by
+    ext i j
+    rw [Matrix.add_apply, Matrix.mul_apply, Matrix.one_apply]
+    by_cases h : i = j
+    · subst h
+      rw [if_pos rfl]
+      rw [Finset.sum_eq_single 0]
+      · simp
+      · intro l _ hl
+        exact absurd (Subsingleton.elim l 0) hl
+      · intro h0
+        exact absurd (Finset.mem_univ _) h0
+    · rw [if_neg h, if_neg h, zero_add]
+      rw [Finset.sum_eq_single 0]
+      · simp
+      · intro l _ hl
+        exact absurd (Subsingleton.elim l 0) hl
+      · intro h0
+        exact absurd (Finset.mem_univ _) h0
+  rw [hmat]
+  rw [show det m ((1 : Matrix (Fin m) (Fin m) ℤ) +
+        (Matrix.of (fun i (_ : Fin 1) => a i) * Matrix.of (fun (_ : Fin 1) j => b j)))
+      = ((1 : Matrix (Fin m) (Fin m) ℤ) +
+        (Matrix.of (fun i (_ : Fin 1) => a i) * Matrix.of (fun (_ : Fin 1) j => b j))).det
+      from det_eq_mathlib m _]
+  have h1 : ((1 : Matrix (Fin m) (Fin m) ℤ) +
+      (Matrix.of (fun i (_ : Fin 1) => a i) * Matrix.of (fun (_ : Fin 1) j => b j))).det
+      = ((1 : Matrix (Fin 1) (Fin 1) ℤ) +
+        (Matrix.of (fun (_ : Fin 1) j => b j) * Matrix.of (fun i (_ : Fin 1) => a i))).det := by
+    rw [← Matrix.det_one_add_mul_comm (Matrix.of (fun i (_ : Fin 1) => a i))
+      (Matrix.of (fun (_ : Fin 1) j => b j))]
+  rw [h1, Matrix.det_fin_one]
+  show (1 : Matrix (Fin 1) (Fin 1) ℤ) 0 0 +
+      (Matrix.of (fun (_ : Fin 1) j => b j) * Matrix.of (fun i (_ : Fin 1) => a i)) 0 0
+    = 1 + ∑ i : Fin m, b i * a i
+  rw [Matrix.mul_apply]
+  simp
 
 /-! ## Powers of matrices and the characteristic polynomial -/
 
