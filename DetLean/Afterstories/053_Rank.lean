@@ -2220,6 +2220,181 @@ theorem rank_analysis_of_ref (m n r : ℕ) (hr : r < m) (A : Matrix (Fin m) (Fin
   · rw [hlast, hrankG', hrankA']
     exact iff_of_true rfl rfl
 
+private lemma col_bc_left20 {m n : ℕ} (A : Matrix (Fin m) (Fin n) ℚ) (B : Matrix (Fin m) (Fin 1) ℚ)
+    (j : Fin n) : (blockConcat A B).col j.castSucc = A.col j := by
+  funext i
+  exact bc_cast19 m n A B i j
+
+private lemma col_bc_last20 {m n : ℕ} (A : Matrix (Fin m) (Fin n) ℚ) (B : Matrix (Fin m) (Fin 1) ℚ) :
+    (blockConcat A B).col (Fin.last n) = B.col 0 := by
+  funext i
+  exact bc_last19 m n A B i
+
+private lemma range_col_bc20 {m n : ℕ} (A : Matrix (Fin m) (Fin n) ℚ) (B : Matrix (Fin m) (Fin 1) ℚ) :
+    Set.range (blockConcat A B).col = Set.range A.col ∪ Set.range B.col := by
+  ext v
+  constructor
+  · rintro ⟨j, rfl⟩
+    rcases Fin.eq_castSucc_or_eq_last j with ⟨j', rfl⟩ | rfl
+    · left; exact ⟨j', (col_bc_left20 A B j').symm⟩
+    · right; exact ⟨0, (col_bc_last20 A B).symm⟩
+  · rintro (⟨j, rfl⟩ | ⟨j, rfl⟩)
+    · exact ⟨j.castSucc, col_bc_left20 A B j⟩
+    · refine ⟨Fin.last n, ?_⟩
+      rw [col_bc_last20]
+      show B.col 0 = B.col j
+      rw [show j = 0 from Subsingleton.elim _ _]
+
+private lemma span_col_bc20 {m n : ℕ} (A : Matrix (Fin m) (Fin n) ℚ) (B : Matrix (Fin m) (Fin 1) ℚ) :
+    Submodule.span ℚ (Set.range (blockConcat A B).col) =
+      Submodule.span ℚ (Set.range A.col) ⊔ Submodule.span ℚ (Set.range B.col) := by
+  rw [range_col_bc20, Submodule.span_union]
+
+private lemma rank_le_bc20 {m n : ℕ} (A : Matrix (Fin m) (Fin n) ℚ) (B : Matrix (Fin m) (Fin 1) ℚ) :
+    rank A ≤ rank (blockConcat A B) := by
+  rw [rank_finrank_span, rank_finrank_span, span_col_bc20]
+  exact Submodule.finrank_mono le_sup_left
+
+end Det
+
+namespace Det
+open Matrix
+
+private lemma rank_bc_le20 {m n : ℕ} (A : Matrix (Fin m) (Fin n) ℚ) (B : Matrix (Fin m) (Fin 1) ℚ) :
+    rank (blockConcat A B) ≤ rank A + 1 := by
+  rw [rank_finrank_span, rank_finrank_span, span_col_bc20]
+  have hfr := Submodule.finrank_sup_add_finrank_inf_eq
+    (Submodule.span ℚ (Set.range A.col)) (Submodule.span ℚ (Set.range B.col))
+  have h1 : Module.finrank ℚ (Submodule.span ℚ (Set.range B.col)) ≤ 1 := by
+    have hle : Submodule.span ℚ (Set.range B.col) ≤ Submodule.span ℚ {B.col 0} := by
+      rw [Submodule.span_le]
+      rintro _ ⟨j, rfl⟩
+      rw [show j = 0 from Subsingleton.elim _ _]
+      exact Submodule.subset_span rfl
+    have h1 := Submodule.finrank_mono hle
+    by_cases h0 : B.col 0 = 0
+    · rw [h0, Submodule.span_singleton_eq_bot.mpr rfl, finrank_bot] at h1
+      omega
+    · rw [finrank_span_singleton h0] at h1
+      omega
+  have h2 : 0 ≤ Module.finrank ℚ ↑(Submodule.span ℚ (Set.range A.col) ⊓
+      Submodule.span ℚ (Set.range B.col)) := Nat.zero_le _
+  omega
+
+private lemma span_B_le_of_rank_eq20 {m n : ℕ} (A : Matrix (Fin m) (Fin n) ℚ)
+    (B : Matrix (Fin m) (Fin 1) ℚ) (h : rank A = rank (blockConcat A B)) :
+    Submodule.span ℚ (Set.range B.col) ≤ Submodule.span ℚ (Set.range A.col) := by
+  by_contra hcon
+  have hlt : Module.finrank ℚ ↑(Submodule.span ℚ (Set.range A.col)) <
+      Module.finrank ℚ ↑(Submodule.span ℚ (Set.range A.col) ⊔
+        Submodule.span ℚ (Set.range B.col)) := by
+    refine lt_of_le_of_ne (Submodule.finrank_mono le_sup_left) ?_
+    intro heq
+    apply hcon
+    have heq2 : Submodule.span ℚ (Set.range A.col) =
+        Submodule.span ℚ (Set.range A.col) ⊔ Submodule.span ℚ (Set.range B.col) :=
+      Submodule.eq_of_le_of_finrank_eq le_sup_left heq
+    calc Submodule.span ℚ (Set.range B.col)
+        ≤ Submodule.span ℚ (Set.range A.col) ⊔ Submodule.span ℚ (Set.range B.col) := le_sup_right
+      _ = Submodule.span ℚ (Set.range A.col) := heq2.symm
+  rw [rank_finrank_span, rank_finrank_span, span_col_bc20] at h
+  have hfr := Submodule.finrank_sup_add_finrank_inf_eq
+    (Submodule.span ℚ (Set.range A.col)) (Submodule.span ℚ (Set.range B.col))
+  have h2 : 0 ≤ Module.finrank ℚ ↑(Submodule.span ℚ (Set.range A.col) ⊓
+      Submodule.span ℚ (Set.range B.col)) := Nat.zero_le _
+  omega
+
+
+private lemma eqSystem_iff_span20 {m n : ℕ} (A : Matrix (Fin m) (Fin n) ℚ)
+    (B : Matrix (Fin m) (Fin 1) ℚ) :
+    eqSystem A B ↔ Submodule.span ℚ (Set.range B.col) ≤ Submodule.span ℚ (Set.range A.col) := by
+  constructor
+  · rintro ⟨X, hX⟩
+    rw [Submodule.span_le]
+    rintro _ ⟨j, rfl⟩
+    rw [show j = 0 from Subsingleton.elim _ _]
+    show B.col 0 ∈ Submodule.span ℚ (Set.range A.col)
+    have hcol : B.col 0 = A.mulVec (X.col 0) := by
+      funext i
+      have := congrFun (congrFun hX i) 0
+      simpa [Matrix.mul_apply, Matrix.col, Matrix.mulVec, dotProduct] using this.symm
+    rw [hcol]
+    have hexp : A.mulVec (X.col 0) = ∑ j, (X.col 0) j • A.col j := by
+      funext i
+      simp only [Matrix.mulVec, dotProduct, Matrix.col, Finset.sum_apply, Pi.smul_apply,
+        smul_eq_mul]
+      exact Finset.sum_congr rfl (fun j _ => mul_comm _ _)
+    rw [hexp]
+    exact Submodule.sum_mem _ (fun j _ => Submodule.smul_mem _ _
+      (Submodule.subset_span ⟨j, rfl⟩))
+  · intro h
+    have hmem : B.col 0 ∈ Submodule.span ℚ (Set.range A.col) :=
+      h (Submodule.subset_span ⟨0, rfl⟩)
+    obtain ⟨c, hc⟩ := (Submodule.mem_span_range_iff_exists_fun ℚ).mp hmem
+    refine ⟨fun j _ => c j, ?_⟩
+    ext i jj
+    fin_cases jj
+    have := congrFun hc i
+    simp only [Matrix.col_apply, Finset.sum_apply, Pi.smul_apply, smul_eq_mul] at this
+    simpa [Matrix.mul_apply, mul_comm] using this
+
+
+private lemma eqSystem_unique20 {m n : ℕ} (A : Matrix (Fin m) (Fin n) ℚ)
+    (B : Matrix (Fin m) (Fin 1) ℚ) (h : rank A = n) :
+    ∀ X Y : Matrix (Fin n) (Fin 1) ℚ, A * X = B → A * Y = B → X = Y := by
+  intro X Y hX hY
+  have hdiff : A * (X - Y) = 0 := by rw [Matrix.mul_sub, hX, hY, sub_self]
+  have hker : LinearMap.ker A.mulVecLin = ⊥ := by
+    have hfr := LinearMap.finrank_range_add_finrank_ker A.mulVecLin
+    have hrk : Module.finrank ℚ (LinearMap.range A.mulVecLin) = rank A := by
+      rw [rank_finrank_span, Matrix.range_mulVecLin]
+    have hdom : Module.finrank ℚ (Fin n → ℚ) = n := (Module.finrank_fintype_fun_eq_card ℚ).trans (by simp)
+    rw [hrk, h, hdom] at hfr
+    have hzero : Module.finrank ℚ (LinearMap.ker A.mulVecLin) = 0 := by omega
+    exact Submodule.finrank_eq_zero.mp hzero
+  have hXY : X - Y = 0 := by
+    have hmv : A.mulVec (X.col 0 - Y.col 0) = 0 := by
+      funext i
+      have := congrFun (congrFun hdiff i) 0
+      simpa [Matrix.mul_apply, Matrix.mulVec, dotProduct, Finset.sum_sub_distrib, sub_mul] using this
+    have hmem : (X.col 0 - Y.col 0) ∈ LinearMap.ker A.mulVecLin := hmv
+    rw [hker, Submodule.mem_bot] at hmem
+    ext i j
+    fin_cases j
+    have := congrFun hmem i
+    simpa [Matrix.col, Pi.sub_apply] using this
+  rwa [sub_eq_zero] at hXY
+
+private lemma eqSystem_nonunique20 {m n : ℕ} (A : Matrix (Fin m) (Fin n) ℚ)
+    (B : Matrix (Fin m) (Fin 1) ℚ) (h : rank A < n) (X : Matrix (Fin n) (Fin 1) ℚ)
+    (hX : A * X = B) :
+    ∃ Y : Matrix (Fin n) (Fin 1) ℚ, Y ≠ X ∧ A * Y = B := by
+  have hker : LinearMap.ker A.mulVecLin ≠ ⊥ := by
+    intro hbot
+    have hfr := LinearMap.finrank_range_add_finrank_ker A.mulVecLin
+    have hrk : Module.finrank ℚ (LinearMap.range A.mulVecLin) = rank A := by
+      rw [rank_finrank_span, Matrix.range_mulVecLin]
+    have hdom : Module.finrank ℚ (Fin n → ℚ) = n := (Module.finrank_fintype_fun_eq_card ℚ).trans (by simp)
+    rw [hbot, finrank_bot, hrk, hdom] at hfr
+    omega
+  obtain ⟨v, hvker, hvne⟩ := (Submodule.ne_bot_iff _).mp hker
+  have hcol : A.mulVec v = 0 := hvker
+  set vv : Matrix (Fin n) (Fin 1) ℚ := fun j _ => v j with hvv
+  have hAv : A * vv = 0 := by
+    ext i j
+    fin_cases j
+    have := congrFun hcol i
+    simpa [Matrix.mul_apply, Matrix.mulVec, dotProduct] using this
+  refine ⟨X + vv, ?_, ?_⟩
+  · intro hc
+    apply hvne
+    have := congrArg (fun M => M - X) hc
+    ext i
+    have h2 := congrFun (congrFun this i) 0
+    simp only [Pi.add_apply, add_sub_cancel_left, Pi.sub_apply, hvv, Pi.zero_apply, sub_self] at h2
+    have h3 : v i = 0 := by simpa using h2
+    exact h3
+  · rw [Matrix.mul_add, hX, hAv, add_zero]
 /-- 20. Theorem: for `G = [A, B]`: if `rank(G) = rank(A)` then `AX = B` is solvable
 (non-uniquely if `rank(A) < n`, uniquely if `= n`); if `rank(G) > rank(A)` it is
 unsolvable; `rank(G) < rank(A)` is impossible. -/
@@ -2231,7 +2406,36 @@ theorem solvability_criterion_by_rank (m n : ℕ) (A : Matrix (Fin m) (Fin n) �
         (rank A = n → ∀ X Y : Matrix (Fin n) (Fin 1) ℚ, A * X = B → A * Y = B → X = Y)) ∧
     (rank (blockConcat A B) > rank A → ¬ eqSystem A B) ∧
     ¬ (rank (blockConcat A B) < rank A) := by
-  sorry
+  have hspan := eqSystem_iff_span20 A B
+  refine ⟨?_, ?_, ?_⟩
+  · intro hrank
+    have hB : Submodule.span ℚ (Set.range B.col) ≤ Submodule.span ℚ (Set.range A.col) :=
+      span_B_le_of_rank_eq20 A B hrank.symm
+    have hsys : eqSystem A B := hspan.mpr hB
+    obtain ⟨X, hX⟩ := hsys
+    have hsys' : eqSystem A B := ⟨X, hX⟩
+    refine ⟨hsys', ?_, ?_⟩
+    · intro hlt
+      obtain ⟨Y, hYX, hY⟩ := eqSystem_nonunique20 A B hlt X hX
+      exact ⟨X, Y, fun hc => hYX hc.symm, hX, hY⟩
+    · intro heq X Y hY1 hY2
+      exact eqSystem_unique20 A B heq X Y hY1 hY2
+  · intro hgt hsys
+    have hle := rank_le_bc20 A B
+    have hB := hspan.mp hsys
+    have hfr := Submodule.finrank_sup_add_finrank_inf_eq
+      (Submodule.span ℚ (Set.range A.col)) (Submodule.span ℚ (Set.range B.col))
+    rw [rank_finrank_span, rank_finrank_span, span_col_bc20] at hle
+    rw [rank_finrank_span, rank_finrank_span] at hgt
+    rw [span_col_bc20] at hgt
+    have h2 : 0 ≤ Module.finrank ℚ ↑(Submodule.span ℚ (Set.range A.col) ⊓
+        Submodule.span ℚ (Set.range B.col)) := Nat.zero_le _
+    have hss : Submodule.span ℚ (Set.range A.col) ⊔ Submodule.span ℚ (Set.range B.col) =
+        Submodule.span ℚ (Set.range A.col) := sup_eq_left.mpr hB
+    rw [hss] at hfr hgt
+    omega
+  · intro hlt
+    exact absurd hlt (not_lt.mpr (rank_le_bc20 A B))
 
 /-- 21. Example: solving a concrete `5 × 5` system by Cramer's formula, computing five
 `5`-square determinants. -/
