@@ -430,7 +430,14 @@ theorem Delta_two (a b c : ℤ) :
 
 /-- 20. Example (continued): `Δ(b,c) = 1` for a linear polynomial. -/
 theorem Delta_one (b c : ℤ) : Delta 1 (fun k => if k = 0 then b else c) = 1 := by
-  sorry
+  have e : Tmat 1 (fun k => if k = 0 then b else c) = (fun _ _ : Fin 1 => (1:ℤ)) := by
+    ext i j
+    fin_cases i
+    fin_cases j
+    simp [Tmat]
+  show (-1) ^ (1 * (1 - 1) / 2) * (Tmat 1 (fun k => if k = 0 then b else c)).det = 1
+  rw [e]
+  simp
 
 /-- The product of coefficient sequences. -/
 def polyMul (p q : ℕ → ℤ) : ℕ → ℤ := fun k => ∑ i ∈ Finset.range (k + 1), p i * q (k - i)
