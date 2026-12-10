@@ -2560,4 +2560,196 @@ theorem diagonalizable_by_E (m n : ℕ) (A : Matrix (Fin m) (Fin n) ℤ) :
           (List.ofFn fun k : Fin u => E n (p k) (q k) (s k)).prod) i j = 0) := by
   sorry
 
+namespace PfM
+
+/-- The matching on `Fin (m + m)`: `i ↦ i + m` for `i < m`, `i ↦ i - m` otherwise. -/
+private def mt (m : ℕ) (x : Fin (m + m)) : Fin (m + m) :=
+  if h : (x : ℕ) < m then ⟨x + m, by omega⟩ else ⟨x - m, by omega⟩
+
+private lemma mt_left {m : ℕ} {x : Fin (m + m)} (h : (x : ℕ) < m) :
+    mt m x = ⟨x + m, by omega⟩ := by
+  unfold mt
+  rw [dif_pos h]
+
+private lemma mt_right {m : ℕ} {x : Fin (m + m)} (h : ¬ (x : ℕ) < m) :
+    mt m x = ⟨x - m, by omega⟩ := by
+  unfold mt
+  rw [dif_neg h]
+
+private lemma lt_mt_iff (m : ℕ) (x : Fin (m + m)) : x < mt m x ↔ (x : ℕ) < m := by
+  by_cases h : (x : ℕ) < m
+  · rw [mt_left h, Fin.lt_def]
+    simp only [Fin.val_mk]
+    omega
+  · rw [mt_right h, Fin.lt_def]
+    simp only [Fin.val_mk]
+    have : x < m + m := x.isLt
+    omega
+
+private lemma mt_involutive (m : ℕ) : Function.Involutive (mt m) := by
+  intro x
+  by_cases h : (x : ℕ) < m
+  · rw [mt_left h]
+    have h2 : ¬ ((⟨x + m, by omega⟩ : Fin (m + m)) : ℕ) < m := by
+      show ¬ (x + m) < m
+      omega
+    rw [mt_right h2]
+    apply Fin.ext
+    simp only [Fin.val_mk]
+    omega
+  · rw [mt_right h]
+    have h2 : ((⟨x - m, by omega⟩ : Fin (m + m)) : ℕ) < m := by
+      show x - m < m
+      have : x < m + m := x.isLt
+      omega
+    rw [mt_left h2]
+    apply Fin.ext
+    simp only [Fin.val_mk]
+    have : x < m + m := x.isLt
+    omega
+
+/-- The matching as a permutation. -/
+private def matchPerm (m : ℕ) : Equiv.Perm (Fin (m + m)) :=
+  Function.Involutive.toPerm (mt m) (mt_involutive m)
+
+private lemma matchPerm_apply (m : ℕ) (x : Fin (m + m)) : (matchPerm m) x = mt m x := by
+  rw [matchPerm, Function.Involutive.toPerm]
+  rfl
+
+end PfM
+
+namespace PfM
+
+open Finset
+
+/-- Reindexing a `Fin (m+m)` into `Fin m ⊕ Fin m` via `finSumFinEquiv`. -/
+private lemma finSumFinEquiv_inl_val (m : ℕ) (i : Fin m) :
+    (((finSumFinEquiv (Sum.inl i)) : Fin (m + m)) : ℕ) = i := by
+  rw [finSumFinEquiv_apply_left]
+  rfl
+
+private lemma finSumFinEquiv_inr_val (m : ℕ) (i : Fin m) :
+    (((finSumFinEquiv (Sum.inr i)) : Fin (m + m)) : ℕ) = m + i := by
+  rw [finSumFinEquiv_apply_right]
+  rfl
+
+private lemma mt_inl (m : ℕ) (i : Fin m) :
+    mt m (finSumFinEquiv (Sum.inl i)) = finSumFinEquiv (Sum.inr i) := by
+  apply Fin.ext
+  rw [mt_left, finSumFinEquiv_inr_val]
+  · simp only [Fin.val_mk, finSumFinEquiv_inl_val]
+    omega
+  · rw [finSumFinEquiv_inl_val]
+    exact i.isLt
+
+private lemma mt_inr (m : ℕ) (i : Fin m) :
+    mt m (finSumFinEquiv (Sum.inr i)) = finSumFinEquiv (Sum.inl i) := by
+  apply Fin.ext
+  have h : ¬ ((finSumFinEquiv (Sum.inr i) : Fin (m + m)) : ℕ) < m := by
+    rw [finSumFinEquiv_inr_val]
+    omega
+  rw [mt_right h, finSumFinEquiv_inl_val]
+  simp only [Fin.val_mk, finSumFinEquiv_inr_val]
+  omega
+
+end PfM
+
+
+/-- The upper ends `{i | i < σ i}` of the matching are the `inl` block. -/
+private lemma left_arcs (m : ℕ) :
+    (Finset.univ.filter (fun i : Fin (m + m) => i < PfM.matchPerm m i)) =
+      Finset.univ.image (fun i : Fin m => finSumFinEquiv (Sum.inl i)) := by
+  ext x
+  rw [Finset.mem_filter, Finset.mem_image]
+  simp only [Finset.mem_univ, true_and]
+  constructor
+  · rintro hx
+    rcases h : finSumFinEquiv.symm x with i | i
+    · refine ⟨i, ?_⟩
+      rw [← h, Equiv.apply_symm_apply]
+    · exfalso
+      have hx' : x = finSumFinEquiv (Sum.inr i) := by rw [← h, Equiv.apply_symm_apply]
+      rw [hx', PfM.matchPerm_apply, PfM.mt_inr, Fin.lt_def, PfM.finSumFinEquiv_inl_val,
+        PfM.finSumFinEquiv_inr_val] at hx
+      omega
+  · rintro ⟨i, rfl⟩
+    rw [PfM.matchPerm_apply, PfM.mt_inl, Fin.lt_def, PfM.finSumFinEquiv_inl_val,
+      PfM.finSumFinEquiv_inr_val]
+    omega
+
+private lemma crossPairs_matchPerm (m : ℕ) :
+    crossPairs (PfM.matchPerm m) =
+      (Finset.univ.filter (fun p : Fin m × Fin m => p.1 < p.2)).image
+        (fun p : Fin m × Fin m =>
+          (finSumFinEquiv (Sum.inl p.1), finSumFinEquiv (Sum.inl p.2))) := by
+  rw [crossPairs, left_arcs]
+  apply Finset.Subset.antisymm
+  · intro p hp
+    rw [Finset.mem_filter] at hp
+    obtain ⟨hp1, hpp⟩ := hp
+    rw [Finset.mem_product] at hp1
+    obtain ⟨hx, hy⟩ := hp1
+    rw [Finset.mem_image] at hx hy ⊢
+    obtain ⟨i, -, hix⟩ := hx
+    obtain ⟨j, -, hjy⟩ := hy
+    have hxi : (p.1 : ℕ) = (i : ℕ) := by rw [← hix, PfM.finSumFinEquiv_inl_val]
+    have hyj : (p.2 : ℕ) = (j : ℕ) := by rw [← hjy, PfM.finSumFinEquiv_inl_val]
+    have h1v : (p.1 : ℕ) < (p.2 : ℕ) := hpp.1
+    have hij : i < j := by
+      rw [Fin.lt_def]
+      omega
+    refine ⟨(i, j), ?_, Prod.ext hix hjy⟩
+    rw [Finset.mem_filter]
+    exact ⟨Finset.mem_univ _, hij⟩
+  · intro p hp
+    rw [Finset.mem_image] at hp
+    obtain ⟨⟨i, j⟩, hij, rfl⟩ := hp
+    rw [Finset.mem_filter] at hij
+    have hij' : (i : ℕ) < (j : ℕ) := hij.2
+    rw [Finset.mem_filter, Finset.mem_product]
+    refine ⟨⟨?_, ?_⟩, ?_, ?_, ?_⟩
+    · exact Finset.mem_image_of_mem _ (Finset.mem_univ _)
+    · exact Finset.mem_image_of_mem _ (Finset.mem_univ _)
+    · rw [Fin.lt_def]; exact hij'
+    · rw [PfM.matchPerm_apply, PfM.mt_inl, Fin.lt_def, PfM.finSumFinEquiv_inl_val,
+        PfM.finSumFinEquiv_inr_val]
+      have hj' : (j : ℕ) < m := j.isLt
+      omega
+    · rw [PfM.matchPerm_apply, PfM.matchPerm_apply, PfM.mt_inl, PfM.mt_inl, Fin.lt_def,
+        PfM.finSumFinEquiv_inr_val, PfM.finSumFinEquiv_inr_val]
+      omega
+
+/-- The cardinality of the crossing pairs of the matching. -/
+private lemma card_crossPairs_matchPerm (m : ℕ) :
+    (crossPairs (PfM.matchPerm m)).card = m * (m - 1) / 2 := by
+  rw [crossPairs_matchPerm, Finset.card_image_of_injective]
+  · have hsum : (Finset.univ.filter (fun p : Fin m × Fin m => p.1 < p.2)).card
+        = ∑ p : Fin m, (Finset.Ioi p).card := by
+      rw [Finset.card_filter]
+      rw [Fintype.sum_prod_type]
+      refine Finset.sum_congr rfl (fun p _ => ?_)
+      simpa only [Finset.filter_lt_eq_Ioi] using
+        (Finset.sum_boole (fun q : Fin m => p < q) Finset.univ)
+    rw [hsum]
+    have h1 : ∑ p : Fin m, (Finset.Ioi p).card = ∑ p : Fin m, (m - 1 - (p : ℕ)) := by
+      refine Finset.sum_congr rfl (fun p _ => ?_)
+      simp only [Fin.card_Ioi]
+    rw [h1, Fin.sum_univ_eq_sum_range (fun i => m - 1 - i) m]
+    have h2 : ∑ i ∈ Finset.range m, (m - 1 - i) = ∑ i ∈ Finset.range m, i := by
+      rw [← Finset.sum_range_reflect (fun i => i) m]
+    rw [h2, Finset.sum_range_id]
+  · intro p q h
+    simp only [Prod.mk.injEq] at h
+    have h1 : p.1 = q.1 := Sum.inl_injective (finSumFinEquiv.injective h.1)
+    have h2 : p.2 = q.2 := Sum.inl_injective (finSumFinEquiv.injective h.2)
+    exact Prod.ext h1 h2
+
+
+/-- The main statement: the crossing number of the matching `i ↔ i + m` is
+`m * (m - 1) / 2`. -/
+private theorem crossNum_matchPerm (m : ℕ) :
+    crossNum (PfM.matchPerm m) = m * (m - 1) / 2 := by
+  rw [crossNum_eq_card]
+  exact card_crossPairs_matchPerm m
+
 end Det
