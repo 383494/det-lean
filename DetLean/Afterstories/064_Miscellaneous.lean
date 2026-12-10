@@ -378,6 +378,18 @@ theorem trace_mul_ne_trace_mul_trace (n : ℕ) (hn : 2 ≤ n) :
     · intro h
       exact absurd (Finset.mem_univ _) h
 
+/-- 18. Example: for `n`-square `A` there is an `n`-square `B` with
+`AB = det A · Iₙ = BA`. -/
+theorem exists_mul_eq_det_smul (n : ℕ) (A : Matrix (Fin n) (Fin n) ℤ) :
+    ∃ B : Matrix (Fin n) (Fin n) ℤ, A * B = det n A • 1 ∧ B * A = det n A • 1 := by
+  refine ⟨adjugate n A, ?_, ?_⟩
+  · show A * A.adjugate = det n A • 1
+    rw [Matrix.mul_adjugate]
+    rw [show A.det = det n A from (det_eq_mathlib n A).symm]
+  · show A.adjugate * A = det n A • 1
+    rw [Matrix.adjugate_mul]
+    rw [show A.det = det n A from (det_eq_mathlib n A).symm]
+
 /-! ## A Hermitian matrix over the complex numbers -/
 
 /-- The Hermitian matrix with `[A]_{k,ℓ} = 0` for `k = ℓ`, `k + iℓ` for `k < ℓ` and
