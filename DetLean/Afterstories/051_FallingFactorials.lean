@@ -998,10 +998,205 @@ theorem fa_add_convolution {R : Type*} [CommRing R] (s : ℕ) (x y h : Matrix (F
 
 /-- 17. Theorem (Zhū--Vandermonde identity): for numbers `x`, `y` and nonnegative `m`,
 `binom (x + y) m = ∑ binom x (m - i) * binom y i`. -/
+private lemma lfa_zero (x : ℚ) : fa x (0:ℤ) 1 = 1 := by
+  rw [fa, if_pos (by norm_num : (0:ℤ) ≤ 0),
+    show (0:ℤ).toNat = 0 from rfl, Nat.rec_zero]
+
+private lemma lfa_step (x : ℚ) (k : ℕ) : fa x ((k+1:ℕ):ℤ) 1 = fa x (k:ℤ) 1 * (x - k) := by
+  rw [show ((k+1:ℕ):ℤ) = ((k:ℤ)+1) by push_cast; ring]
+  simp only [fa]
+  rw [if_pos (by positivity : (0:ℤ) ≤ (k:ℤ)+1), if_pos (by positivity : (0:ℤ) ≤ (k:ℤ))]
+  rw [show ((k:ℤ)+1).toNat = k+1 by omega, show (k:ℤ).toNat = k by omega]
+  have := Nat.rec_add_one 1 (fun k ih => ih * (x - (k:ℚ) * 1)) k
+  simp at this ⊢
+
+private lemma lfa_eq_prod (x : ℚ) (n : ℕ) : fa x (n:ℤ) 1 = ∏ k ∈ Finset.range n, (x - (k:ℚ)) := by
+  induction n with
+  | zero =>
+    rw [show ((0:ℕ):ℤ) = 0 by norm_num, lfa_zero, Finset.prod_range_zero]
+  | succ k ih =>
+    rw [lfa_step, ih, Finset.prod_range_succ]
+
+private lemma lfa_self (k : ℕ) : fa ((k:ℚ)) (k:ℤ) 1 = (k.factorial : ℚ) := by
+  rw [lfa_eq_prod]
+  have h1 : (∏ j ∈ Finset.range k, ((k:ℚ) - (j:ℚ))) = ∏ j ∈ Finset.range k, ((j:ℚ) + 1) := by
+    rw [← Finset.prod_range_reflect (fun j : ℕ => ((j:ℚ) + 1)) k]
+    apply Finset.prod_congr rfl
+    intro j hj
+    rw [Finset.mem_range] at hj
+    have hjk : j + 1 ≤ k := by omega
+    have hcast : (k : ℚ) - (j : ℚ) = ((k - (j + 1) : ℕ) : ℚ) + 1 := by
+      rw [Nat.cast_sub hjk, Nat.cast_add, Nat.cast_one]
+      ring
+    rw [show k - 1 - j = k - (j + 1) by omega, hcast]
+  rw [h1]
+  have h2 : (∏ j ∈ Finset.range k, ((j:ℚ) + 1)) = ((∏ j ∈ Finset.range k, (j + 1) : ℕ) : ℚ) := by
+    rw [Nat.cast_prod]
+    apply Finset.prod_congr rfl
+    intro j _
+    push_cast
+    ring
+  rw [h2, Finset.prod_range_add_one_eq_factorial, Nat.cast_factorial]
+
+private lemma lfa_ne_zero (k : ℕ) : fa ((k:ℚ)) (k:ℤ) 1 ≠ 0 := by
+  rw [lfa_self]
+  exact_mod_cast Nat.factorial_ne_zero k
+
+private lemma lbinom_zero (x : ℚ) : binom x 0 = 1 := by rw [binom, if_pos rfl]
+
+-- The key convolution: (x+y)_m = ∑ choose m i (x)_{m-i} (y)_i
+private lemma lfa_add_conv (x y : ℚ) (m : ℕ) :
+    fa (x + y) (m : ℤ) 1
+      = ∑ i ∈ Finset.range (m + 1),
+          (Nat.choose m i : ℚ) * (fa x ((m : ℤ) - i) 1 * fa y (i : ℤ) 1) := by
+  induction m with
+  | zero =>
+    rw [Finset.sum_range_one]
+    simp [lfa_zero]
+  | succ m ih =>
+    rw [lfa_step (x + y) m, ih, Finset.sum_mul]
+    -- LHS = ∑ i ∈ range(m+1), choose m i (x)_{m-i}(y)_i ((x-(m-i)) + (y-i))
+    have hterm : ∀ i ∈ Finset.range (m + 1),
+        (Nat.choose m i : ℚ) * (fa x ((m : ℤ) - (i : ℤ)) 1 * fa y (i : ℤ) 1)
+            * (x + y - ↑m)
+        = (Nat.choose m i : ℚ) * (fa x ((((m+1:ℕ)) : ℤ) - (i : ℤ)) 1 * fa y (i : ℤ) 1)
+          + (Nat.choose m i : ℚ) * (fa x ((m : ℤ) - (i : ℤ)) 1 * fa y (((i+1:ℕ)) : ℤ) 1) := by
+      intro i hi
+      rw [Finset.mem_range] at hi
+      have him : i ≤ m := by omega
+      have h1 : fa x ((((m+1:ℕ)) : ℤ) - (i : ℤ)) 1
+          = fa x ((m : ℤ) - (i : ℤ)) 1 * (x - ((m - i : ℕ) : ℚ)) := by
+        rw [show ((((m+1:ℕ)) : ℤ) - (i : ℤ)) = (((m-i)+1 : ℕ) : ℤ) by
+          push_cast
+          omega]
+        rw [lfa_step]
+        rw [show ((m:ℤ) - (i:ℤ)) = ((m-i:ℕ):ℤ) by rw [Nat.cast_sub him]]
+      have h2 : fa y (((i+1:ℕ)) : ℤ) 1 = fa y (i : ℤ) 1 * (y - i) := lfa_step y i
+      rw [h1, h2]
+      have hcast : ((m - i : ℕ) : ℚ) = (m : ℚ) - i := by
+        rw [Nat.cast_sub him]
+      rw [hcast]
+      ring
+    rw [Finset.sum_congr rfl hterm, Finset.sum_add_distrib]
+    -- S := ∑ i, choose m i (x)_{m+1-i} (y)_i
+    -- U := ∑ i, choose m i (x)_{m-i} (y)_{i+1}
+    -- RHS (target) = ∑ j ∈ range(m+2), choose (m+1) j (x)_{m+1-j} (y)_j
+    -- Show target = fa x(m+1) + U + V where V = ∑ j, choose m (j+1) (x)_{m-j} (y)_{j+1},
+    -- and V = S - fa x(m+1).
+    have hV : (∑ j ∈ Finset.range (m + 1),
+        (Nat.choose m (j+1) : ℚ) * (fa x ((m : ℤ) - (j : ℤ)) 1 * fa y (((j+1:ℕ)) : ℤ) 1))
+        = (∑ j ∈ Finset.range (m + 1),
+            (Nat.choose m j : ℚ) * (fa x ((((m+1:ℕ)) : ℤ) - (j : ℤ)) 1 * fa y (j : ℤ) 1))
+          - fa x (((m+1:ℕ)) : ℤ) 1 := by
+      have hsplit := Finset.sum_range_succ'
+        (fun j => (Nat.choose m j : ℚ) * (fa x ((((m+1:ℕ)) : ℤ) - (j : ℤ)) 1 * fa y (j : ℤ) 1)) m
+      rw [hsplit]
+      -- sum over range m of F(j+1) + F 0
+      have hF0 : (Nat.choose m 0 : ℚ) *
+          (fa x ((((m+1:ℕ)) : ℤ) - ((0:ℕ):ℤ)) 1 * fa y ((0:ℕ):ℤ) 1)
+          = fa x (((m+1:ℕ)) : ℤ) 1 := by
+        rw [Nat.choose_zero_right]
+        rw [show ((((m+1:ℕ)) : ℤ) - ((0:ℕ):ℤ)) = ((m+1:ℕ):ℤ) by ring]
+        rw [show ((0:ℕ):ℤ) = (0:ℤ) by rfl, lfa_zero]
+        norm_num
+      rw [hF0]
+      have hleft : (∑ j ∈ Finset.range (m + 1),
+          (Nat.choose m (j+1) : ℚ) * (fa x ((m : ℤ) - (j : ℤ)) 1 * fa y (((j+1:ℕ)) : ℤ) 1))
+          = ∑ j ∈ Finset.range m,
+            (Nat.choose m (j+1) : ℚ) * (fa x ((m : ℤ) - (j : ℤ)) 1 * fa y (((j+1:ℕ)) : ℤ) 1) := by
+        rw [Finset.sum_range_succ]
+        rw [show (Nat.choose m (m+1) : ℚ) = 0 by rw [Nat.choose_eq_zero_of_lt (by omega)]; norm_num]
+        ring
+      rw [hleft]
+      have hcastj : ∀ j ∈ Finset.range m,
+          (Nat.choose m (j+1) : ℚ) * (fa x ((m : ℤ) - (j : ℤ)) 1 * fa y (((j+1:ℕ)) : ℤ) 1)
+          = (Nat.choose m (j+1) : ℚ) *
+            (fa x ((((m+1:ℕ)) : ℤ) - ((j+1:ℕ) : ℤ)) 1 * fa y (((j+1:ℕ)) : ℤ) 1) := by
+        intro j hj
+        rw [show (((m+1:ℕ)) : ℤ) - ((j+1:ℕ) : ℤ) = ((m : ℤ) - (j : ℤ)) by push_cast; ring]
+      rw [Finset.sum_congr rfl hcastj]
+      ring
+    -- target expansion
+    have htarget : (∑ j ∈ Finset.range (m + 1 + 1),
+        (Nat.choose (m+1) j : ℚ) * (fa x ((((m+1:ℕ)) : ℤ) - (j : ℤ)) 1 * fa y (j : ℤ) 1))
+        = fa x (((m+1:ℕ)) : ℤ) 1
+          + (∑ j ∈ Finset.range (m + 1),
+              (Nat.choose m j : ℚ) * (fa x ((m : ℤ) - (j : ℤ)) 1 * fa y (((j+1:ℕ)) : ℤ) 1))
+          + (∑ j ∈ Finset.range (m + 1),
+              (Nat.choose m (j+1) : ℚ) * (fa x ((m : ℤ) - (j : ℤ)) 1 * fa y (((j+1:ℕ)) : ℤ) 1)) := by
+      rw [Finset.sum_range_succ']
+      have hf0 : (Nat.choose (m+1) 0 : ℚ) *
+          (fa x ((((m+1:ℕ)) : ℤ) - ((0:ℕ):ℤ)) 1 * fa y ((0:ℕ):ℤ) 1)
+          = fa x (((m+1:ℕ)) : ℤ) 1 := by
+        rw [Nat.choose_zero_right]
+        rw [show ((((m+1:ℕ)) : ℤ) - ((0:ℕ):ℤ)) = ((m+1:ℕ):ℤ) by ring]
+        rw [show ((0:ℕ):ℤ) = (0:ℤ) by rfl, lfa_zero]
+        norm_num
+      rw [hf0]
+      have hcongr : ∀ j ∈ Finset.range (m + 1),
+          (fun j => (Nat.choose (m+1) j : ℚ) *
+            (fa x ((((m+1:ℕ)) : ℤ) - (j : ℤ)) 1 * fa y (j : ℤ) 1)) (j+1)
+          = (Nat.choose m j : ℚ) * (fa x ((m : ℤ) - (j : ℤ)) 1 * fa y (((j+1:ℕ)) : ℤ) 1)
+            + (Nat.choose m (j+1) : ℚ) * (fa x ((m : ℤ) - (j : ℤ)) 1 * fa y (((j+1:ℕ)) : ℤ) 1) := by
+        intro j hj
+        rw [Finset.mem_range] at hj
+        have hjm : j ≤ m := by omega
+        show (Nat.choose (m+1) (j+1) : ℚ) *
+            (fa x ((((m+1:ℕ)) : ℤ) - ((j+1:ℕ) : ℤ)) 1 * fa y (((j+1:ℕ)) : ℤ) 1)
+          = (Nat.choose m j : ℚ) * (fa x ((m : ℤ) - (j : ℤ)) 1 * fa y (((j+1:ℕ)) : ℤ) 1)
+            + (Nat.choose m (j+1) : ℚ) * (fa x ((m : ℤ) - (j : ℤ)) 1 * fa y (((j+1:ℕ)) : ℤ) 1)
+        rw [show (m+1).choose (j+1) = m.choose j + m.choose (j+1) from Nat.choose_succ_succ' m j,
+          Nat.cast_add]
+        rw [show (((m+1:ℕ)) : ℤ) - ((j+1:ℕ) : ℤ) = ((m : ℤ) - (j : ℤ)) by push_cast; ring]
+        ring
+      rw [Finset.sum_congr rfl hcongr, Finset.sum_add_distrib]
+      ring
+    rw [htarget, hV]
+    ring
+
+private lemma lbinom_fa (z : ℚ) (k : ℕ) :
+    binom z (k:ℤ) = fa z (k:ℤ) 1 / (k.factorial : ℚ) := by
+  rcases Nat.eq_zero_or_pos k with hk | hk
+  · subst hk
+    rw [show ((0:ℕ):ℤ) = 0 by rfl, lbinom_zero, lfa_zero]
+    norm_num
+  · rw [binom, if_neg (by omega : ((k:ℕ):ℤ) ≠ 0),
+      if_pos (by exact_mod_cast hk : (0:ℤ) < (k:ℤ))]
+    rw [show (((k:ℕ):ℤ) : ℚ) = (k:ℚ) by push_cast; ring, lfa_self]
+
+private lemma lchoose_fact (m i : ℕ) (him : i ≤ m) :
+    (Nat.choose m i : ℚ)
+      = (m.factorial : ℚ) / ((i.factorial : ℚ) * ((m-i).factorial : ℚ)) := by
+  have h := Nat.choose_mul_factorial_mul_factorial him
+  have hcast := congrArg (fun t : ℕ => (t : ℚ)) h
+  push_cast at hcast
+  have hi0 : ((i.factorial : ℕ) : ℚ) ≠ 0 := by positivity
+  have hmi0 : (((m - i).factorial : ℕ) : ℚ) ≠ 0 := by positivity
+  field_simp at hcast ⊢
+  linarith [hcast]
+
 theorem binom_add (x y : ℚ) (m : ℕ) :
     binom (x + y) (m : ℤ)
       = ∑ i ∈ Finset.range (m + 1), binom x ((m : ℤ) - i) * binom y i := by
-  sorry
+  have hmfact : ((m.factorial : ℕ) : ℚ) ≠ 0 := by positivity
+  have hmain : (∑ i ∈ Finset.range (m + 1),
+      binom x ((m : ℤ) - i) * binom y i) * (m.factorial : ℚ)
+      = fa (x + y) (m : ℤ) 1 := by
+    rw [Finset.sum_mul, lfa_add_conv]
+    apply Finset.sum_congr rfl
+    intro i hi
+    rw [Finset.mem_range] at hi
+    have him : i ≤ m := by omega
+    rw [show ((m : ℤ) - (i : ℤ)) = ((m-i:ℕ):ℤ) by rw [Nat.cast_sub him]]
+    rw [lbinom_fa, lbinom_fa, lchoose_fact m i him, Nat.cast_sub him]
+    have hi0 : ((i.factorial : ℕ) : ℚ) ≠ 0 := by positivity
+    have hmi0 : (((m - i).factorial : ℕ) : ℚ) ≠ 0 := by positivity
+    field_simp
+    ring
+  rw [lbinom_fa]
+  rw [div_eq_iff hmfact]
+  rw [hmain]
+
 
 /-- 18. Theorem (binomial expansion): for commuting square matrices,
 `(x + y) ^ m = ∑ binom m i • (x ^ (m - i) * y ^ i)`. -/
