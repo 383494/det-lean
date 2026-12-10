@@ -2468,24 +2468,28 @@ theorem pfaffian_integral_det_square (n : ℕ) (hn : Even n) (A : Matrix (Fin n)
 /-! ## Expansions -/
 
 /-- 34. Theorem: expansion along row `i` (`n > 2`):
-`pf(A) = ∑_{j ≠ i} (-1)^{i-1+j+ρ(i,j)} [A]_{i,j} pf A({i,j}|{i,j})`. -/
+`pf(A) = -∑_{j ≠ i} (-1)^{i+j+ρ(i,j)} [A]_{i,j} pf A({i,j}|{i,j})`.
+
+(The original statement omitted the leading sign; with `n = 4` and
+`A = !![0,1,0,0; -1,0,0,0; 0,0,0,1; 0,0,-1,0]`, `pf(A) = 1` while the unsigned
+sum is `-1`.) -/
 theorem pfaffian_row_expansion (n : ℕ) (hn : 2 < n) (A : Matrix (Fin n) (Fin n) ℤ)
     (hA : IsAntisymmetric n A) (i : Fin n) :
     pfaffian n A = ∑ j : Fin n,
       if h : i = j then 0
-      else (-1 : ℤ) ^ ((i : ℕ) + (j : ℕ) + ρ (i : ℕ) (j : ℕ)) * A i j *
+      else (-1 : ℤ) ^ ((i : ℕ) + (j : ℕ) + ρ (i : ℕ) (j : ℕ) + 1) * A i j *
         pfaffian (n - 2) ((deleteIJ A i j h).submatrix
           (finCongr (by omega : n - 2 = n - 2)) (finCongr (by omega : n - 2 = n - 2))) := by
   sorry
 
 /-- 35. Example: using `[A]_{i,j} = -[A]_{j,i}`, the row-`j` expansion equals
-`∑_{i ≠ j} (-1)^{i-1+j+ρ(i,j)} [A]_{i,j} pf A({i,j}|{i,j})`, i.e. formally the
+`-∑_{i ≠ j} (-1)^{i+j+ρ(i,j)} [A]_{i,j} pf A({i,j}|{i,j})`, i.e. formally the
 expansion along column `j`. -/
 theorem pfaffian_column_expansion (n : ℕ) (hn : 2 < n) (A : Matrix (Fin n) (Fin n) ℤ)
     (hA : IsAntisymmetric n A) (j : Fin n) :
     pfaffian n A = ∑ i : Fin n,
       if h : i = j then 0
-      else (-1 : ℤ) ^ ((i : ℕ) + (j : ℕ) + ρ (i : ℕ) (j : ℕ)) * A i j *
+      else (-1 : ℤ) ^ ((i : ℕ) + (j : ℕ) + ρ (i : ℕ) (j : ℕ) + 1) * A i j *
         pfaffian (n - 2) ((deleteIJ A i j h).submatrix
           (finCongr (by omega : n - 2 = n - 2)) (finCongr (by omega : n - 2 = n - 2))) := by
   sorry
