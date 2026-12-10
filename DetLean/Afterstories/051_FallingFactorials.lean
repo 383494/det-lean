@@ -1199,7 +1199,108 @@ theorem binom_inv_sum_example (x : ℚ) (k : ℕ) :
 theorem binom_harmonic (n : ℕ) (hn : 1 ≤ n) :
     ∑ i ∈ Finset.Icc 1 n, ((-1 : ℚ) ^ (i - 1)) / (i : ℚ) * binom (n : ℚ) i
       = ∑ l ∈ Finset.Icc 1 n, 1 / (l : ℚ) := by
-  sorry
+  -- Auxiliary identity: `∑_{j=0}^{m} (-1)^j/(j+1) binom m j = 1/(m+1)`.
+  have hA : ∀ m : ℕ, (∑ j ∈ Finset.range (m + 1), ((-1 : ℚ) ^ j) / (j + 1) * binom (m : ℚ) j)
+      = 1 / (m + 1) := by
+    intro m
+    have hb : ∀ j : ℕ, binom (m : ℚ) j = ((m.choose j : ℕ) : ℚ) := fun j => binom_nat_eq_choose m j
+    simp only [hb]
+    have hrow : (∑ k ∈ Finset.range (m + 2), ((-1 : ℚ) ^ k) * (((m + 1).choose k : ℕ) : ℚ))
+        = 0 := by
+      have h := Int.alternating_sum_range_choose (n := m + 1)
+      rw [if_neg (by omega : m + 1 ≠ 0)] at h
+      have h' : ((∑ k ∈ Finset.range (m + 2), ((-1) ^ k * (m + 1).choose k : ℤ)) : ℚ) = 0 := by
+        exact_mod_cast h
+      push_cast at h'
+      exact h'
+    have hsum : (∑ j ∈ Finset.range (m + 1),
+        ((-1 : ℚ) ^ j) * (((m + 1).choose (j + 1) : ℕ) : ℚ)) = 1 := by
+      rw [Finset.sum_range_succ'] at hrow
+      simp only [pow_zero, one_mul, Nat.choose_zero_right, Nat.cast_one] at hrow
+      have hneg : (∑ j ∈ Finset.range (m + 1),
+            ((-1 : ℚ) ^ (j + 1)) * (((m + 1).choose (j + 1) : ℕ) : ℚ))
+          = -(∑ j ∈ Finset.range (m + 1),
+            ((-1 : ℚ) ^ j) * (((m + 1).choose (j + 1) : ℕ) : ℚ)) := by
+        rw [← Finset.sum_neg_distrib]
+        apply Finset.sum_congr rfl
+        intro j hj
+        rw [pow_succ]; ring
+      linarith
+    have hkey : ((m : ℚ) + 1) * (∑ j ∈ Finset.range (m + 1),
+          ((-1 : ℚ) ^ j) / (j + 1) * ((m.choose j : ℕ) : ℚ))
+        = ∑ j ∈ Finset.range (m + 1),
+          ((-1 : ℚ) ^ j) * (((m + 1).choose (j + 1) : ℕ) : ℚ) := by
+      rw [Finset.mul_sum]
+      apply Finset.sum_congr rfl
+      intro j hj
+      have hchoose : ((m : ℚ) + 1) * (m.choose j : ℚ)
+          = (((m + 1).choose (j + 1) : ℕ) : ℚ) * ((j : ℚ) + 1) := by
+        have h2 := congrArg (fun x : ℕ => (x : ℚ)) (Nat.succ_mul_choose_eq m j)
+        push_cast at h2
+        exact h2
+      have e : ((m : ℚ) + 1) * ((-1 : ℚ) ^ j / ((j : ℚ) + 1) * (m.choose j : ℚ))
+          = ((-1 : ℚ) ^ j / ((j : ℚ) + 1)) * (((m : ℚ) + 1) * (m.choose j : ℚ)) := by
+        ring
+      rw [e, hchoose]
+      field_simp
+      ring
+    have hm1 : ((m : ℚ) + 1) ≠ 0 := by positivity
+    have hfin : ((m : ℚ) + 1) * (∑ j ∈ Finset.range (m + 1),
+          ((-1 : ℚ) ^ j) / (j + 1) * ((m.choose j : ℕ) : ℚ)) = 1 := by
+      rw [hkey, hsum]
+    rw [eq_div_iff hm1]
+    rw [mul_comm]
+    exact hfin
+  -- The identity also holds for `n = 0`; `hn` is part of the requested signature.
+  have _ : 1 ≤ n := hn
+  have hL : ∀ m : ℕ, (∑ j ∈ Finset.range m, ((-1 : ℚ) ^ j) / (j + 1) * binom (m : ℚ) (j + 1))
+      = ∑ l ∈ Finset.Icc 1 m, 1 / (l : ℚ) := by
+    intro m
+    induction m with
+    | zero => simp
+    | succ m ih =>
+      rw [Finset.sum_range_succ, Finset.sum_Icc_succ_top (by omega : 1 ≤ m + 1)]
+      rw [show ((m + 1 : ℕ) : ℚ) = (m : ℚ) + 1 by push_cast; ring]
+      have hbmm : binom ((m : ℚ) + 1) ((m : ℤ) + 1) = 1 := by
+        rw [show ((m : ℚ) + 1) = ((m + 1 : ℕ) : ℚ) by push_cast; ring,
+          show ((m : ℤ) + 1) = (((m + 1 : ℕ)) : ℤ) by push_cast; ring,
+          binom_nat_eq_choose, Nat.choose_self]
+        norm_num
+      have hsplit : (∑ j ∈ Finset.range m,
+            ((-1 : ℚ) ^ j) / (j + 1) * binom ((m : ℚ) + 1) (j + 1))
+          = (∑ j ∈ Finset.range m, ((-1 : ℚ) ^ j) / (j + 1) * binom (m : ℚ) (j + 1))
+            + (∑ j ∈ Finset.range m, ((-1 : ℚ) ^ j) / (j + 1) * binom (m : ℚ) j) := by
+        rw [← Finset.sum_add_distrib]
+        apply Finset.sum_congr rfl
+        intro j hj
+        have hp := (binom_properties (m : ℚ) 0 ((j : ℤ) + 1)).2.2.1
+        rw [show ((j : ℤ) + 1) - 1 = (j : ℤ) by ring] at hp
+        have hp' : binom ((m : ℚ) + 1) ((j : ℤ) + 1)
+            = binom (m : ℚ) ((j : ℤ) + 1) + binom (m : ℚ) j := by linarith
+        rw [hp']
+        ring
+      have hAm : (∑ j ∈ Finset.range m, ((-1 : ℚ) ^ j) / (j + 1) * binom (m : ℚ) j)
+          = 1 / (m + 1) - ((-1 : ℚ) ^ m) / (m + 1) := by
+        have h := hA m
+        rw [Finset.sum_range_succ] at h
+        have hbmm' : binom (m : ℚ) ((m : ℕ) : ℤ) = 1 := by
+          rw [binom_nat_eq_choose, Nat.choose_self]
+          norm_num
+        rw [hbmm', mul_one] at h
+        linarith
+      rw [hsplit, hAm, ih, hbmm, mul_one]
+      ring
+  have hconv : (∑ i ∈ Finset.Icc 1 n, ((-1 : ℚ) ^ (i - 1)) / (i : ℚ) * binom (n : ℚ) i)
+      = ∑ j ∈ Finset.range n, ((-1 : ℚ) ^ j) / (j + 1) * binom (n : ℚ) (j + 1) := by
+    rw [show Finset.Icc 1 n = Finset.Ico 1 (n + 1) from (Finset.Ico_add_one_right_eq_Icc 1 n).symm,
+      Finset.sum_Ico_eq_sum_range, Nat.add_sub_cancel]
+    apply Finset.sum_congr rfl
+    intro j hj
+    rw [show 1 + j = j + 1 by omega, show j + 1 - 1 = j by omega,
+      show ((j + 1 : ℕ) : ℚ) = (j : ℚ) + 1 by push_cast; ring,
+      show ((j + 1 : ℕ) : ℤ) = (j : ℤ) + 1 by push_cast; ring]
+  rw [hconv]
+  exact hL n
 
 /-- 27. Theorem: the sum of the squares of the nonzero entries in row `m + 1` of the
 triangle is `binom (2m) m`. -/
