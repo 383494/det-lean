@@ -683,7 +683,35 @@ theorem det_xI_sub (n : ℕ) (A : Matrix (Fin n) (Fin n) ℤ) :
     (∀ x : ℤ, det n (x • (1 : Matrix (Fin n) (Fin n) ℤ) - A)
         = ∑ k ∈ Finset.range (n + 1), charCoeff n A k * x ^ (n - k)) ∧
     charCoeff n A 0 = 1 ∧ charCoeff n A n = (-1) ^ n * det n A := by
-  sorry
+  refine ⟨?_, ?_, ?_⟩
+  · intro x
+    rw [show det n (x • 1 - A) = (x • (1 : Matrix (Fin n) (Fin n) ℤ) - A).det from det_eq_mathlib n _]
+    rw [show (x • (1 : Matrix (Fin n) (Fin n) ℤ) - A) = Matrix.scalar (Fin n) x - A from by
+      rw [Matrix.scalar_apply, ← Matrix.smul_one_eq_diagonal]]
+    rw [← Matrix.eval_charpoly A x, Polynomial.eval_eq_sum_range]
+    rw [show A.charpoly.natDegree = n from by
+      rw [Matrix.charpoly_natDegree_eq_dim, Fintype.card_fin]]
+    rw [← Finset.sum_range_reflect (fun j => A.charpoly.coeff j * x ^ j) (n + 1)]
+    apply Finset.sum_congr rfl
+    intro k hk
+    rw [Finset.mem_range] at hk
+    rw [show n + 1 - 1 - k = n - k from by omega]
+    rw [charpoly_coeff n A k (by omega)]
+  · rw [charCoeff, pow_zero, one_mul]
+    unfold principalMinorSum principalMinor
+    rw [show Finset.powersetCard 0 (Finset.univ : Finset (Fin n)) = {∅} from by
+      ext s
+      simp [Finset.card_eq_zero]]
+    simp
+  · have h := charpoly_coeff n A n le_rfl
+    rw [Nat.sub_self] at h
+    rw [← h]
+    show A.charpoly.coeff 0 = (-1) ^ n * det n A
+    rw [show det n A = A.det from det_eq_mathlib n A]
+    have hdet := Matrix.det_eq_sign_charpoly_coeff A
+    rw [show Fintype.card (Fin n) = n from Fintype.card_fin n] at hdet
+    rw [hdet, ← mul_assoc, ← pow_add, show n + n = 2 * n from by omega, pow_mul]
+    norm_num
 
 /-- 9. Theorem: (1) the characteristic polynomial expansion; (2)
 `adj (-A) = ∑_{k<n} cₖ A^{n-1-k}` and `adj A = (-1)^{n-1} adj (-A)`; (3) the
