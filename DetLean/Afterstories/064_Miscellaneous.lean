@@ -523,7 +523,52 @@ noncomputable def compPoly (m : ℕ) (b : ℕ → ℤ) (f : Polynomial ℤ) : Po
 theorem derivative_comp (m : ℕ) (b : ℕ → ℤ) (f : Polynomial ℤ) :
     Polynomial.derivative (compPoly m b f)
       = compPoly (m - 1) (polyDeriv m b) f * Polynomial.derivative f := by
-  sorry
+  unfold compPoly
+  rw [Polynomial.derivative_sum]
+  have key : ∀ k : ℕ, k ≤ m →
+      Polynomial.derivative (Polynomial.C (b k) * f ^ (m - k))
+      = Polynomial.C (b k) * (((m : ℤ) - k) * f ^ (m - k - 1) * Polynomial.derivative f) := by
+    intro k hk
+    rw [Polynomial.derivative_mul, Polynomial.derivative_C, zero_mul, zero_add,
+      Polynomial.derivative_pow]
+    have hcast : (Polynomial.C (↑(m - k) : ℤ) : Polynomial ℤ) = ↑↑m - ↑↑k := by
+      push_cast [hk]
+      rw [Polynomial.C_sub]
+      norm_num
+    rw [hcast]
+    simp only [Int.cast_natCast]
+  rw [Finset.sum_congr rfl (fun k hk => key k (by
+    have := Finset.mem_range.mp hk; omega))]
+  rw [show (∑ k ∈ Finset.range (m + 1),
+        Polynomial.C (b k) * (((m : ℤ) - k) * f ^ (m - k - 1) * Polynomial.derivative f))
+      = (∑ k ∈ Finset.range (m + 1),
+          Polynomial.C (b k) * (((m : ℤ) - k) * f ^ (m - k - 1))) * Polynomial.derivative f from by
+    rw [Finset.sum_mul]
+    apply Finset.sum_congr rfl
+    intro k _
+    rw [← mul_assoc]]
+  congr 1
+  by_cases hm : m = 0
+  · subst hm
+    simp [Finset.sum_range_one, polyDeriv]
+  · obtain ⟨mq, rfl⟩ : ∃ mq, m = mq + 1 := ⟨m - 1, by omega⟩
+    rw [Finset.sum_range_succ]
+    rw [Int.cast_natCast, sub_self, zero_mul, mul_zero, add_zero]
+    rw [show mq + 1 - 1 = mq from by omega]
+    apply Finset.sum_congr rfl
+    intro k hk
+    rw [Finset.mem_range] at hk
+    rw [polyDeriv, if_pos (by omega)]
+    rw [show mq + 1 - k - 1 = mq - k from by omega]
+    rw [Polynomial.C_mul']
+    rw [Polynomial.smul_eq_C_mul]
+    rw [show (↑(mq + 1) - ↑k : Polynomial ℤ) = ((↑(mq + 1) - ↑k : ℤ) : Polynomial ℤ) from by
+      push_cast
+      ring]
+    rw [show (((↑(mq + 1) - ↑k : ℤ)) : Polynomial ℤ) = Polynomial.C ((↑(mq + 1) - ↑k : ℤ)) from
+      (Polynomial.C_eq_intCast _).symm]
+    rw [← mul_assoc, ← Polynomial.C_mul]
+    rw [mul_comm (b k) (↑(mq + 1) - ↑k)]
 
 /-- The `k`-th elementary symmetric polynomial of `x`. -/
 def elemSymm (n : ℕ) (x : Fin n → ℤ) (k : ℕ) : ℤ :=
