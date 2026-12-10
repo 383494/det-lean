@@ -241,6 +241,40 @@ theorem det_xI_sub_two (A : Matrix (Fin 2) (Fin 2) ℤ) (x : ℤ) :
 
 /-! ## Antisymmetric matrices and the pfaffian -/
 
+/-- For an even-sized antisymmetric `A`, the minor `A(i|i)` has odd order, so its
+determinant vanishes. -/
+theorem minor_self_det_eq_zero_of_antisymmetric (n : ℕ) (hn : Even n)
+    (A : Matrix (Fin n) (Fin n) ℤ) (hA : IsAntisymmetric n A) (i : Fin n) :
+    (minor A i i).det = 0 := by
+  rcases n with _ | n'
+  · exact absurd i.isLt (by omega)
+  · have hm : minor A i i = A.submatrix i.succAbove i.succAbove := rfl
+    rw [hm]
+    have h1 : ∀ a b, (A.submatrix i.succAbove i.succAbove) a b
+        = -(A.submatrix i.succAbove i.succAbove) b a := by
+      intro a b
+      simp only [Matrix.submatrix_apply]
+      have h2 : A (i.succAbove a) (i.succAbove b) + A (i.succAbove b) (i.succAbove a) = 0 := hA.2 _ _
+      linarith
+    have h2 : (A.submatrix i.succAbove i.succAbove).det
+        = (-(A.submatrix i.succAbove i.succAbove)ᵀ).det := by
+      congr 1
+      ext a b
+      exact h1 a b
+    rw [Matrix.det_neg, Matrix.det_transpose] at h2
+    rw [show Fintype.card (Fin n') = n' from Fintype.card_fin n'] at h2
+    rcases Nat.even_or_odd n' with ⟨k, hk⟩ | ⟨k, hk⟩
+    · obtain ⟨t, ht⟩ := hn
+      omega
+    · have h5 : (-1 : ℤ) ^ n' = -1 := by
+        have hk' : n' = 2 * k + 1 := by omega
+        rw [hk', pow_add, pow_mul]
+        norm_num
+      rw [h5] at h2
+      have h6 : (2 : ℤ) * (A.submatrix i.succAbove i.succAbove).det = 0 := by linarith
+      exact (mul_eq_zero.mp h6).resolve_left (by norm_num)
+
+
 /-- 11. Example: expanding `det A` along row `i` for an antisymmetric `A` gives
 `det A = ∑_{k,ℓ≠i} (-1)^{k+ℓ+ρ(i,k)+ρ(i,ℓ)} [A]_{i,k}[A]_{i,ℓ} det (A({i,k}|{i,ℓ}))`. -/
 theorem det_expansion_antisymmetric (n : ℕ) (A : Matrix (Fin n) (Fin n) ℤ)
