@@ -1,0 +1,406 @@
+import DetLean.Prelude
+import DetLean.Chapter.«009_Miscellaneous»
+import DetLean.Afterstories.«062_Pfaffians»
+import DetLean.Afterstories.«063_Resultants»
+import Mathlib
+
+/-!
+# Miscellaneous examples
+
+Principal minors and the expansion of `det (A + D)`, powers of matrices and the
+characteristic polynomial, antisymmetric matrices and the pfaffian, derivations
+and the trace, a Hermitian matrix over the complex numbers, discriminants,
+resultants, and Newton's formulas.
+-/
+
+namespace Det
+
+open Matrix
+
+/-! ## Principal minors and the determinant of a sum -/
+
+/-- The principal minor of `A` on the index set `s`. -/
+def principalMinor {n : ℕ} (A : Matrix (Fin n) (Fin n) ℤ) (s : Finset (Fin n)) : ℤ :=
+  (A.submatrix (s.orderEmbOfFin rfl) (s.orderEmbOfFin rfl)).det
+
+/-- The sum of the `k × k` principal minors of `A`. -/
+def principalMinorSum (n : ℕ) (A : Matrix (Fin n) (Fin n) ℤ) (k : ℕ) : ℤ :=
+  ∑ s ∈ Finset.powersetCard k (Finset.univ : Finset (Fin n)), principalMinor A s
+
+/-- The sum of the determinants of all `k × k` submatrices of an `m × n` matrix. -/
+def minorSum {m n : ℕ} (A : Matrix (Fin m) (Fin n) ℤ) (k : ℕ) : ℤ :=
+  ∑ rows : { rows : Finset (Fin m) // rows.card = k },
+    ∑ cols : { cols : Finset (Fin n) // cols.card = k },
+      (A.submatrix (rows.1.orderEmbOfFin rows.2) (cols.1.orderEmbOfFin cols.2)).det
+
+/-- The square submatrix obtained by deleting the rows and columns of a two-element set,
+with the sizes normalized to `n - 2`. -/
+def del2 {n : ℕ} (A : Matrix (Fin n) (Fin n) ℤ) (i j : Fin n) (h : i ≠ j) :
+    Matrix (Fin (n - 2)) (Fin (n - 2)) ℤ :=
+  (submatrixDel A {i, j} {i, j}).submatrix
+    (finCongr (by rw [Finset.card_pair h])) (finCongr (by rw [Finset.card_pair h]))
+
+/-- The rectangular submatrix obtained by deleting rows `i, k` and columns `i, l`,
+with the sizes normalized to `n - 2`. -/
+def del2RC {n : ℕ} (A : Matrix (Fin n) (Fin n) ℤ) (i k l : Fin n) (hik : i ≠ k) (hil : i ≠ l) :
+    Matrix (Fin (n - 2)) (Fin (n - 2)) ℤ :=
+  (submatrixDel A {i, k} {i, l}).submatrix
+    (finCongr (by rw [Finset.card_pair hik])) (finCongr (by rw [Finset.card_pair hil]))
+
+/-- 1. Example: for a diagonal `D` with entries `dᵢ`,
+`det (A + D) = det D + ∑ₖ ∑_{j₁<…<j_k} det (A{j₁,…,j_k}{j₁,…,j_k}) det (D(…)) + det A`. -/
+theorem det_add_diagonal (n : ℕ) (A D : Matrix (Fin n) (Fin n) ℤ) (d : Fin n → ℤ)
+    (hD : ∀ i j, D i j = if i = j then d i else 0) :
+    det n (A + D) = det n D
+      + ∑ k ∈ Finset.range (n - 1), principalMinorSum n A (k + 1) * principalMinorSum n D (k + 1)
+      + det n A := by
+  sorry
+
+/-- 2. Example: for a number `x`,
+`det (x Iₙ + A) = xⁿ + ∑_{k=1}^{n} x^{n-k} ∑_{j₁<…<j_k} det (A{j₁,…,j_k}{j₁,…,j_k})`. -/
+theorem det_add_scalar (n : ℕ) (A : Matrix (Fin n) (Fin n) ℤ) (x : ℤ) :
+    det n (x • (1 : Matrix (Fin n) (Fin n) ℤ) + A) =
+      x ^ n + ∑ k ∈ Finset.range n, x ^ (n - (k + 1)) * principalMinorSum n A (k + 1) := by
+  sorry
+
+/-- 3. Example: for `m ≥ n`, `A` of size `m × n`, `B` of size `n × m` and `k ≤ n`, the
+sum of the `k × k` principal minors of `AB` equals that of `BA`. -/
+theorem minorSum_mul_comm (m n k : ℕ) (hmn : n ≤ m) (hk : k ≤ n)
+    (A : Matrix (Fin m) (Fin n) ℤ) (B : Matrix (Fin n) (Fin m) ℤ) :
+    minorSum (A * B) k = minorSum (B * A) k := by
+  sorry
+
+/-- 4. Example: for the same `A`, `B` and a number `x`,
+`det (x I_m + AB) = x^{m-n} det (x I_n + BA)`. -/
+theorem det_scalar_add_mul (m n : ℕ) (hmn : n ≤ m) (A : Matrix (Fin m) (Fin n) ℤ)
+    (B : Matrix (Fin n) (Fin m) ℤ) (x : ℤ) :
+    det m (x • (1 : Matrix (Fin m) (Fin m) ℤ) + A * B)
+      = x ^ (m - n) * det n (x • (1 : Matrix (Fin n) (Fin n) ℤ) + B * A) := by
+  sorry
+
+/-- 5. Example: for `C` with `[C]_{i,j} = 1 + aᵢbᵢ` when `i = j` and `aᵢbⱼ` otherwise,
+`det C = 1 + b₁a₁ + ⋯ + bₘaₘ`. -/
+theorem det_one_add_vecMul (m : ℕ) (a b : Fin m → ℤ) :
+    det m (fun i j => if i = j then 1 + a i * b i else a i * b j)
+      = 1 + ∑ i : Fin m, b i * a i := by
+  sorry
+
+/-! ## Powers of matrices and the characteristic polynomial -/
+
+/-- The `m`-th power of a square matrix, defined recursively by `A⁰ = 1`,
+`A^{m+1} = Aᵐ A`. -/
+noncomputable def matPow {s : ℕ} (A : Matrix (Fin s) (Fin s) ℤ) : ℕ → Matrix (Fin s) (Fin s) ℤ
+  | 0 => 1
+  | k + 1 => matPow A k * A
+
+/-- 6. Example: `(kA)ᵐ = kᵐ Aᵐ`, `det (Aᵐ) = (det A)ᵐ`, `(Aᵐ)ᵀ = (Aᵀ)ᵐ` and
+`adj (Aᵐ) = (adj A)ᵐ`. -/
+theorem matPow_properties (s : ℕ) (A : Matrix (Fin s) (Fin s) ℤ) (k : ℤ) (m : ℕ) :
+    matPow (k • A) m = k ^ m • matPow A m ∧
+    det s (matPow A m) = (det s A) ^ m ∧
+    (matPow A m)ᵀ = matPow Aᵀ m ∧
+    adjugate s (matPow A m) = matPow (adjugate s A) m := by
+  sorry
+
+/-- 7. Example: for `n`-square `A`, `B` there are numbers `d₀, …, dₙ` depending on
+their entries with `det (xA + B) = ∑ₖ dₖ x^{n-k}`, `d₀ = det A` and `dₙ = det B`. -/
+theorem det_scalar_mul_add (n : ℕ) (A B : Matrix (Fin n) (Fin n) ℤ) :
+    ∃ d : ℕ → ℤ, (∀ x : ℤ, det n (x • A + B) = ∑ k ∈ Finset.range (n + 1), d k * x ^ (n - k)) ∧
+      d 0 = det n A ∧ d n = det n B := by
+  sorry
+
+/-- The coefficient `c_k = (-1)^k ∑_{j₁<…<j_k} det (A{j₁,…,j_k}{j₁,…,j_k})` of the
+characteristic polynomial. -/
+noncomputable def charCoeff (n : ℕ) (A : Matrix (Fin n) (Fin n) ℤ) (k : ℕ) : ℤ :=
+  (-1) ^ k * principalMinorSum n A k
+
+/-- 8. Example: `det (xI - A) = ∑ₖ cₖ x^{n-k}` with `c₀ = 1` and `cₙ = (-1)ⁿ det A`. -/
+theorem det_xI_sub (n : ℕ) (A : Matrix (Fin n) (Fin n) ℤ) :
+    (∀ x : ℤ, det n (x • (1 : Matrix (Fin n) (Fin n) ℤ) - A)
+        = ∑ k ∈ Finset.range (n + 1), charCoeff n A k * x ^ (n - k)) ∧
+    charCoeff n A 0 = 1 ∧ charCoeff n A n = (-1) ^ n * det n A := by
+  sorry
+
+/-- 9. Theorem: (1) the characteristic polynomial expansion; (2)
+`adj (-A) = ∑_{k<n} cₖ A^{n-1-k}` and `adj A = (-1)^{n-1} adj (-A)`; (3) the
+Cayley–Hamilton identity `∑ₖ cₖ A^{n-k} = 0`. -/
+theorem charCoeff_adjugate_cayley_hamilton (n : ℕ) (A : Matrix (Fin n) (Fin n) ℤ) :
+    adjugate n (-A) = ∑ k ∈ Finset.range n, charCoeff n A k • matPow A (n - 1 - k) ∧
+    adjugate n A = (-1) ^ (n - 1) • adjugate n (-A) ∧
+    ∑ k ∈ Finset.range (n + 1), charCoeff n A k • matPow A (n - k) = 0 := by
+  sorry
+
+/-- 10. Example: for `n = 2`, `det (xI - A) = x² - (a+d)x + (ad - cb)` for
+`A = [[a,b],[c,d]]`, and the Cayley–Hamilton identity holds. -/
+theorem det_xI_sub_two (A : Matrix (Fin 2) (Fin 2) ℤ) (x : ℤ) :
+    det 2 (x • (1 : Matrix (Fin 2) (Fin 2) ℤ) - A)
+        = x ^ 2 - (A 0 0 + A 1 1) * x + (A 0 0 * A 1 1 - A 1 0 * A 0 1) ∧
+      matPow A 2 - (A 0 0 + A 1 1) • matPow A 1 + (A 0 0 * A 1 1 - A 1 0 * A 0 1) • matPow A 0
+        = 0 := by
+  sorry
+
+/-! ## Antisymmetric matrices and the pfaffian -/
+
+/-- 11. Example: expanding `det A` along row `i` for an antisymmetric `A` gives
+`det A = ∑_{k,ℓ≠i} (-1)^{k+ℓ+ρ(i,k)+ρ(i,ℓ)} [A]_{i,k}[A]_{i,ℓ} det (A({i,k}|{i,ℓ}))`. -/
+theorem det_expansion_antisymmetric (n : ℕ) (A : Matrix (Fin n) (Fin n) ℤ)
+    (hA : IsAntisymmetric n A) (i : Fin n) :
+    det n A = ∑ k : Fin n, ∑ l : Fin n,
+      if h : k ≠ i ∧ l ≠ i then
+        (-1 : ℤ) ^ ((k : ℕ) + (l : ℕ) + ρ (i : ℕ) (k : ℕ) + ρ (i : ℕ) (l : ℕ)) *
+          A i k * A i l * (del2RC A i k l (fun hki => h.1 hki.symm) (fun hli => h.2 hli.symm)).det
+      else 0 := by
+  sorry
+
+/-- 12. Theorem: for `2m`-square antisymmetric `A` and `i ≠ k, ℓ`,
+`det (A({i,k}|{i,ℓ})) = pf (A({i,k}|{i,k})) pf (A({i,ℓ}|{i,ℓ}))`; moreover
+`det (A(i|ℓ)) = (-1)^{ρ(ℓ,i)} pf (A({i,ℓ}|{i,ℓ})) pf A` and the entries of `adj A` are
+`(-1)^{j+i} det (A(j|i))`, i.e. `(-1)^{ρ(i,j)}(-1)^{i+j} pf (A({i,j}|{i,j})) pf A` for
+`i ≠ j` and `0` for `i = j`. -/
+theorem det_minor_eq_pfaffian (m : ℕ) (A : Matrix (Fin (m + m)) (Fin (m + m)) ℤ)
+    (hA : IsAntisymmetric (m + m) A) (i j k l : Fin (m + m)) (hik : i ≠ k) (hil : i ≠ l)
+    (hij : i ≠ j) :
+    det (m + m - 2) (del2RC A i k l hik hil)
+        = pfaffian (m + m - 2) (deleteIJ A i k hik) *
+          pfaffian (m + m - 2) (deleteIJ A i l hil) ∧
+      det (m + m - 1) (minor A i l)
+        = (-1 : ℤ) ^ ρ (l : ℕ) (i : ℕ) * pfaffian (m + m - 2) (deleteIJ A i l hil) *
+          pfaffian (m + m) A ∧
+      adjugate (m + m) A i j
+        = (-1 : ℤ) ^ ρ (i : ℕ) (j : ℕ) * (-1 : ℤ) ^ ((i : ℕ) + (j : ℕ)) *
+          pfaffian (m + m - 2) (deleteIJ A i j hij) * pfaffian (m + m) A := by
+  sorry
+
+/-- The column `X` with `[X]_{i,1} = (-1)^i pf (A(i|i))`. -/
+noncomputable def pfaffianColumn (n : ℕ) (A : Matrix (Fin n) (Fin n) ℤ) :
+    Matrix (Fin n) (Fin 1) ℤ :=
+  fun i _ => (-1 : ℤ) ^ (i : ℕ) * pfaffian (n - 1) (minor A i i)
+
+/-- 13. Example: for `(2m-1)`-square antisymmetric `A`,
+`(-1)^{j+i} det (A(j|i)) = (-1)^i pf (A(i|i)) · (-1)^j pf (A(j|j))`, hence
+`adj A = X Xᵀ` for `X = pfaffianColumn A`. -/
+theorem adjugate_antisymmetric_odd (m : ℕ) (A : Matrix (Fin (2 * m - 1)) (Fin (2 * m - 1)) ℤ)
+    (hA : IsAntisymmetric (2 * m - 1) A) (i j : Fin (2 * m - 1)) (hij : i ≠ j) :
+    ((-1 : ℤ) ^ ((j : ℕ) + (i : ℕ)) * det (2 * m - 1 - 1) (minor A j i)
+        = ((-1 : ℤ) ^ (i : ℕ) * pfaffian (2 * m - 1 - 1) (minor A i i)) *
+          ((-1 : ℤ) ^ (j : ℕ) * pfaffian (2 * m - 1 - 1) (minor A j j))) ∧
+      adjugate (2 * m - 1) A = pfaffianColumn (2 * m - 1) A * (pfaffianColumn (2 * m - 1) A)ᵀ := by
+  sorry
+
+/-- 14. Example: for `2m`-square antisymmetric `A`,
+`pf (Aᵀ adj(A) A) = pf (adj A) det A` and
+`pf (adj A) = (-1)^m (det A)^{m-1} pf A`. -/
+theorem pfaffian_adjugate (m : ℕ) (A : Matrix (Fin (m + m)) (Fin (m + m)) ℤ)
+    (hA : IsAntisymmetric (m + m) A) :
+    pfaffian (m + m) (Aᵀ * adjugate (m + m) A * A)
+        = pfaffian (m + m) (adjugate (m + m) A) * det (m + m) A ∧
+      pfaffian (m + m) (adjugate (m + m) A)
+        = (-1) ^ m * (det (m + m) A) ^ (m - 1) * pfaffian (m + m) A := by
+  sorry
+
+/-! ## Derivations and the trace -/
+
+/-- An operation `D` on the integers is a derivation when it is additive and
+satisfies the product rule. -/
+def IsDerivation (D : ℤ → ℤ) : Prop :=
+  (∀ a b, D (a + b) = D a + D b) ∧ ∀ a b, D (a * b) = D a * b + a * D b
+
+/-- 15. Example: for a derivation `D` and an `n`-square `A`,
+`D (det A) = tr (adj A · D_c(A))`, where `D_c` applies `D` entrywise. -/
+theorem deriv_det (D : ℤ → ℤ) (hD : IsDerivation D) (n : ℕ) (A : Matrix (Fin n) (Fin n) ℤ) :
+    D (det n A) = (adjugate n A * A.map D).trace := by
+  sorry
+
+/-- 16. Example: for a derivation `D` and antisymmetric `A`,
+`D (pf A) = ∑_{i<j} (-1)^{i+j-1} D ([A]_{i,j}) pf (A({i,j}|{i,j}))`. -/
+theorem deriv_pfaffian (D : ℤ → ℤ) (hD : IsDerivation D) (n : ℕ) (hn : Even n)
+    (A : Matrix (Fin n) (Fin n) ℤ) (hA : IsAntisymmetric n A) :
+    D (pfaffian n A) = ∑ i : Fin n, ∑ j : Fin n,
+      if h : (i : ℕ) < (j : ℕ) then
+        (-1 : ℤ) ^ ((i : ℕ) + (j : ℕ) - 1) * D (A i j) *
+          pfaffian (n - 2) (del2 A i j (by
+            intro hij
+            have : (i : ℕ) = (j : ℕ) := by rw [hij]
+            omega))
+      else 0 := by
+  sorry
+
+/-- 17. Example: `tr (A+B) = tr A + tr B`, `tr (kA) = k tr A`, `tr Aᵀ = tr A` and
+`tr (CD) = tr (DC)`; but `tr (AB) ≠ tr A · tr B` in general. -/
+theorem trace_properties (n m : ℕ) (A B : Matrix (Fin n) (Fin n) ℤ) (k : ℤ)
+    (C : Matrix (Fin n) (Fin m) ℤ) (D : Matrix (Fin m) (Fin n) ℤ) :
+    (A + B).trace = A.trace + B.trace ∧ (k • A).trace = k * A.trace ∧
+      Aᵀ.trace = A.trace ∧ (C * D).trace = (D * C).trace := by
+  sorry
+
+/-- 17. Example (continued): for `n ≥ 2` there are `n`-square `A`, `B` with
+`tr (AB) = 0` while `tr A = 1 = tr B`. -/
+theorem trace_mul_ne_trace_mul_trace (n : ℕ) (hn : 2 ≤ n) :
+    ∃ A B : Matrix (Fin n) (Fin n) ℤ, (A * B).trace = 0 ∧ A.trace = 1 ∧ B.trace = 1 := by
+  sorry
+
+/-- 18. Example: for `n`-square `A` there is an `n`-square `B` with
+`AB = det A · Iₙ = BA`. -/
+theorem exists_mul_eq_det_smul (n : ℕ) (A : Matrix (Fin n) (Fin n) ℤ) :
+    ∃ B : Matrix (Fin n) (Fin n) ℤ, A * B = det n A • 1 ∧ B * A = det n A • 1 := by
+  sorry
+
+/-! ## A Hermitian matrix over the complex numbers -/
+
+/-- The Hermitian matrix with `[A]_{k,ℓ} = 0` for `k = ℓ`, `k + iℓ` for `k < ℓ` and
+`ℓ + ik` for `ℓ < k`. -/
+def hermitianMatrix (n : ℕ) : Matrix (Fin n) (Fin n) ℂ :=
+  fun k l => if k = l then 0
+    else if (k : ℕ) < (l : ℕ) then (k : ℂ) + Complex.I * (l : ℂ)
+    else (l : ℂ) + Complex.I * (k : ℂ)
+
+/-- The symmetric matrix obtained from `hermitianMatrix` by the congruence below. -/
+def hMatrix (n : ℕ) : Matrix (Fin n) (Fin n) ℂ :=
+  fun k l =>
+    if k = l then
+      (if (k : ℕ) + 1 < n then -2 * ((k : ℂ) + 1) - Complex.I * (2 * ((k : ℕ) + 1) + 2)
+       else if (k : ℕ) + 1 = n then -2 * (n : ℂ) + Complex.I * 2 else 1 - Complex.I)
+    else if ((k : ℕ) + 1 = (l : ℕ) ∨ (l : ℕ) + 1 = (k : ℕ)) ∧ (k : ℕ) ≠ 0 ∧ (l : ℕ) ≠ 0 then
+      ((max (k : ℕ) (l : ℕ)) + 1 : ℂ) + Complex.I * ((max (k : ℕ) (l : ℕ)) + 1)
+    else if ((k : ℕ) = 0 ∧ (l : ℕ) + 1 = n) ∨ ((l : ℕ) = 0 ∧ (k : ℕ) + 1 = n) then
+      1 - Complex.I
+    else 0
+
+/-- The matrix by which `hermitianMatrix` is reduced, with determinant `1 + i`. -/
+def contractMatrix (n : ℕ) : Matrix (Fin n) (Fin n) ℂ :=
+  fun k l => if (k : ℕ) + 1 = (l : ℕ) then -1 else if k = l then 1
+    else if (k : ℕ) = 0 ∧ (l : ℕ) + 1 = n then Complex.I else 0
+
+/-- 19. Example: `hermitianMatrix n` is Hermitian; for `n = 2`, `3` its determinant
+is `3 - 4i` and `-50 - 10i`; `det (contractMatrix n) = 1 + i`, the congruence
+`Qᵀ A Q = H` holds for `Q = contractMatrix n`, and `det A ≠ 0` for every `n ≥ 2`. -/
+theorem hermitianMatrix_properties (n : ℕ) (hn : 2 ≤ n) :
+    (hermitianMatrix n).IsHermitian ∧ (hermitianMatrix n).det ≠ 0 ∧
+      (contractMatrix n).det = 1 + Complex.I ∧
+      (contractMatrix n)ᵀ * hermitianMatrix n * contractMatrix n = hMatrix n := by
+  sorry
+
+/-- 19. Example (continued): `det (hermitianMatrix 2) = 3 - 4i`. -/
+theorem hermitianMatrix_det_two : (hermitianMatrix 2).det = 3 - Complex.I * 4 := by
+  sorry
+
+/-- 19. Example (continued): `det (hermitianMatrix 3) = -50 - 10i`. -/
+theorem hermitianMatrix_det_three : (hermitianMatrix 3).det = -50 - Complex.I * 10 := by
+  sorry
+
+/-! ## Discriminants, resultants and symmetric polynomials -/
+
+/-- The polynomial attached to the coefficient sequence `a` of degree `d`. -/
+noncomputable def polyOf (d : ℕ) (a : ℕ → ℤ) : Polynomial ℤ :=
+  ∑ k ∈ Finset.range (d + 1), Polynomial.C (a k) * Polynomial.X ^ (d - k)
+
+/-- The `T(f;n)` matrix of the discriminant: its entries are built from the
+coefficients of `f`. -/
+def Tmat (n : ℕ) (a : ℕ → ℤ) : Matrix (Fin (2 * n - 1)) (Fin (2 * n - 1)) ℤ :=
+  fun i j =>
+    if (i : ℕ) = 0 then
+      (if (j : ℕ) = 0 then 1 else if (j : ℕ) = n - 1 then (n : ℤ) else 0)
+    else if (j : ℕ) ≤ n - 2 then a ((i : ℕ) - (j : ℕ))
+    else (1 - (((i : ℕ) : ℤ) - (j : ℕ))) * a ((i : ℕ) - (j : ℕ) + n - 1)
+
+/-- The polynomial `Δ(a₀,…,aₙ) = (-1)^{n(n-1)/2} det (T(f;n))` attached to `f`. -/
+noncomputable def Delta (n : ℕ) (a : ℕ → ℤ) : ℤ :=
+  (-1) ^ (n * (n - 1) / 2) * (Tmat n a).det
+
+/-- 20. Example: `Δ(0,a₁,…,aₙ) = a₁² Δ(a₁,…,aₙ)`; for `n = 2`, `Δ(a,b,c) = b² - 4ac`
+and `Δ(b,c) = 1`, so `Δ(0,b,c) = b² Δ(b,c)`. -/
+theorem Delta_zero_cons (n : ℕ) (hn : 2 ≤ n) (a : ℕ → ℤ) :
+    Delta n (fun k => if k = 0 then 0 else a (k - 1))
+      = a 1 ^ 2 * Delta (n - 1) (fun k => a (k + 1)) := by
+  sorry
+
+/-- 20. Example (continued): for `n = 2`, `Δ(a,b,c) = b² - 4ac`. -/
+theorem Delta_two (a b c : ℤ) :
+    Delta 2 (fun k => if k = 0 then a else if k = 1 then b else c) = b ^ 2 - 4 * a * c := by
+  sorry
+
+/-- 20. Example (continued): `Δ(b,c) = 1` for a linear polynomial. -/
+theorem Delta_one (b c : ℤ) : Delta 1 (fun k => if k = 0 then b else c) = 1 := by
+  sorry
+
+/-- The product of coefficient sequences. -/
+def polyMul (p q : ℕ → ℤ) : ℕ → ℤ := fun k => ∑ i ∈ Finset.range (k + 1), p i * q (k - i)
+
+/-- 21. Example: multiplicativity of the resultant in the first argument,
+`det S(f₁f₂, g; p+q, r) = det S(f₁,g;p,r) · det S(f₂,g;q,r)`. -/
+theorem resultant_mul (p q r : ℕ) (a b c : ℕ → ℤ) :
+    resultant (p + q) r (polyMul a b) c = resultant p r a c * resultant q r b c := by
+  sorry
+
+/-- 22. Example: for `f`, `g` with nonzero leading coefficients,
+`det S(fg, D(fg); m+n, m+n-1) = (-1)^{mn} (det S(f,g;n,m))² ·
+det S(f,Df;n,n-1) · det S(g,Dg;m,m-1)`. -/
+theorem resultant_mul_deriv (m n : ℕ) (a b : ℕ → ℤ) :
+    resultant (m + n) (m + n - 1) (polyMul a b) (polyDeriv (m + n) (polyMul a b))
+      = (-1) ^ (m * n) * (resultant n m a b) ^ 2 *
+        resultant n (n - 1) a (polyDeriv n a) * resultant m (m - 1) b (polyDeriv m b) := by
+  sorry
+
+/-- The composition of the polynomial `f` with the polynomial encoded by `b`. -/
+noncomputable def compPoly (m : ℕ) (b : ℕ → ℤ) (f : Polynomial ℤ) : Polynomial ℤ :=
+  ∑ k ∈ Finset.range (m + 1), Polynomial.C (b k) * f ^ (m - k)
+
+/-- 23. Example: for `g ∘ f` the derivative rule `D(g ∘ f) = (Dg ∘ f) · Df`. -/
+theorem derivative_comp (m : ℕ) (b : ℕ → ℤ) (f : Polynomial ℤ) :
+    Polynomial.derivative (compPoly m b f)
+      = compPoly (m - 1) (polyDeriv m b) f * Polynomial.derivative f := by
+  sorry
+
+/-- The `k`-th elementary symmetric polynomial of `x`. -/
+def elemSymm (n : ℕ) (x : Fin n → ℤ) (k : ℕ) : ℤ :=
+  ∑ t ∈ Finset.powersetCard k (Finset.univ : Finset (Fin n)), ∏ i ∈ t, x i
+
+/-- The `k`-th power sum of `x`. -/
+def powSum (n : ℕ) (x : Fin n → ℤ) (k : ℕ) : ℤ := ∑ i : Fin n, x i ^ k
+
+/-- 24. Example: for `f = a₀∏(x - xᵢ)`, comparing the coefficient of `xⁿ` in
+`x^{ℓ+1} Df(x) = (∑ sₖ x^{ℓ-k}) f(x) + r(x)` gives
+`∑_{k<ℓ} aₖ s_{ℓ-k} + ℓ a_ℓ = 0`. -/
+theorem newton_power_sum_identity (n : ℕ) (a : ℕ → ℤ) (x : Fin n → ℤ) (a0 : ℤ)
+    (hf : ∀ z, evalPoly n a z = a0 * ∏ i : Fin n, (z - x i))
+    (ha : ∀ k, n < k → a k = 0) (ℓ : ℕ) :
+    (∑ k ∈ Finset.range ℓ, a k * powSum n x (ℓ - k)) + ℓ * a ℓ = 0 := by
+  sorry
+
+/-- 25. Theorem (Newton's formula): with `cₖ` the elementary symmetric polynomials
+and `sₖ` the power sums,
+`∑_{k<ℓ} (-1)^k cₖ s_{ℓ-k} + (-1)^ℓ ℓ c_ℓ = 0` for every `ℓ`. -/
+theorem newton_formula (n : ℕ) (x : Fin n → ℤ) (ℓ : ℕ) :
+    (∑ k ∈ Finset.range ℓ, (-1) ^ k * elemSymm n x k * powSum n x (ℓ - k))
+      + (-1) ^ ℓ * ℓ * elemSymm n x ℓ = 0 := by
+  sorry
+
+/-- 26. Example: Newton's formula solved for `s_m`,
+`s_m = ∑_{1≤k<m} s_{m-k} (-1)^{k-1} cₖ + m (-1)^{m-1} c_m`. -/
+theorem powSum_rec (n : ℕ) (x : Fin n → ℤ) (m : ℕ) (hm : 1 ≤ m) :
+    powSum n x m =
+      (∑ k ∈ Finset.range m,
+        if k = 0 then 0 else powSum n x (m - k) * (-1) ^ (k - 1) * elemSymm n x k)
+      + m * (-1) ^ (m - 1) * elemSymm n x m := by
+  sorry
+
+/-- The matrix `P_ℓ` of the last theorem: `[P_ℓ]_{i,j} = i` when `j = i` and
+`s_{i-j}` otherwise (with `s` at negative indices `0`). -/
+noncomputable def Pmat (n ℓ : ℕ) (x : Fin n → ℤ) : Matrix (Fin ℓ) (Fin ℓ) ℤ :=
+  fun i j =>
+    if (j : ℕ) = (i : ℕ) then ((i : ℕ) + 1 : ℤ)
+    else if (j : ℕ) < (i : ℕ) then powSum n x ((i : ℕ) - (j : ℕ)) else 0
+
+/-- The matrix `Q_ℓ`: `[Q_ℓ]_{i,j} = i cᵢ` when `j = 0` and `c_{i-j}` otherwise. -/
+noncomputable def Qmat (n ℓ : ℕ) (x : Fin n → ℤ) : Matrix (Fin ℓ) (Fin ℓ) ℤ :=
+  fun i j =>
+    if (j : ℕ) = 0 then ((i : ℕ) + 1 : ℤ) * elemSymm n x ((i : ℕ) + 1)
+    else if (j : ℕ) ≤ (i : ℕ) then elemSymm n x ((i : ℕ) - (j : ℕ)) else 0
+
+/-- 27. Theorem: `c_ℓ = det (P_ℓ) / ℓ!` and `s_ℓ = det (Q_ℓ)`. -/
+theorem det_Pmat_Qmat (n ℓ : ℕ) (x : Fin n → ℤ) (hn : 1 ≤ n) (hℓ : 1 ≤ ℓ) :
+    elemSymm n x ℓ = det ℓ (Pmat n ℓ x) / (Nat.factorial ℓ : ℤ) ∧
+      powSum n x ℓ = det ℓ (Qmat n ℓ x) := by
+  sorry
+
+end Det
