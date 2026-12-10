@@ -556,7 +556,46 @@ theorem powSum_rec (n : ℕ) (x : Fin n → ℤ) (m : ℕ) (hm : 1 ≤ m) :
       (∑ k ∈ Finset.range m,
         if k = 0 then 0 else powSum n x (m - k) * (-1) ^ (k - 1) * elemSymm n x k)
       + m * (-1) ^ (m - 1) * elemSymm n x m := by
-  sorry
+  obtain ⟨mq, rfl⟩ : ∃ mq, m = mq + 1 := ⟨m - 1, by omega⟩
+  have h := newton_formula n x (mq + 1)
+  rw [Finset.sum_range_succ'] at h
+  have h0 : elemSymm n x 0 = 1 := by
+    rw [elemSymm]
+    rw [show Finset.powersetCard 0 (Finset.univ : Finset (Fin n)) = {∅} from by
+      ext t
+      simp [Finset.card_eq_zero]]
+    simp
+  simp only [pow_zero, one_mul, pow_one] at h
+  rw [show mq + 1 - 0 = mq + 1 from by omega, h0, one_mul] at h
+  have h' : (∑ k ∈ Finset.range mq, (-1 : ℤ) ^ (k + 1) * elemSymm n x (k + 1) * powSum n x (mq + 1 - (k + 1)))
+      = ∑ k ∈ Finset.range mq, (-1 : ℤ) ^ (k + 1) * elemSymm n x (k + 1) * powSum n x (mq - k) := by
+    apply Finset.sum_congr rfl
+    intro k hk
+    rw [Finset.mem_range] at hk
+    rw [show mq + 1 - (k + 1) = mq - k from by omega]
+  rw [h'] at h
+  have key : (∑ k ∈ Finset.range (mq + 1),
+        if k = 0 then 0 else powSum n x (mq + 1 - k) * (-1) ^ (k - 1) * elemSymm n x k)
+      = ∑ i ∈ Finset.range mq,
+          powSum n x (mq - i) * (-1) ^ i * elemSymm n x (i + 1) := by
+    rw [Finset.sum_range_succ']
+    simp
+  have hA : (∑ k ∈ Finset.range mq, (-1 : ℤ) ^ (k + 1) * elemSymm n x (k + 1) * powSum n x (mq - k))
+      = - (∑ i ∈ Finset.range mq,
+          powSum n x (mq - i) * (-1) ^ i * elemSymm n x (i + 1)) := by
+    rw [← Finset.sum_neg_distrib]
+    apply Finset.sum_congr rfl
+    intro i _
+    rw [pow_succ]
+    ring
+  rw [hA] at h
+  rw [key]
+  have hpow : (-1 : ℤ) ^ (mq + 1) = -((-1) ^ mq) := by
+    rw [pow_succ]
+    ring
+  rw [hpow] at h
+  push_cast at h ⊢
+  linarith
 
 /-- The matrix `P_ℓ` of the last theorem: `[P_ℓ]_{i,j} = i` when `j = i` and
 `s_{i-j}` otherwise (with `s` at negative indices `0`). -/
