@@ -1706,13 +1706,116 @@ theorem Pmat_mul_transpose (s : ℕ) (i j : Fin s) :
     rw [Nat.choose_symm (by omega : k ≤ (j : ℕ))]
   · intro k hk hk'
     exact hzero k (by rw [Finset.mem_range] at hk ⊢; omega) hk'
+private lemma Pst_binom_neg {x : ℚ} {n : ℤ} (hn : n < 0) : binom x n = 0 := by
+  rw [binom, if_neg (by omega), if_neg (by omega)]
+
+private lemma Pst_binom_zero (x : ℚ) : binom x 0 = 1 := by
+  rw [binom, if_pos rfl]
+
+private lemma Pst_binom_self (i : ℕ) : binom (i : ℚ) (i : ℤ) = 1 := by
+  have h := (binom_properties (i : ℚ) (i : ℤ) 0).2.2.2.2.2.2.2.2.2.2
+    (by omega : (0 : ℤ) ≤ (i : ℤ))
+  rw [Pst_binom_zero, show (i : ℤ) - 0 = (i : ℤ) by ring] at h
+  exact h.symm
+
+private noncomputable def PstB (s : ℕ) (t0 : ℚ) : Matrix (Fin s) (Fin s) ℚ :=
+  fun k j => binom t0 ((j : ℤ) - (k : ℤ))
+
+private lemma Pst_factor (s : ℕ) (t0 : ℚ) :
+    Pst s t0 = Pmat s * PstB s t0 := by
+  ext i j
+  rw [Matrix.mul_apply]
+  simp only [Pmat, PstB, Pst]
+  have hfs : (∑ k : Fin s, binom (i : ℚ) (k : ℤ) * binom t0 ((j : ℤ) - (k : ℤ)))
+      = ∑ k ∈ Finset.range s, binom (i : ℚ) (k : ℤ) * binom t0 ((j : ℤ) - (k : ℤ)) := by
+    rw [Finset.sum_fin_eq_sum_range]
+    apply Finset.sum_congr rfl
+    intro k hk
+    rw [dif_pos (Finset.mem_range.mp hk)]
+  rw [hfs]
+  rw [show (j : ℤ) = ((j : ℕ) : ℤ) by simp, binom_add]
+  have hsubset : Finset.range ((j : ℕ) + 1) ⊆ Finset.range s := by
+    intro k hk
+    rw [Finset.mem_range] at hk ⊢
+    have := j.isLt
+    omega
+  rw [← Finset.sum_subset hsubset ?_]
+  · rw [← Finset.sum_range_reflect
+      (fun k => binom (i : ℚ) ((j : ℤ) - (k : ℤ)) * binom t0 (k : ℤ)) ((j : ℕ) + 1)]
+    apply Finset.sum_congr rfl
+    intro k hk
+    rw [Finset.mem_range] at hk
+    have hkj : k ≤ (j : ℕ) := by omega
+    rw [show ((j : ℕ) + 1 - 1 - k : ℕ) = (j : ℕ) - k by omega, Nat.cast_sub hkj]
+    rw [show (j : ℤ) - ((j : ℤ) - (k : ℤ)) = (k : ℤ) by ring]
+  · intro k hk hk'
+    rw [Finset.mem_range] at hk hk'
+    have hneg : (j : ℤ) - (k : ℤ) < 0 := by
+      have : (j : ℕ) < k := by omega
+      omega
+    rw [Pst_binom_neg hneg, mul_zero]
+
+private lemma Pst_det_Pmat (s : ℕ) : (Pmat s).det = 1 := by
+  have htri : (Pmat s).BlockTriangular OrderDual.toDual := by
+    intro i j hij
+    simp only [Pmat]
+    show binom (i : ℚ) (j : ℤ) = 0
+    have hlt : (i : ℤ) < (j : ℤ) := by
+      have h : (i : ℕ) < (j : ℕ) := hij
+      omega
+    rw [show (i : ℚ) = ((i : ℤ) : ℚ) by push_cast; ring]
+    exact (binom_properties (((i : ℤ) : ℚ)) ((i : ℤ)) (j : ℤ)).2.2.2.2.2.2.2.2.2.1 (by omega) hlt
+  rw [Matrix.det_of_lowerTriangular (Pmat s) htri]
+  exact Finset.prod_eq_one (fun i _ => Pst_binom_self (i : ℕ))
+
+private lemma Pst_det_B (s : ℕ) (t0 : ℚ) : (PstB s t0).det = 1 := by
+  have htri : (PstB s t0).BlockTriangular id := by
+    intro i j hij
+    simp only [PstB]
+    apply Pst_binom_neg
+    have hji : (j : ℕ) < (i : ℕ) := hij
+    omega
+  rw [Matrix.det_of_upperTriangular (M := PstB s t0) htri]
+  apply Finset.prod_eq_one
+  intro i _
+  show binom t0 ((i : ℤ) - (i : ℤ)) = 1
+  rw [show (i : ℤ) - (i : ℤ) = 0 by ring, Pst_binom_zero]
+
+private lemma Pst_int_all (s : ℕ) (t0 : ℚ) (hz : ∃ z : ℤ, t0 = z) :
+    ∀ i j : Fin s, ∃ z : ℤ, Pst s t0 i j = z := by
+  obtain ⟨z, hz⟩ := hz
+  intro i j
+  rw [show Pst s t0 i j = binom (((i : ℤ) + z : ℤ) : ℚ) (j : ℤ) from by
+    show binom ((i : ℚ) + t0) (j : ℤ) = _
+    rw [hz]
+    push_cast
+    ring]
+  exact (binom_properties 0 ((i : ℤ) + z) (j : ℤ)).2.2.2.2.2.2.2.1
+
 /-- 41. Example: `det (P(s;t₀)) = 1`; all entries are integers when `t₀` is an integer,
 and for `s > 1` the entries are all integers exactly when `t₀` is an integer. -/
 theorem Pst_det (s : ℕ) (t0 : ℚ) (hs : 0 < s) :
     (Pst s t0).det = 1 ∧
     ((∃ z : ℤ, t0 = z) → ∀ i j : Fin s, ∃ z : ℤ, Pst s t0 i j = z) ∧
     (1 < s → ((∀ i j : Fin s, ∃ z : ℤ, Pst s t0 i j = z) ↔ ∃ z : ℤ, t0 = z)) := by
-  sorry
+  have hint := Pst_int_all s t0
+  refine ⟨?_, hint, ?_⟩
+  · rw [Pst_factor, Matrix.det_mul, Pst_det_Pmat, Pst_det_B, mul_one]
+  · intro hs1
+    constructor
+    · intro h
+      obtain ⟨z, hz⟩ := h ⟨0, hs⟩ ⟨1, hs1⟩
+      refine ⟨z, ?_⟩
+      have hz' : binom t0 (1 : ℤ) = (z : ℚ) := by
+        have h1 := hz
+        rwa [show Pst s t0 ⟨0, hs⟩ ⟨1, hs1⟩ = binom t0 (1 : ℤ) by simp [Pst]] at h1
+      have hb1 : binom t0 (1 : ℤ) = t0 := by
+        rw [binom, if_neg (by norm_num), if_pos (by norm_num)]
+        norm_num [fa]
+      rw [hb1] at hz'
+      exact hz'
+    · intro hz i j
+      exact hint hz i j
 
 /-- 42. Theorem: for the system `P(n+1;t₀) U = V`: if `V = 0` then `U = 0`, and if `t₀`
 and all `vᵢ` are integers then all `uᵢ` are integers. -/
