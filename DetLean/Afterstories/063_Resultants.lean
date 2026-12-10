@@ -1954,6 +1954,211 @@ theorem sylvester_shift_index (n m d : ℕ) (a b : ℕ → ℤ)
       = (-1) ^ (n * (d - 1)) * a n ^ (d - 1) * a 0 * resultant n m a b := by
   sorry
 
+/-- Shifting the coefficient sequence by one and increasing the degree by one
+leaves `coeffOf` unchanged. -/
+private theorem coeffOf_shift_pad (h : ℕ → ℤ) (M : ℕ) (z : ℤ) :
+    coeffOf (fun k => if k = 0 then 0 else h (k - 1)) (M + 1) (z + 1) = coeffOf h M z := by
+  rw [coeffOf, coeffOf]
+  by_cases hz : 0 ≤ z
+  · have htoNat : (z + 1).toNat = z.toNat + 1 := by
+      have hh := Int.toNat_add hz (show (0 : ℤ) ≤ 1 by norm_num)
+      rw [hh]
+      rfl
+    rw [htoNat]
+    have h0' : (z.toNat + 1 : ℕ) ≠ 0 := by omega
+    rw [if_neg h0']
+    rw [show z.toNat + 1 - 1 = z.toNat from by omega]
+    by_cases hzM : z.toNat ≤ M
+    · have hcast : (z.toNat : ℤ) = z := Int.toNat_of_nonneg hz
+      rw [if_pos (by omega : 0 ≤ z + 1 ∧ z + 1 ≤ ((M + 1 : ℕ) : ℤ)),
+        if_pos (by omega : 0 ≤ z ∧ z ≤ (M : ℤ))]
+    · have hcast : (z.toNat : ℤ) = z := Int.toNat_of_nonneg hz
+      rw [if_neg (by omega : ¬ (0 ≤ z + 1 ∧ z + 1 ≤ ((M + 1 : ℕ) : ℤ))),
+        if_neg (by omega : ¬ (0 ≤ z ∧ z ≤ (M : ℤ)))]
+  · have hzneg : z < 0 := by omega
+    have hcond2 : ¬ (0 ≤ z ∧ z ≤ (M : ℤ)) := by
+      intro h
+      exact absurd h.1 hz
+    rw [if_neg hcond2]
+    have h0 : (z + 1).toNat = 0 := by omega
+    rw [h0]
+    by_cases hpos : 0 ≤ z + 1
+    · have hz1 : z + 1 = 0 := le_antisymm (by omega) hpos
+      rw [if_pos (by omega : 0 ≤ z + 1 ∧ z + 1 ≤ ((M + 1 : ℕ) : ℤ))]
+      rfl
+    · rw [if_neg (by omega : ¬ (0 ≤ z + 1 ∧ z + 1 ≤ ((M + 1 : ℕ) : ℤ)))]
+
+/-- Row `0` of the padded matrix is `a₀` at column `0` and `0` elsewhere. -/
+private theorem sylvester_row_zero_pad (n M : ℕ) (a h : ℕ → ℤ) : ∀ j : Fin (M + 1 + n),
+    sylvester n (M + 1) a (fun k => if k = 0 then 0 else h (k - 1)) 0 j
+      = if j = 0 then a 0 else 0 := by
+  intro j
+  by_cases h0 : j = 0
+  · subst h0
+    rw [if_pos rfl]
+    simp [sylvester, coeffOf]
+  · rw [if_neg h0]
+    rw [sylvester]
+    norm_num
+    by_cases hj : (j : ℕ) < M + 1
+    · rw [if_pos hj]
+      rw [coeffOf]
+      rw [if_neg (by
+        intro hcon
+        have h1 : 0 < (j : ℕ) := Nat.pos_of_ne_zero (fun hv => h0 (Fin.ext hv))
+        have h2 : (0 : ℤ) < (j : ℤ) := by exact_mod_cast h1
+        omega)]
+    · rw [if_neg hj]
+      have hge : (M : ℕ) + 1 ≤ (j : ℕ) := by omega
+      by_cases hje : (j : ℕ) = M + 1
+      · rw [show (↑M + 1 : ℤ) - (j : ℤ) = 0 by rw [hje]; push_cast; ring]
+        simp [coeffOf]
+      · rw [show (↑M + 1 : ℤ) - (j : ℤ) = -(((j : ℕ) : ℤ) - ((M : ℕ) + 1 : ℕ)) by push_cast; ring]
+        rw [coeffOf]
+        rw [if_neg (by
+          intro hcon
+          have h1 : (((M : ℕ) + 1 : ℕ) : ℤ) < ((j : ℕ) : ℤ) := by
+            have h2 : M + 1 < (j : ℕ) := by omega
+            exact_mod_cast h2
+          omega)]
+
+/-- Deleting row `0` and column `0` of `S(f, xh; n, M+1)` gives `S(f, h; n, M)`. -/
+private theorem sylvester_minor_zero_pad (n M : ℕ) (a h : ℕ → ℤ) :
+    (sylvester n (M + 1) a (fun k => if k = 0 then 0 else h (k - 1))).submatrix
+        (fun i => Fin.cast (by omega : M + n + 1 = M + 1 + n) (Fin.succAbove (0 : Fin (M + n + 1)) i))
+        (fun i => Fin.cast (by omega : M + n + 1 = M + 1 + n) (Fin.succAbove (0 : Fin (M + n + 1)) i))
+      = sylvester n M a h := by
+  have hcomp : ∀ i : Fin (M + n), (Fin.cast (by omega : M + n + 1 = M + 1 + n)
+      (Fin.succAbove (0 : Fin (M + n + 1)) i) : Fin (M + 1 + n))
+      = finCongr (by omega : M + n + 1 = M + 1 + n) (Fin.succ i) := by
+    intro i
+    rw [Fin.succAbove_zero_apply]
+    rfl
+  ext i j
+  rw [Matrix.submatrix_apply, hcomp i, hcomp j, sylvester, sylvester]
+  have hiv : ((finCongr (by omega : M + n + 1 = M + 1 + n) (Fin.succ i) : Fin (M + 1 + n)) : ℕ)
+      = (i : ℕ) + 1 := by rw [finCongr_apply_coe, Fin.val_succ]
+  have hjv : ((finCongr (by omega : M + n + 1 = M + 1 + n) (Fin.succ j) : Fin (M + 1 + n)) : ℕ)
+      = (j : ℕ) + 1 := by rw [finCongr_apply_coe, Fin.val_succ]
+  have hiz : ((finCongr (by omega : M + n + 1 = M + 1 + n) (Fin.succ i) : Fin (M + 1 + n)) : ℤ)
+      = (i : ℤ) + 1 := by exact_mod_cast hiv
+  have hjz : ((finCongr (by omega : M + n + 1 = M + 1 + n) (Fin.succ j) : Fin (M + 1 + n)) : ℤ)
+      = (j : ℤ) + 1 := by exact_mod_cast hjv
+  rw [hiz, hjz]
+  rw [hjv]
+  by_cases hj : (j : ℕ) < M
+  · rw [if_pos (by omega : (j : ℕ) + 1 < M + 1), if_pos hj]
+    congr 1
+    ring
+  · rw [if_neg (by omega : ¬ (j : ℕ) + 1 < M + 1), if_neg hj]
+    have hz : ((i : ℤ) + 1) - (((j : ℤ) + 1) - ((M + 1 : ℕ) : ℤ))
+        = ((i : ℤ) - ((j : ℤ) - (M : ℤ))) + 1 := by
+      push_cast
+      ring
+    rw [hz]
+    rw [coeffOf_shift_pad]
+
+/-- Determinant form of the padding identity. -/
+private theorem det_pad (n M : ℕ) (a h : ℕ → ℤ) :
+    (sylvester n (M + 1) a (fun k => if k = 0 then 0 else h (k - 1))).det
+      = a 0 * (sylvester n M a h).det := by
+  set g : ℕ → ℤ := fun k => if k = 0 then 0 else h (k - 1) with hg
+  set e : Fin (M + n + 1) ≃ Fin (M + 1 + n) := finCongr (by omega) with hedef
+  have he0 : e 0 = 0 := by
+    apply Fin.ext
+    rw [show (e 0 : Fin (M + 1 + n)) = finCongr (by omega) (0 : Fin (M + n + 1)) from rfl]
+    rw [finCongr_apply_coe]
+    rfl
+  have heinj : Function.Injective e := e.injective
+  have hrow : ∀ j : Fin (M + n + 1),
+      (sylvester n (M + 1) a g).submatrix e e 0 j = if j = 0 then a 0 else 0 := by
+    intro j
+    rw [Matrix.submatrix_apply]
+    show sylvester n (M + 1) a (fun k => if k = 0 then 0 else h (k - 1)) 0 (e j)
+      = if j = 0 then a 0 else 0
+    rw [sylvester_row_zero_pad n M a h (e j)]
+    by_cases hj : e j = 0
+    · rw [if_pos hj]
+      have hje : j = 0 := heinj (by rw [hj, he0])
+      rw [hje]
+      rw [if_pos rfl]
+    · rw [if_neg hj]
+      rw [if_neg (fun hh => hj (by rw [hh, he0]))]
+
+  rw [← Matrix.det_submatrix_equiv_self e (sylvester n (M + 1) a g)]
+  rw [Matrix.det_succ_row_zero]
+  rw [Finset.sum_eq_single (0 : Fin (M + n + 1))]
+  · rw [hrow 0, if_pos rfl]
+    rw [show ((-1 : ℤ) ^ ((0 : Fin (M + n + 1)) : ℕ)) = 1 from by simp]
+    rw [one_mul]
+    have hmin : ((sylvester n (M + 1) a g).submatrix e e).submatrix Fin.succ
+        (Fin.succAbove 0) = sylvester n M a h := by
+      rw [Matrix.submatrix_submatrix]
+      rw [show g = fun k => if k = 0 then 0 else h (k - 1) from hg]
+      have h1 : (⇑e ∘ Fin.succ) = (fun i => finCongr (by omega : M + n + 1 = M + 1 + n) (Fin.succ i)) := rfl
+      have h2 : (⇑e ∘ Fin.succAbove 0)
+          = (fun i => Fin.cast (by omega : M + n + 1 = M + 1 + n) (Fin.succAbove (0 : Fin (M + n + 1)) i)) := rfl
+      rw [h1, h2]
+      exact sylvester_minor_zero_pad n M a h
+    rw [hmin]
+  · intro j _ hj
+    rw [hrow j, if_neg hj]
+    ring
+  · intro h
+    exact absurd (Finset.mem_univ _) h
+
+/-- Padding `h` by one more zero coefficient multiplies the Sylvester determinant
+by `a₀`: `det S(f, xh; n, M+1) = a₀ det S(f, h; n, M)`. -/
+private theorem resultant_pad_one (n M : ℕ) (a h : ℕ → ℤ) :
+    resultant n (M + 1) a (fun k => if k = 0 then 0 else h (k - 1))
+      = a 0 * resultant n M a h := by
+  rw [resultant, resultant]
+  exact det_pad n M a h
+
+/-- Iterating `resultant_pad_one`: padding by `d` zero coefficients multiplies by `a₀^d`. -/
+private theorem resultant_pad (n M : ℕ) (a h : ℕ → ℤ) :
+    ∀ d : ℕ, resultant n (M + d) a (fun k => if k < d then 0 else h (k - d))
+      = a 0 ^ d * resultant n M a h
+  | 0 => by
+    rw [pow_zero, one_mul]
+    congr 1
+  | d + 1 => by
+    have hstep : (fun k => if k < d + 1 then 0 else h (k - (d + 1)))
+        = fun k => if k = 0 then 0 else if k - 1 < d then 0 else h (k - 1 - d) := by
+      funext k
+      by_cases hk : k = 0
+      · subst hk
+        rw [if_pos (by omega : (0 : ℕ) < d + 1), if_pos rfl]
+      · rw [if_neg hk]
+        by_cases hlt : k < d + 1
+        · rw [if_pos hlt]
+          rw [if_pos (by omega : k - 1 < d)]
+        · rw [if_neg hlt]
+          rw [if_neg (by omega : ¬ k - 1 < d)]
+          rw [show k - 1 - d = k - (d + 1) from by omega]
+    rw [hstep]
+    have hrec : resultant n (M + d + 1) a
+          (fun k => if k = 0 then 0 else if k - 1 < d then 0 else h (k - 1 - d))
+        = a 0 * resultant n (M + d) a (fun k => if k < d then 0 else h (k - d)) := by
+      have h1 := resultant_pad_one n (M + d) a (fun k => if k < d then 0 else h (k - d))
+      rw [show M + d + 1 = (M + d) + 1 from by omega] at h1
+      rw [h1]
+    rw [show M + (d + 1) = M + d + 1 from by omega]
+    rw [show resultant n (M + d + 1) a
+          (fun k => if k = 0 then 0 else if k - 1 < d then 0 else h (k - 1 - d))
+        = a 0 * resultant n (M + d) a (fun k => if k < d then 0 else h (k - d)) from hrec]
+    rw [resultant_pad n M a h d]
+    ring
+
+/-- 16b. Padded form of item 16: shifting the index set of `g` by `d`,
+`G(x) = x^d g(x)` with `c_k = b_{k-d}`, gives
+`det(S(f,G;n,m+d)) = a₀^d det(S(f,g;n,m))`. No truncation hypothesis on `b` is
+needed, in contrast to the `0 :: b` form. -/
+theorem sylvester_shift_index_pad (n m d : ℕ) (a b : ℕ → ℤ) :
+    resultant n (m + d) a (fun k => if k < d then 0 else b (k - d))
+      = a 0 ^ d * resultant n m a b :=
+  resultant_pad n m a b d
+
 /-- 17. Example: with `F`, `G` indexed in reverse (`c_ℓ = a_{n-ℓ}`, `d_ℓ = b_{m-ℓ}`),
 the Sylvester determinant only changes by `(-1)^{mn}`.
 
