@@ -454,14 +454,17 @@ theorem hermitianMatrix_det_three : (hermitianMatrix 3).det = -50 - Complex.I * 
 noncomputable def polyOf (d : ℕ) (a : ℕ → ℤ) : Polynomial ℤ :=
   ∑ k ∈ Finset.range (d + 1), Polynomial.C (a k) * Polynomial.X ^ (d - k)
 
+/-- Coefficients padded by `0` outside `0, …, n`. -/
+def coeffPad (a : ℕ → ℤ) (n : ℕ) (k : ℤ) : ℤ := if 0 ≤ k ∧ k ≤ n then a k.toNat else 0
+
 /-- The `T(f;n)` matrix of the discriminant: its entries are built from the
 coefficients of `f`. -/
 def Tmat (n : ℕ) (a : ℕ → ℤ) : Matrix (Fin (2 * n - 1)) (Fin (2 * n - 1)) ℤ :=
   fun i j =>
     if (i : ℕ) = 0 then
       (if (j : ℕ) = 0 then 1 else if (j : ℕ) = n - 1 then (n : ℤ) else 0)
-    else if (j : ℕ) ≤ n - 2 then a ((i : ℕ) - (j : ℕ))
-    else (1 - (((i : ℕ) : ℤ) - (j : ℕ))) * a ((i : ℕ) - (j : ℕ) + n - 1)
+    else if (j : ℕ) ≤ n - 2 then coeffPad a n ((i : ℤ) - (j : ℤ))
+    else (1 - (((i : ℕ) : ℤ) - (j : ℕ))) * coeffPad a n ((i : ℤ) - (j : ℤ) + n - 1)
 
 /-- The polynomial `Δ(a₀,…,aₙ) = (-1)^{n(n-1)/2} det (T(f;n))` attached to `f`. -/
 noncomputable def Delta (n : ℕ) (a : ℕ → ℤ) : ℤ :=
@@ -477,7 +480,22 @@ theorem Delta_zero_cons (n : ℕ) (hn : 2 ≤ n) (a : ℕ → ℤ) :
 /-- 20. Example (continued): for `n = 2`, `Δ(a,b,c) = b² - 4ac`. -/
 theorem Delta_two (a b c : ℤ) :
     Delta 2 (fun k => if k = 0 then a else if k = 1 then b else c) = b ^ 2 - 4 * a * c := by
-  sorry
+  have h : Delta 2 (fun k => if k = 0 then a else if k = 1 then b else c)
+      = -(Tmat 2 (fun k => if k = 0 then a else if k = 1 then b else c)).det := by
+    rw [Delta]
+    norm_num
+  rw [h]
+  have e : Tmat 2 (fun k => if k = 0 then a else if k = 1 then b else c)
+      = !![1, 2, 0; b, b, 2*a; c, 0, b] := by
+    ext i j
+    fin_cases i <;> fin_cases j <;> simp [Tmat, coeffPad]
+  rw [e]
+  have hdet : (!![1, 2, 0; b, b, 2*a; c, 0, b] : Matrix (Fin 3) (Fin 3) ℤ).det = -(b^2 - 4*a*c) := by
+    rw [Matrix.det_fin_three]
+    simp
+    ring
+  rw [hdet]
+  ring
 
 /-- 20. Example (continued): `Δ(b,c) = 1` for a linear polynomial. -/
 theorem Delta_one (b c : ℤ) : Delta 1 (fun k => if k = 0 then b else c) = 1 := by
