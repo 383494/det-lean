@@ -224,7 +224,20 @@ theorem det_xI_sub_two (A : Matrix (Fin 2) (Fin 2) ℤ) (x : ℤ) :
         = x ^ 2 - (A 0 0 + A 1 1) * x + (A 0 0 * A 1 1 - A 1 0 * A 0 1) ∧
       matPow A 2 - (A 0 0 + A 1 1) • matPow A 1 + (A 0 0 * A 1 1 - A 1 0 * A 0 1) • matPow A 0
         = 0 := by
-  sorry
+  constructor
+  · rw [show det 2 (x • (1 : Matrix (Fin 2) (Fin 2) ℤ) - A)
+        = (x • (1 : Matrix (Fin 2) (Fin 2) ℤ) - A).det from det_eq_mathlib 2 _,
+      Matrix.det_fin_two]
+    simp only [Matrix.sub_apply, Matrix.smul_apply, Matrix.one_apply, smul_eq_mul]
+    norm_num
+    ring
+  · ext i j
+    fin_cases i <;> fin_cases j <;>
+      simp only [matPow, Matrix.mul_apply, Matrix.add_apply, Matrix.sub_apply, Matrix.smul_apply,
+        Fin.sum_univ_two, Matrix.one_apply, smul_eq_mul, Finset.sum_const, Finset.mem_univ,
+        Finset.sum_range_succ, Finset.range_one, Finset.sum_singleton, nsmul_eq_mul, Fin.zero_eta,
+        Fin.mk_one, Fin.isValue, reduceIte, if_true, if_false, mul_one, mul_zero, add_zero,
+        zero_add, Fin.reduceFinMk, Matrix.zero_apply] <;> ring
 
 /-! ## Antisymmetric matrices and the pfaffian -/
 
