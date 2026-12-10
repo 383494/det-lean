@@ -2296,63 +2296,6 @@ private lemma multilinear_pfPerm (n : ℕ) (A B C : Matrix (Fin n) (Fin n) ℤ) 
   · rw [if_neg hlt, if_neg hlt, if_neg hlt, hcq']
     ring
 
-/-- 24. Example: for the `2m`-square antisymmetric `B` with `2 × 2` blocks
-`[[0, b_i], [-b_i, 0]]`, `pf(B) = (-1)^{m(m-1)/2} b_1 b_2 ⋯ b_m` and
-`det(B) = (pf(B))^2`.
-
-(The original statement omitted the sign; with `m = 2`, `b = ![2, 3]` one has
-`pf(B) = -6` while `b_1 b_2 = 6`.) -/
-private lemma block_entry₁₂ (m : ℕ) (b : Fin m → ℤ) (i j : Fin m) :
-    blockAntisymmetric m b (finSumFinEquiv (Sum.inl i)) (finSumFinEquiv (Sum.inr j)) =
-      if i = j then b i else 0 := by
-  have hmain : (fromBlocks (0 : Matrix (Fin m) (Fin m) ℤ) (Matrix.diagonal b) (-Matrix.diagonal b) 0)
-      (Sum.inl i) (Sum.inr j) = if i = j then b i else 0 := by
-    rw [Matrix.fromBlocks_apply₁₂, Matrix.diagonal_apply]
-  have h3 : blockAntisymmetric m b (finSumFinEquiv (Sum.inl i)) (finSumFinEquiv (Sum.inr j)) =
-      (fromBlocks (0 : Matrix (Fin m) (Fin m) ℤ) (Matrix.diagonal b) (-Matrix.diagonal b) 0)
-        (Sum.inl i) (Sum.inr j) := by
-    show (Matrix.reindex finSumFinEquiv finSumFinEquiv
-      (fromBlocks (0 : Matrix (Fin m) (Fin m) ℤ) (Matrix.diagonal b) (-Matrix.diagonal b) 0))
-      (finSumFinEquiv (Sum.inl i)) (finSumFinEquiv (Sum.inr j)) = _
-    simp only [Matrix.reindex_apply, Equiv.coe_fn_mk, Matrix.submatrix_apply, Equiv.symm_apply_apply]
-  rw [h3, hmain]
-
-private lemma block_entry₂₁ (m : ℕ) (b : Fin m → ℤ) (i j : Fin m) :
-    blockAntisymmetric m b (finSumFinEquiv (Sum.inr i)) (finSumFinEquiv (Sum.inl j)) =
-      -(if i = j then b i else 0) := by
-  have hmain : (fromBlocks (0 : Matrix (Fin m) (Fin m) ℤ) (Matrix.diagonal b) (-Matrix.diagonal b) 0)
-      (Sum.inr i) (Sum.inl j) = -(if i = j then b i else 0) := by
-    rw [Matrix.fromBlocks_apply₂₁, Matrix.neg_apply, Matrix.diagonal_apply]
-  have h3 : blockAntisymmetric m b (finSumFinEquiv (Sum.inr i)) (finSumFinEquiv (Sum.inl j)) =
-      (fromBlocks (0 : Matrix (Fin m) (Fin m) ℤ) (Matrix.diagonal b) (-Matrix.diagonal b) 0)
-        (Sum.inr i) (Sum.inl j) := by
-    show (Matrix.reindex finSumFinEquiv finSumFinEquiv
-      (fromBlocks (0 : Matrix (Fin m) (Fin m) ℤ) (Matrix.diagonal b) (-Matrix.diagonal b) 0))
-      (finSumFinEquiv (Sum.inr i)) (finSumFinEquiv (Sum.inl j)) = _
-    simp only [Matrix.reindex_apply, Equiv.coe_fn_mk, Matrix.submatrix_apply, Equiv.symm_apply_apply]
-  rw [h3, hmain]
-
-private lemma block_entry₁₁ (m : ℕ) (b : Fin m → ℤ) (i j : Fin m) :
-    blockAntisymmetric m b (finSumFinEquiv (Sum.inl i)) (finSumFinEquiv (Sum.inl j)) = 0 := by
-  show (Matrix.reindex finSumFinEquiv finSumFinEquiv
-    (fromBlocks (0 : Matrix (Fin m) (Fin m) ℤ) (Matrix.diagonal b) (-Matrix.diagonal b) 0))
-    (finSumFinEquiv (Sum.inl i)) (finSumFinEquiv (Sum.inl j)) = 0
-  simp only [Matrix.reindex_apply, Equiv.coe_fn_mk, Matrix.submatrix_apply, Equiv.symm_apply_apply]
-  rw [Matrix.fromBlocks_apply₁₁, Matrix.zero_apply]
-
-private lemma block_entry₂₂ (m : ℕ) (b : Fin m → ℤ) (i j : Fin m) :
-    blockAntisymmetric m b (finSumFinEquiv (Sum.inr i)) (finSumFinEquiv (Sum.inr j)) = 0 := by
-  show (Matrix.reindex finSumFinEquiv finSumFinEquiv
-    (fromBlocks (0 : Matrix (Fin m) (Fin m) ℤ) (Matrix.diagonal b) (-Matrix.diagonal b) 0))
-    (finSumFinEquiv (Sum.inr i)) (finSumFinEquiv (Sum.inr j)) = 0
-  simp only [Matrix.reindex_apply, Equiv.coe_fn_mk, Matrix.submatrix_apply, Equiv.symm_apply_apply]
-  rw [Matrix.fromBlocks_apply₂₂, Matrix.zero_apply]
-
-theorem pfaffian_blockAntisymmetric (m : ℕ) (b : Fin m → ℤ) :
-    pfaffian (m + m) (blockAntisymmetric m b) = (-1 : ℤ) ^ (m * (m - 1) / 2) * ∏ i : Fin m, b i ∧
-      det (m + m) (blockAntisymmetric m b) =
-        (pfaffian (m + m) (blockAntisymmetric m b)) ^ 2 := by
-  sorry
 
 /-- 25. Example: for `A` an `n`-square and `D` a `t`-square antisymmetric
 matrix, `pf [[A, 0], [0, D]] = pf(A) pf(D)` (by induction). -/
@@ -2987,5 +2930,168 @@ private lemma pfPerm_K (m : ℕ) : pfPerm (K m) = (-1 : ℤ) ^ (m * (m - 1) / 2)
 private lemma pfaffian_K (m : ℕ) : pfaffian (m + m) (K m) = (-1 : ℤ) ^ (m * (m - 1) / 2) := by
   rw [pfaffian_eq_pfPerm]
   exact pfPerm_K m
+
+
+/-- 24. Example: for the `2m`-square antisymmetric `B` with `2 × 2` blocks
+`[[0, b_i], [-b_i, 0]]`, `pf(B) = (-1)^{m(m-1)/2} b_1 b_2 ⋯ b_m` and
+`det(B) = (pf(B))^2`.
+
+(The original statement omitted the sign; with `m = 2`, `b = ![2, 3]` one has
+`pf(B) = -6` while `b_1 b_2 = 6`.) -/
+private lemma block_entry₁₂ (m : ℕ) (b : Fin m → ℤ) (i j : Fin m) :
+    blockAntisymmetric m b (finSumFinEquiv (Sum.inl i)) (finSumFinEquiv (Sum.inr j)) =
+      if i = j then b i else 0 := by
+  have hmain : (fromBlocks (0 : Matrix (Fin m) (Fin m) ℤ) (Matrix.diagonal b) (-Matrix.diagonal b) 0)
+      (Sum.inl i) (Sum.inr j) = if i = j then b i else 0 := by
+    rw [Matrix.fromBlocks_apply₁₂, Matrix.diagonal_apply]
+  have h3 : blockAntisymmetric m b (finSumFinEquiv (Sum.inl i)) (finSumFinEquiv (Sum.inr j)) =
+      (fromBlocks (0 : Matrix (Fin m) (Fin m) ℤ) (Matrix.diagonal b) (-Matrix.diagonal b) 0)
+        (Sum.inl i) (Sum.inr j) := by
+    show (Matrix.reindex finSumFinEquiv finSumFinEquiv
+      (fromBlocks (0 : Matrix (Fin m) (Fin m) ℤ) (Matrix.diagonal b) (-Matrix.diagonal b) 0))
+      (finSumFinEquiv (Sum.inl i)) (finSumFinEquiv (Sum.inr j)) = _
+    simp only [Matrix.reindex_apply, Equiv.coe_fn_mk, Matrix.submatrix_apply, Equiv.symm_apply_apply]
+  rw [h3, hmain]
+
+private lemma block_entry₂₁ (m : ℕ) (b : Fin m → ℤ) (i j : Fin m) :
+    blockAntisymmetric m b (finSumFinEquiv (Sum.inr i)) (finSumFinEquiv (Sum.inl j)) =
+      -(if i = j then b i else 0) := by
+  have hmain : (fromBlocks (0 : Matrix (Fin m) (Fin m) ℤ) (Matrix.diagonal b) (-Matrix.diagonal b) 0)
+      (Sum.inr i) (Sum.inl j) = -(if i = j then b i else 0) := by
+    rw [Matrix.fromBlocks_apply₂₁, Matrix.neg_apply, Matrix.diagonal_apply]
+  have h3 : blockAntisymmetric m b (finSumFinEquiv (Sum.inr i)) (finSumFinEquiv (Sum.inl j)) =
+      (fromBlocks (0 : Matrix (Fin m) (Fin m) ℤ) (Matrix.diagonal b) (-Matrix.diagonal b) 0)
+        (Sum.inr i) (Sum.inl j) := by
+    show (Matrix.reindex finSumFinEquiv finSumFinEquiv
+      (fromBlocks (0 : Matrix (Fin m) (Fin m) ℤ) (Matrix.diagonal b) (-Matrix.diagonal b) 0))
+      (finSumFinEquiv (Sum.inr i)) (finSumFinEquiv (Sum.inl j)) = _
+    simp only [Matrix.reindex_apply, Equiv.coe_fn_mk, Matrix.submatrix_apply, Equiv.symm_apply_apply]
+  rw [h3, hmain]
+
+private lemma block_entry₁₁ (m : ℕ) (b : Fin m → ℤ) (i j : Fin m) :
+    blockAntisymmetric m b (finSumFinEquiv (Sum.inl i)) (finSumFinEquiv (Sum.inl j)) = 0 := by
+  show (Matrix.reindex finSumFinEquiv finSumFinEquiv
+    (fromBlocks (0 : Matrix (Fin m) (Fin m) ℤ) (Matrix.diagonal b) (-Matrix.diagonal b) 0))
+    (finSumFinEquiv (Sum.inl i)) (finSumFinEquiv (Sum.inl j)) = 0
+  simp only [Matrix.reindex_apply, Equiv.coe_fn_mk, Matrix.submatrix_apply, Equiv.symm_apply_apply]
+  rw [Matrix.fromBlocks_apply₁₁, Matrix.zero_apply]
+
+private lemma block_entry₂₂ (m : ℕ) (b : Fin m → ℤ) (i j : Fin m) :
+    blockAntisymmetric m b (finSumFinEquiv (Sum.inr i)) (finSumFinEquiv (Sum.inr j)) = 0 := by
+  show (Matrix.reindex finSumFinEquiv finSumFinEquiv
+    (fromBlocks (0 : Matrix (Fin m) (Fin m) ℤ) (Matrix.diagonal b) (-Matrix.diagonal b) 0))
+    (finSumFinEquiv (Sum.inr i)) (finSumFinEquiv (Sum.inr j)) = 0
+  simp only [Matrix.reindex_apply, Equiv.coe_fn_mk, Matrix.submatrix_apply, Equiv.symm_apply_apply]
+  rw [Matrix.fromBlocks_apply₂₂, Matrix.zero_apply]
+
+/-- Nonzero entries of `blockAntisymmetric m b` pair an `inl` with the
+corresponding `inr`. -/
+private lemma block_ne_zero {m : ℕ} {b : Fin m → ℤ} {x y : Fin (m + m)}
+    (h : blockAntisymmetric m b x y ≠ 0) :
+    (∃ a, x = finSumFinEquiv (Sum.inl a) ∧ y = finSumFinEquiv (Sum.inr a)) ∨
+    (∃ a, x = finSumFinEquiv (Sum.inr a) ∧ y = finSumFinEquiv (Sum.inl a)) := by
+  have h₁₂ : ∀ a c, blockAntisymmetric m b (finSumFinEquiv (Sum.inl a))
+      (finSumFinEquiv (Sum.inr c)) = (if a = c then b a else 0) := fun a c => block_entry₁₂ m b a c
+  have h₂₁ : ∀ a c, blockAntisymmetric m b (finSumFinEquiv (Sum.inr a))
+      (finSumFinEquiv (Sum.inl c)) = -(if a = c then b a else 0) := fun a c => block_entry₂₁ m b a c
+  have h₁₁ : ∀ a c, blockAntisymmetric m b (finSumFinEquiv (Sum.inl a))
+      (finSumFinEquiv (Sum.inl c)) = 0 := fun a c => block_entry₁₁ m b a c
+  have h₂₂ : ∀ a c, blockAntisymmetric m b (finSumFinEquiv (Sum.inr a))
+      (finSumFinEquiv (Sum.inr c)) = 0 := fun a c => block_entry₂₂ m b a c
+  obtain ⟨a | a, rfl⟩ := finSumFinEquiv.surjective x
+  · obtain ⟨c | c, rfl⟩ := finSumFinEquiv.surjective y
+    · exact absurd (h₁₁ a c) h
+    · by_cases hac : a = c
+      · exact Or.inl ⟨a, rfl, by rw [hac]⟩
+      · rw [h₁₂, if_neg hac] at h
+        exact absurd rfl h
+  · obtain ⟨c | c, rfl⟩ := finSumFinEquiv.surjective y
+    · by_cases hac : a = c
+      · exact Or.inr ⟨a, rfl, by rw [hac]⟩
+      · rw [h₂₁, if_neg hac] at h
+        exact absurd h (by simp)
+    · exact absurd (h₂₂ a c) h
+
+/-- Nonzero entries of `blockAntisymmetric m b` lie on the arcs of the
+matching `i ↔ i + m`. -/
+private lemma block_arc {m : ℕ} {b : Fin m → ℤ} {x y : Fin (m + m)}
+    (h : blockAntisymmetric m b x y ≠ 0) : y = PfM.matchPerm m x := by
+  rcases block_ne_zero h with ⟨a, rfl, rfl⟩ | ⟨a, rfl, rfl⟩
+  · rw [PfM.matchPerm_apply, PfM.mt_inl]
+  · rw [PfM.matchPerm_apply, PfM.mt_inr]
+
+/-- The product of the entries of `blockAntisymmetric m b` along the matching
+arcs is `∏ b`. -/
+private lemma prod_block_arcs (m : ℕ) (b : Fin m → ℤ) :
+    (∏ i ∈ Finset.univ.filter (fun i : Fin (m + m) => i < PfM.matchPerm m i),
+      blockAntisymmetric m b i (PfM.matchPerm m i)) = ∏ i : Fin m, b i := by
+  rw [left_arcs]
+  rw [Finset.prod_image (fun a _ c _ h => Sum.inl_injective (finSumFinEquiv.injective h))]
+  refine Finset.prod_congr rfl (fun i _ => ?_)
+  rw [PfM.matchPerm_apply, PfM.mt_inl, block_entry₁₂, if_pos rfl]
+
+/-- `pfPerm (blockAntisymmetric m b)` is the single surviving term of the
+matching involution. -/
+private lemma pfPerm_block (m : ℕ) (b : Fin m → ℤ) :
+    pfPerm (blockAntisymmetric m b) = (-1 : ℤ) ^ (m * (m - 1) / 2) * ∏ i : Fin m, b i := by
+  have h := pfPerm_eq_of_arc (matchFpf m) (blockAntisymmetric m b)
+    (fun i j _ hij => block_arc hij)
+  have hprod := prod_block_arcs m b
+  have hcn : Det.crossNum (matchFpf m).1 = m * (m - 1) / 2 := crossNum_matchPerm m
+  have hperm : (matchFpf m).1 = PfM.matchPerm m := rfl
+  rw [hperm] at hcn
+  rw [h, hperm, hprod, hcn]
+
+/-- Block determinant: `det [[0, D], [-D, 0]] = (det D)^2`. -/
+private lemma det_block_antisym (m : ℕ) (D : Matrix (Fin m) (Fin m) ℤ) :
+    (Matrix.fromBlocks (0 : Matrix (Fin m) (Fin m) ℤ) D (-D) 0).det = D.det * D.det := by
+  set X := Matrix.fromBlocks (0 : Matrix (Fin m) (Fin m) ℤ) D (-D) 0 with hX
+  set U := Matrix.fromBlocks (1 : Matrix (Fin m) (Fin m) ℤ) (0 : Matrix (Fin m) (Fin m) ℤ)
+    (1 : Matrix (Fin m) (Fin m) ℤ) (1 : Matrix (Fin m) (Fin m) ℤ) with hU
+  set Y := Matrix.fromBlocks D D (-D) 0 with hY
+  set Z := Matrix.fromBlocks D D (0 : Matrix (Fin m) (Fin m) ℤ) D with hZ
+  have hUd : U.det = 1 := by
+    rw [hU, Matrix.det_fromBlocks_zero₁₂ (A := (1 : Matrix (Fin m) (Fin m) ℤ))
+      (C := (1 : Matrix (Fin m) (Fin m) ℤ)) (D := (1 : Matrix (Fin m) (Fin m) ℤ)),
+      Matrix.det_one, one_mul]
+  have h1 : X * U = Y := by
+    rw [hX, hU, hY, Matrix.fromBlocks_multiply]
+    simp
+  have h2 : U * Y = Z := by
+    rw [hU, hY, hZ, Matrix.fromBlocks_multiply]
+    simp
+  have e1 : X.det = (X * U).det := by
+    rw [Matrix.det_mul, hUd, mul_one]
+  have e2 : (X * U).det = Y.det := by rw [h1]
+  have e3 : Y.det = (U * Y).det := by
+    rw [Matrix.det_mul, hUd, one_mul]
+  have e4 : (U * Y).det = Z.det := by rw [h2]
+  rw [e1, e2, e3, e4, hZ, Matrix.det_fromBlocks_zero₂₁]
+
+theorem pfaffian_blockAntisymmetric (m : ℕ) (b : Fin m → ℤ) :
+    pfaffian (m + m) (blockAntisymmetric m b) = (-1 : ℤ) ^ (m * (m - 1) / 2) * ∏ i : Fin m, b i ∧
+      det (m + m) (blockAntisymmetric m b) =
+        (pfaffian (m + m) (blockAntisymmetric m b)) ^ 2 := by
+  have hpf : pfaffian (m + m) (blockAntisymmetric m b) =
+      (-1 : ℤ) ^ (m * (m - 1) / 2) * ∏ i : Fin m, b i := by
+    rw [pfaffian_eq_pfPerm]
+    exact pfPerm_block m b
+  refine ⟨hpf, ?_⟩
+  rw [hpf]
+  have hdet : det (m + m) (blockAntisymmetric m b) = (∏ i : Fin m, b i) * (∏ i : Fin m, b i) := by
+    change detRec (m + m) (blockAntisymmetric m b) = _
+    rw [det_eq_mathlib]
+    show (Matrix.reindex finSumFinEquiv finSumFinEquiv
+      (Matrix.fromBlocks (0 : Matrix (Fin m) (Fin m) ℤ)
+        (Matrix.diagonal b) (-Matrix.diagonal b) 0)).det = _
+    rw [Matrix.det_reindex_self]
+    rw [det_block_antisym, Matrix.det_diagonal]
+  have hs : ((-1 : ℤ) ^ (m * (m - 1) / 2)) ^ 2 = 1 := by
+    rw [← pow_mul]
+    exact Even.neg_one_pow ⟨_, by ring⟩
+  have h2 : ((-1 : ℤ) ^ (m * (m - 1) / 2) * ∏ i : Fin m, b i) ^ 2 =
+      (∏ i : Fin m, b i) * (∏ i : Fin m, b i) := by
+    rw [pow_two, mul_mul_mul_comm, ← pow_two, hs, one_mul]
+  rw [hdet, ← h2, ← hpf]
 
 end Det
