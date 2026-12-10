@@ -2297,13 +2297,6 @@ private lemma multilinear_pfPerm (n : ℕ) (A B C : Matrix (Fin n) (Fin n) ℤ) 
     ring
 
 
-/-- 25. Example: for `A` an `n`-square and `D` a `t`-square antisymmetric
-matrix, `pf [[A, 0], [0, D]] = pf(A) pf(D)` (by induction). -/
-theorem pfaffian_blockDiagonalSum {n t : ℕ} (A : Matrix (Fin n) (Fin n) ℤ)
-    (D : Matrix (Fin t) (Fin t) ℤ) (hA : IsAntisymmetric n A)
-    (hD : IsAntisymmetric t D) :
-    pfaffian (n + t) (blockDiagonalSum A D) = pfaffian n A * pfaffian t D := by
-  sorry
 
 /-- 26. Example: for `S(A) = [[0, A], [-Aᵀ, 0]]` (`A` `m`-square), induction on
 `m` gives `pf(S(A)) = (-1)^{m(m-1)/2} det(A)`, and `det(S(A)) = (pf(S(A)))^2`. -/
@@ -3093,5 +3086,485 @@ theorem pfaffian_blockAntisymmetric (m : ℕ) (b : Fin m → ℤ) :
       (∏ i : Fin m, b i) * (∏ i : Fin m, b i) := by
     rw [pow_two, mul_mul_mul_comm, ← pow_two, hs, one_mul]
   rw [hdet, ← h2, ← hpf]
+
+
+private lemma finSum_val_inl {a b : ℕ} (i : Fin a) :
+    ((finSumFinEquiv (Sum.inl i) : Fin (a + b)) : ℕ) = (i : ℕ) := rfl
+
+
+private lemma finSum_val_inr {a b : ℕ} (i : Fin b) :
+    ((finSumFinEquiv (Sum.inr i) : Fin (a + b)) : ℕ) = a + (i : ℕ) := rfl
+
+
+private lemma permCongr_sumCongr_inl {a b : ℕ} (σ : Equiv.Perm (Fin a)) (τ : Equiv.Perm (Fin b))
+    (i : Fin a) :
+    (finSumFinEquiv.permCongr (σ.sumCongr τ)) (finSumFinEquiv (Sum.inl i)) =
+      finSumFinEquiv (Sum.inl (σ i)) := by
+  rw [Equiv.permCongr_apply, Equiv.symm_apply_apply, Equiv.Perm.sumCongr_apply, Sum.map_inl]
+
+
+private lemma permCongr_sumCongr_inr {a b : ℕ} (σ : Equiv.Perm (Fin a)) (τ : Equiv.Perm (Fin b))
+    (i : Fin b) :
+    (finSumFinEquiv.permCongr (σ.sumCongr τ)) (finSumFinEquiv (Sum.inr i)) =
+      finSumFinEquiv (Sum.inr (τ i)) := by
+  rw [Equiv.permCongr_apply, Equiv.symm_apply_apply, Equiv.Perm.sumCongr_apply, Sum.map_inr]
+
+
+private lemma inl_lt_inl {a b : ℕ} {x y : Fin a} :
+    ((finSumFinEquiv (Sum.inl x) : Fin (a + b))) < finSumFinEquiv (Sum.inl y) ↔ x < y := by
+  rw [Fin.lt_def, Fin.lt_def, finSum_val_inl, finSum_val_inl]
+
+
+private lemma inr_lt_inr {a b : ℕ} {x y : Fin b} :
+    ((finSumFinEquiv (Sum.inr x) : Fin (a + b))) < finSumFinEquiv (Sum.inr y) ↔ x < y := by
+  rw [Fin.lt_def, Fin.lt_def, finSum_val_inr, finSum_val_inr]
+  omega
+
+
+private lemma inl_lt_inr {a b : ℕ} (x : Fin a) (y : Fin b) :
+    ((finSumFinEquiv (Sum.inl x) : Fin (a + b))) < finSumFinEquiv (Sum.inr y) := by
+  rw [Fin.lt_def, finSum_val_inl, finSum_val_inr]
+  have := x.isLt
+  omega
+
+
+private lemma not_inr_lt_inl {a b : ℕ} (x : Fin b) (y : Fin a) :
+    ¬ ((finSumFinEquiv (Sum.inr x) : Fin (a + b))) < finSumFinEquiv (Sum.inl y) := by
+  rw [Fin.lt_def, finSum_val_inl, finSum_val_inr]
+  have := y.isLt
+  omega
+
+
+private lemma not_inl_eq_inr {a b : ℕ} (x : Fin a) (y : Fin b) :
+    ((finSumFinEquiv (Sum.inl x) : Fin (a + b))) ≠ finSumFinEquiv (Sum.inr y) :=
+  ne_of_lt (inl_lt_inr x y)
+
+
+private lemma not_inr_eq_inl {a b : ℕ} (x : Fin b) (y : Fin a) :
+    ((finSumFinEquiv (Sum.inr x) : Fin (a + b))) ≠ finSumFinEquiv (Sum.inl y) := by
+  intro h
+  have hv := congrArg Fin.val h
+  simp only [finSum_val_inl, finSum_val_inr] at hv
+  have := y.isLt
+  omega
+
+
+private lemma crossPairs_sumCongr {a b : ℕ} (σ : Equiv.Perm (Fin a)) (τ : Equiv.Perm (Fin b)) :
+    crossPairs (finSumFinEquiv.permCongr (σ.sumCongr τ)) =
+      (crossPairs σ).map ((Fin.castAddEmb b).prodMap (Fin.castAddEmb b)) ∪
+      (crossPairs τ).map ((Fin.natAddEmb a).prodMap (Fin.natAddEmb a)) := by
+  ext ⟨x, y⟩
+  obtain ⟨i | i, rfl⟩ := finSumFinEquiv.surjective x
+  · obtain ⟨j | j, rfl⟩ := finSumFinEquiv.surjective y
+    · -- inl, inl
+      have hmem := mem_crossPairs_iff (σ := σ) (p := (i, j))
+      rw [mem_crossPairs_iff, Finset.mem_union, Finset.mem_map, Finset.mem_map]
+      rw [permCongr_sumCongr_inl, permCongr_sumCongr_inl]
+      constructor
+      · intro h
+        rw [inl_lt_inl] at h
+        exact Or.inl ⟨(i, j), hmem.mpr h, rfl⟩
+      · rintro (⟨q, hq, hq'⟩ | ⟨q, hq, hq'⟩)
+        · obtain ⟨h1, h2⟩ := Prod.mk.injEq .. ▸ hq'
+          obtain rfl : q.1 = i := Sum.inl_injective (finSumFinEquiv.injective h1)
+          obtain rfl : q.2 = j := Sum.inl_injective (finSumFinEquiv.injective h2)
+          rw [inl_lt_inl]
+          exact hmem.mp hq
+        · obtain ⟨h1, h2⟩ := Prod.mk.injEq .. ▸ hq'
+          exact absurd h1 (by simpa using not_inr_eq_inl q.1 i)
+    · -- inl, inr
+      rw [mem_crossPairs_iff, Finset.mem_union, Finset.mem_map, Finset.mem_map]
+      rw [permCongr_sumCongr_inl, permCongr_sumCongr_inr]
+      constructor
+      · intro h
+        have h44 : ((finSumFinEquiv (Sum.inr j) : Fin (a + b))) <
+            ((finSumFinEquiv (Sum.inl (σ i)) : Fin (a + b))) := h.2.2.2.1
+        exact absurd h44 (not_inr_lt_inl j (σ i))
+      · rintro (⟨q, hq, hq'⟩ | ⟨q, hq, hq'⟩)
+        · obtain ⟨h1, h2⟩ := Prod.mk.injEq .. ▸ hq'
+          exact absurd h2 (by simpa using not_inl_eq_inr q.2 j)
+        · obtain ⟨h1, h2⟩ := Prod.mk.injEq .. ▸ hq'
+          exact absurd h1 (by simpa using not_inr_eq_inl q.1 i)
+  · obtain ⟨j | j, rfl⟩ := finSumFinEquiv.surjective y
+    · -- inr, inl
+      rw [mem_crossPairs_iff, Finset.mem_union, Finset.mem_map, Finset.mem_map]
+      rw [permCongr_sumCongr_inr, permCongr_sumCongr_inl]
+      constructor
+      · intro h
+        have h31 : ((finSumFinEquiv (Sum.inr i) : Fin (a + b))) <
+            ((finSumFinEquiv (Sum.inl j) : Fin (a + b))) := h.2.2.1
+        exact absurd h31 (not_inr_lt_inl i j)
+      · rintro (⟨q, hq, hq'⟩ | ⟨q, hq, hq'⟩)
+        · obtain ⟨h1, h2⟩ := Prod.mk.injEq .. ▸ hq'
+          exact absurd h1 (by simpa using not_inl_eq_inr q.1 i)
+        · obtain ⟨h1, h2⟩ := Prod.mk.injEq .. ▸ hq'
+          exact absurd h2 (by simpa using not_inr_eq_inl q.2 j)
+    · -- inr, inr
+      have hmem := mem_crossPairs_iff (σ := τ) (p := (i, j))
+      rw [mem_crossPairs_iff, Finset.mem_union, Finset.mem_map, Finset.mem_map]
+      rw [permCongr_sumCongr_inr, permCongr_sumCongr_inr]
+      constructor
+      · intro h
+        have h1 := h.1
+        have h2 := h.2.1
+        have h3 := h.2.2.1
+        have h4 := h.2.2.2.1
+        have h5 := h.2.2.2.2
+        rw [inr_lt_inr] at h1 h2 h3 h4 h5
+        exact Or.inr ⟨(i, j), hmem.mpr ⟨h1, h2, h3, h4, h5⟩, rfl⟩
+      · rintro (⟨q, hq, hq'⟩ | ⟨q, hq, hq'⟩)
+        · obtain ⟨h1, h2⟩ := Prod.mk.injEq .. ▸ hq'
+          exact absurd h1 (by simpa using not_inl_eq_inr q.1 i)
+        · obtain ⟨h1, h2⟩ := Prod.mk.injEq .. ▸ hq'
+          obtain rfl : q.1 = i := Sum.inr_injective (finSumFinEquiv.injective h1)
+          obtain rfl : q.2 = j := Sum.inr_injective (finSumFinEquiv.injective h2)
+          have hh := hmem.mp hq
+          simp only [inr_lt_inr] at hh ⊢
+          exact hh
+
+
+private lemma crossNum_sumCongr {a b : ℕ} (σ : Equiv.Perm (Fin a)) (τ : Equiv.Perm (Fin b)) :
+    crossNum (finSumFinEquiv.permCongr (σ.sumCongr τ)) = crossNum σ + crossNum τ := by
+  rw [crossNum_eq_card, crossNum_eq_card, crossNum_eq_card, crossPairs_sumCongr]
+  rw [Finset.card_union_of_disjoint]
+  · rw [Finset.card_map, Finset.card_map]
+  · rw [Finset.disjoint_left]
+    intro p hp1 hp2
+    rw [Finset.mem_map] at hp1 hp2
+    obtain ⟨q1, -, hq1⟩ := hp1
+    obtain ⟨q2, -, hq2⟩ := hp2
+    have h : ((Fin.castAddEmb b).prodMap (Fin.castAddEmb b)) q1 =
+        ((Fin.natAddEmb a).prodMap (Fin.natAddEmb a)) q2 := hq1.trans hq2.symm
+    exact not_inl_eq_inr q1.1 q2.1 (congrArg Prod.fst h)
+
+
+/-- Build a matching on `Fin (n+t)` from matchings on the two blocks. -/
+
+private noncomputable def mk {n t : ℕ} (p : FpfInvol n × FpfInvol t) : FpfInvol (n + t) :=
+  ⟨finSumFinEquiv.permCongr (p.1.1.sumCongr p.2.1),
+    ⟨fun i => by
+      have hM : ∀ z : Fin n ⊕ Fin t, (p.1.1.sumCongr p.2.1)
+          ((p.1.1.sumCongr p.2.1) z) = z := by
+        intro z
+        rw [Equiv.Perm.sumCongr_apply, Equiv.Perm.sumCongr_apply]
+        rcases z with x | y
+        · rw [Sum.map_inl, Sum.map_inl, p.1.2.1 x]
+        · rw [Sum.map_inr, Sum.map_inr, p.2.2.1 y]
+      rw [Equiv.permCongr_apply, Equiv.permCongr_apply]
+      rw [show finSumFinEquiv.symm (finSumFinEquiv ((p.1.1.sumCongr p.2.1)
+        (finSumFinEquiv.symm i))) = (p.1.1.sumCongr p.2.1) (finSumFinEquiv.symm i) from
+        Equiv.symm_apply_apply _ _]
+      rw [hM, Equiv.apply_symm_apply],
+    fun i => by
+      intro h
+      rw [Equiv.permCongr_apply] at h
+      have h2 : (p.1.1.sumCongr p.2.1) (finSumFinEquiv.symm i) = finSumFinEquiv.symm i :=
+        finSumFinEquiv.injective (by rw [h]; exact (Equiv.apply_symm_apply _ _).symm)
+      rcases hz : finSumFinEquiv.symm i with x | y
+      · rw [hz, Equiv.Perm.sumCongr_apply, Sum.map_inl] at h2
+        exact p.1.2.2 x (Sum.inl_injective h2)
+      · rw [hz, Equiv.Perm.sumCongr_apply, Sum.map_inr] at h2
+        exact p.2.2.2 y (Sum.inr_injective h2)⟩⟩
+
+
+private lemma mk_apply_inl {n t : ℕ} (p : FpfInvol n × FpfInvol t) (i : Fin n) :
+    (mk p).1 (finSumFinEquiv (Sum.inl i)) = finSumFinEquiv (Sum.inl (p.1.1 i)) :=
+  permCongr_sumCongr_inl p.1.1 p.2.1 i
+
+
+private lemma mk_apply_inr {n t : ℕ} (p : FpfInvol n × FpfInvol t) (i : Fin t) :
+    (mk p).1 (finSumFinEquiv (Sum.inr i)) = finSumFinEquiv (Sum.inr (p.2.1 i)) :=
+  permCongr_sumCongr_inr p.1.1 p.2.1 i
+
+
+private lemma mk_injective {n t : ℕ} : Function.Injective (mk (n := n) (t := t)) := by
+  intro p q h
+  have h' : finSumFinEquiv.permCongr (p.1.1.sumCongr p.2.1) =
+      finSumFinEquiv.permCongr (q.1.1.sumCongr q.2.1) := congrArg Subtype.val h
+  have h1 : p.1.1.sumCongr p.2.1 = q.1.1.sumCongr q.2.1 :=
+    finSumFinEquiv.permCongr.injective h'
+  have h2 : (p.1.1, p.2.1) = (q.1.1, q.2.1) := Equiv.Perm.sumCongrHom_injective h1
+  exact Prod.ext (Subtype.ext (congrArg Prod.fst h2)) (Subtype.ext (congrArg Prod.snd h2))
+
+
+private lemma exists_mk_of_preserving {n t : ℕ} (σ : FpfInvol (n + t))
+    (h : ∀ i : Fin n, (finSumFinEquiv.symm (σ.1 (finSumFinEquiv (Sum.inl i)))).isLeft) :
+    ∃ p, mk p = σ := by
+  have hinl : ∀ i : Fin n, ∃ y : Fin n, σ.1 (finSumFinEquiv (Sum.inl i)) = finSumFinEquiv (Sum.inl y) := by
+    intro i
+    obtain ⟨y, hy⟩ := Sum.isLeft_iff.mp (h i)
+    have hy' : finSumFinEquiv.symm (σ.1 (finSumFinEquiv (Sum.inl i))) = Sum.inl y := hy
+    exact ⟨y, by rw [← Equiv.apply_symm_apply finSumFinEquiv (σ.1 (finSumFinEquiv (Sum.inl i))), hy']⟩
+  choose f hf using hinl
+  have hinr : ∀ i : Fin t, ∃ y : Fin t, σ.1 (finSumFinEquiv (Sum.inr i)) = finSumFinEquiv (Sum.inr y) := by
+    intro i
+    obtain ⟨w, hw⟩ : ∃ w : Fin n ⊕ Fin t, (finSumFinEquiv (m := n) (n := t)) w =
+      σ.1 (finSumFinEquiv (m := n) (n := t) (Sum.inr i)) :=
+      finSumFinEquiv.surjective (σ.1 (finSumFinEquiv (m := n) (n := t) (Sum.inr i)))
+    rcases w with y | y
+    · exfalso
+      have hinv := σ.2.1 (finSumFinEquiv (m := n) (n := t) (Sum.inr i))
+      rw [← hw] at hinv
+      have h2 := h y
+      have h2' : ((finSumFinEquiv (m := n) (n := t)).symm
+          (finSumFinEquiv (m := n) (n := t) (Sum.inr i))).isLeft = true := by
+        rw [← hinv]
+        exact h2
+      rw [Equiv.symm_apply_apply] at h2'
+      exact absurd h2' (by simp)
+    · exact ⟨y, by rw [← hw]⟩
+  choose g hg using hinr
+  have hf_invol : ∀ i, f (f i) = i := by
+    intro i
+    have h1 : σ.1 (σ.1 (finSumFinEquiv (Sum.inl i))) = finSumFinEquiv (Sum.inl i) := σ.2.1 _
+    rw [hf, hf] at h1
+    exact Sum.inl_injective (finSumFinEquiv.injective h1)
+  have hf_ne : ∀ i, f i ≠ i := by
+    intro i hii
+    exact σ.2.2 (finSumFinEquiv (Sum.inl i)) (by rw [hf, hii])
+  have hg_invol : ∀ i, g (g i) = i := by
+    intro i
+    have h1 : σ.1 (σ.1 (finSumFinEquiv (Sum.inr i))) = finSumFinEquiv (Sum.inr i) := σ.2.1 _
+    rw [hg, hg] at h1
+    exact Sum.inr_injective (finSumFinEquiv.injective h1)
+  have hg_ne : ∀ i, g i ≠ i := by
+    intro i hii
+    exact σ.2.2 (finSumFinEquiv (Sum.inr i)) (by rw [hg, hii])
+  refine ⟨(⟨⟨f, f, hf_invol, hf_invol⟩, hf_invol, hf_ne⟩,
+    ⟨⟨g, g, hg_invol, hg_invol⟩, hg_invol, hg_ne⟩), ?_⟩
+  apply Subtype.ext
+  apply Equiv.ext
+  intro x
+  obtain ⟨w, rfl⟩ := finSumFinEquiv.surjective x
+  rcases w with i | i
+  · show (finSumFinEquiv.permCongr ((⟨f, f, hf_invol, hf_invol⟩ : Equiv.Perm (Fin n)).sumCongr
+      ⟨g, g, hg_invol, hg_invol⟩)) (finSumFinEquiv (Sum.inl i)) = σ.1 (finSumFinEquiv (Sum.inl i))
+    rw [permCongr_sumCongr_inl]
+    exact (hf i).symm
+  · show (finSumFinEquiv.permCongr ((⟨f, f, hf_invol, hf_invol⟩ : Equiv.Perm (Fin n)).sumCongr
+      ⟨g, g, hg_invol, hg_invol⟩)) (finSumFinEquiv (Sum.inr i)) = σ.1 (finSumFinEquiv (Sum.inr i))
+    rw [permCongr_sumCongr_inr]
+    exact (hg i).symm
+
+/-- The `inl` block of a matching is preserved iff the matching is `mk p`. -/
+
+private lemma blockPreserving_iff {n t : ℕ} (σ : FpfInvol (n + t)) :
+    (∀ i : Fin n, (finSumFinEquiv.symm (σ.1 (finSumFinEquiv (Sum.inl i)))).isLeft) ↔
+      ∃ p, mk p = σ :=
+  ⟨fun h => exists_mk_of_preserving σ h, by
+    rintro ⟨p, rfl⟩ i
+    have h : ((mk p).1 (finSumFinEquiv (Sum.inl i))) = finSumFinEquiv (Sum.inl ((p.1.1) i)) :=
+      mk_apply_inl p i
+    rw [h]
+    have h2 := Equiv.symm_apply_apply (finSumFinEquiv (m := n) (n := t)) (Sum.inl ((p.1.1) i))
+    rw [h2]
+    exact Sum.isLeft_inl⟩
+
+/-- If `σ` pairs some `inl` with an `inr`, the arc product vanishes. -/
+
+private lemma prod_eq_zero_of_not_preserving {n t : ℕ} (A : Matrix (Fin n) (Fin n) ℤ)
+    (D : Matrix (Fin t) (Fin t) ℤ) (σ : FpfInvol (n + t))
+    (h : ¬ ∀ i : Fin n, (finSumFinEquiv.symm (σ.1 (finSumFinEquiv (Sum.inl i)))).isLeft) :
+    (∏ i ∈ Finset.univ.filter (fun i : Fin (n + t) => i < σ.1 i),
+      blockDiagonalSum A D i (σ.1 i)) = 0 := by
+  have e12 : ∀ a : Fin n, ∀ c : Fin t,
+      blockDiagonalSum A D (finSumFinEquiv (Sum.inl a)) (finSumFinEquiv (Sum.inr c)) = 0 := by
+    intro a c
+    show (Matrix.reindex finSumFinEquiv finSumFinEquiv (Matrix.fromBlocks A 0 0 D))
+      (finSumFinEquiv (Sum.inl a)) (finSumFinEquiv (Sum.inr c)) = 0
+    simp only [Matrix.reindex_apply, Equiv.coe_fn_mk, Matrix.submatrix_apply, Equiv.symm_apply_apply]
+    rw [Matrix.fromBlocks_apply₁₂, Matrix.zero_apply]
+  have e21 : ∀ a : Fin n, ∀ c : Fin t,
+      blockDiagonalSum A D (finSumFinEquiv (Sum.inr c)) (finSumFinEquiv (Sum.inl a)) = 0 := by
+    intro a c
+    show (Matrix.reindex finSumFinEquiv finSumFinEquiv (Matrix.fromBlocks A 0 0 D))
+      (finSumFinEquiv (Sum.inr c)) (finSumFinEquiv (Sum.inl a)) = 0
+    simp only [Matrix.reindex_apply, Equiv.coe_fn_mk, Matrix.submatrix_apply, Equiv.symm_apply_apply]
+    rw [Matrix.fromBlocks_apply₂₁, Matrix.zero_apply]
+  push_neg at h
+  obtain ⟨i, hi⟩ := h
+  rcases hz : finSumFinEquiv.symm (σ.1 (finSumFinEquiv (Sum.inl i))) with y | y
+  · rw [hz] at hi
+    exact absurd rfl hi
+  · set a := finSumFinEquiv (Sum.inl i) with ha
+    set b := finSumFinEquiv (Sum.inr y) with hb
+    have hab : σ.1 a = b := by
+      nth_rewrite 1 [← Equiv.apply_symm_apply finSumFinEquiv (σ.1 (finSumFinEquiv (Sum.inl i)))]
+      rw [hb, ← ha, hz]
+    have hne : a ≠ b := by
+      rw [ha, hb]
+      intro h'
+      have hv : ((Fin.castAdd t i : Fin (n + t)) : ℕ) = ((Fin.natAdd n y : Fin (n + t)) : ℕ) :=
+        congrArg Fin.val h'
+      simp only [Fin.coe_castAdd, Fin.coe_natAdd] at hv
+      have := i.isLt
+      omega
+    have hentry : blockDiagonalSum A D a b = 0 ∧ blockDiagonalSum A D b a = 0 := by
+      rw [ha, hb]
+      exact ⟨e12 i y, e21 i y⟩
+    rcases lt_or_gt_of_ne hne with hlt | hlt
+    · exact Finset.prod_eq_zero (Finset.mem_filter.mpr ⟨Finset.mem_univ _, by rw [hab]; exact hlt⟩)
+        (by rw [hab]; exact hentry.1)
+    · have hmem : b ∈ Finset.univ.filter (fun i : Fin (n + t) => i < σ.1 i) := by
+        rw [Finset.mem_filter]
+        refine ⟨Finset.mem_univ _, ?_⟩
+        rw [show σ.1 b = a from by rw [← hab, σ.2.1 a]]
+        exact hlt
+      have hz0 : blockDiagonalSum A D b (σ.1 b) = 0 := by
+        rw [show σ.1 b = a from by rw [← hab, σ.2.1 a]]
+        exact hentry.2
+      exact Finset.prod_eq_zero hmem hz0
+
+
+/-- The block-preserving matchings are the matchings built from the two blocks. -/
+private abbrev PresFpf (n t : ℕ) :=
+  {σ : FpfInvol (n + t) // (∀ i : Fin n,
+    (finSumFinEquiv.symm (σ.1 (finSumFinEquiv (Sum.inl i)))).isLeft)}
+
+private noncomputable def blockEquiv {n t : ℕ} :
+    (FpfInvol n × FpfInvol t) ≃ PresFpf n t :=
+  Equiv.ofBijective
+    (fun p => (⟨mk p, blockPreserving_iff (mk p) |>.mpr ⟨p, rfl⟩⟩ : PresFpf n t))
+    ⟨fun p q h => mk_injective (congrArg Subtype.val h), fun σ => by
+      obtain ⟨p, hp⟩ := (blockPreserving_iff σ.1).mp σ.2
+      exact ⟨p, Subtype.ext hp⟩⟩
+
+private lemma upper_arcs_sumCongr {a b : ℕ} (σ : Equiv.Perm (Fin a)) (τ : Equiv.Perm (Fin b)) :
+    (Finset.univ.filter (fun i : Fin (a + b) => i < (finSumFinEquiv.permCongr (σ.sumCongr τ)) i)) =
+      (Finset.univ.filter (fun i : Fin a => i < σ i)).map (Fin.castAddEmb b) ∪
+      (Finset.univ.filter (fun i : Fin b => i < τ i)).map (Fin.natAddEmb a) := by
+  ext x
+  simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_union, Finset.mem_map]
+  obtain ⟨i | i, rfl⟩ := finSumFinEquiv.surjective x
+  · rw [permCongr_sumCongr_inl, Fin.lt_def, finSum_val_inl, finSum_val_inl]
+    constructor
+    · intro h
+      left
+      exact ⟨i, h, rfl⟩
+    · rintro (⟨j, hj, hj'⟩ | ⟨j, hj, hj'⟩)
+      · have hji : j = i := by simpa using hj'
+        rw [← hji]
+        exact hj
+      · have hv : (Fin.natAdd a j : ℕ) = (Fin.castAdd b i : ℕ) := congrArg Fin.val hj'
+        simp only [Fin.coe_natAdd, Fin.coe_castAdd] at hv
+        have := i.isLt
+        omega
+  · rw [permCongr_sumCongr_inr, Fin.lt_def, finSum_val_inr, finSum_val_inr]
+    constructor
+    · intro h
+      right
+      exact ⟨i, by simpa using h, rfl⟩
+    · rintro (⟨j, hj, hj'⟩ | ⟨j, hj, hj'⟩)
+      · have hv : (Fin.castAdd b j : ℕ) = (Fin.natAdd a i : ℕ) := congrArg Fin.val hj'
+        simp only [Fin.coe_natAdd, Fin.coe_castAdd] at hv
+        have := j.isLt
+        omega
+      · have hji : j = i := by simpa using hj'
+        subst hji
+        exact (Fin.natAdd_lt_natAdd_iff a).mpr hj
+
+private lemma disjoint_block_maps (a b : ℕ) (sA : Finset (Fin a)) (sD : Finset (Fin b)) :
+    Disjoint (sA.map (Fin.castAddEmb b)) (sD.map (Fin.natAddEmb a)) := by
+  rw [Finset.disjoint_left]
+  intro x hx hy
+  rw [Finset.mem_map] at hx hy
+  obtain ⟨i, -, hi⟩ := hx
+  obtain ⟨j, -, hj⟩ := hy
+  have h : ((Fin.castAddEmb b) i) = ((Fin.natAddEmb a) j) := hi.trans hj.symm
+  have hv : ((Fin.castAddEmb b) i : ℕ) = ((Fin.natAddEmb a) j : ℕ) := congrArg Fin.val h
+  have h1 : (((Fin.castAddEmb b) i : Fin (a + b)) : ℕ) = (i : ℕ) := rfl
+  have h2 : (((Fin.natAddEmb a) j : Fin (a + b)) : ℕ) = a + (j : ℕ) := rfl
+  have hi : (i : ℕ) < a := i.isLt
+  have hj : (j : ℕ) < b := j.isLt
+  omega
+
+private lemma prod_block_arcs_sumCongr {a b : ℕ} (A : Matrix (Fin a) (Fin a) ℤ)
+    (D : Matrix (Fin b) (Fin b) ℤ) (σ : Equiv.Perm (Fin a)) (τ : Equiv.Perm (Fin b)) :
+    (∏ i ∈ Finset.univ.filter (fun i : Fin (a + b) => i < (finSumFinEquiv.permCongr (σ.sumCongr τ)) i),
+      blockDiagonalSum A D i ((finSumFinEquiv.permCongr (σ.sumCongr τ)) i)) =
+    (∏ i ∈ Finset.univ.filter (fun i : Fin a => i < σ i), A i (σ i)) *
+    (∏ i ∈ Finset.univ.filter (fun i : Fin b => i < τ i), D i (τ i)) := by
+  have e11 : ∀ (x1 x2 : Fin a),
+      blockDiagonalSum A D (finSumFinEquiv (Sum.inl x1)) (finSumFinEquiv (Sum.inl x2)) = A x1 x2 := by
+    intro x1 x2
+    show (Matrix.reindex finSumFinEquiv finSumFinEquiv (Matrix.fromBlocks A 0 0 D))
+      (finSumFinEquiv (Sum.inl x1)) (finSumFinEquiv (Sum.inl x2)) = A x1 x2
+    simp only [Matrix.reindex_apply, Equiv.coe_fn_mk, Matrix.submatrix_apply, Equiv.symm_apply_apply]
+    rw [Matrix.fromBlocks_apply₁₁]
+  have e22 : ∀ (x1 x2 : Fin b),
+      blockDiagonalSum A D (finSumFinEquiv (Sum.inr x1)) (finSumFinEquiv (Sum.inr x2)) = D x1 x2 := by
+    intro x1 x2
+    show (Matrix.reindex finSumFinEquiv finSumFinEquiv (Matrix.fromBlocks A 0 0 D))
+      (finSumFinEquiv (Sum.inr x1)) (finSumFinEquiv (Sum.inr x2)) = D x1 x2
+    simp only [Matrix.reindex_apply, Equiv.coe_fn_mk, Matrix.submatrix_apply, Equiv.symm_apply_apply]
+    rw [Matrix.fromBlocks_apply₂₂]
+  rw [upper_arcs_sumCongr]
+  rw [Finset.prod_union (disjoint_block_maps a b _ _)]
+  rw [Finset.prod_map, Finset.prod_map]
+  congr 1
+  · refine Finset.prod_congr rfl (fun i _ => ?_)
+    have h1 : (Fin.castAddEmb b) i = finSumFinEquiv (Sum.inl i) := rfl
+    rw [h1, permCongr_sumCongr_inl]
+    exact e11 i (σ i)
+  · refine Finset.prod_congr rfl (fun i _ => ?_)
+    have h1 : (Fin.natAddEmb a) i = finSumFinEquiv (Sum.inr i) := rfl
+    rw [h1, permCongr_sumCongr_inr]
+    exact e22 i (τ i)
+
+private lemma pfPerm_blockDiagonal {n t : ℕ} (A : Matrix (Fin n) (Fin n) ℤ)
+    (D : Matrix (Fin t) (Fin t) ℤ) :
+    pfPerm (blockDiagonalSum A D) = pfPerm A * pfPerm D := by
+  have hterm : ∀ σ : FpfInvol (n + t),
+      (-1 : ℤ) ^ crossNum σ.1 * ∏ i ∈ Finset.univ.filter (fun i : Fin (n + t) => i < σ.1 i),
+        blockDiagonalSum A D i (σ.1 i) =
+      if (∀ i : Fin n, (finSumFinEquiv.symm (σ.1 (finSumFinEquiv (Sum.inl i)))).isLeft) then
+        (-1 : ℤ) ^ crossNum σ.1 * ∏ i ∈ Finset.univ.filter (fun i : Fin (n + t) => i < σ.1 i),
+          blockDiagonalSum A D i (σ.1 i)
+      else 0 := by
+    intro σ
+    by_cases h : ∀ i : Fin n, (finSumFinEquiv.symm (σ.1 (finSumFinEquiv (Sum.inl i)))).isLeft
+    · rw [if_pos h]
+    · rw [if_neg h, prod_eq_zero_of_not_preserving A D σ h, mul_zero]
+  rw [pfPerm, pfPerm, pfPerm, Finset.sum_congr rfl (fun σ _ => hterm σ)]
+  rw [← Finset.sum_filter]
+  have hmem : ∀ σ : FpfInvol (n + t), σ ∈ Finset.univ.filter (fun σ : FpfInvol (n + t) =>
+      ∀ i : Fin n, (finSumFinEquiv.symm (σ.1 (finSumFinEquiv (Sum.inl i)))).isLeft) ↔
+      ∀ i : Fin n, (finSumFinEquiv.symm (σ.1 (finSumFinEquiv (Sum.inl i)))).isLeft :=
+    fun σ => by rw [Finset.mem_filter]; exact ⟨fun h => h.2, fun h => ⟨Finset.mem_univ _, h⟩⟩
+  rw [Finset.sum_bij (fun σ hσ => blockEquiv.symm ⟨σ, hmem σ |>.mp hσ⟩)
+    (fun σ _ => Finset.mem_univ _)
+    (fun σ1 h1 σ2 h2 heq => by
+      have e1 : (⟨σ1, hmem σ1 |>.mp h1⟩ : PresFpf n t) = ⟨σ2, hmem σ2 |>.mp h2⟩ :=
+        blockEquiv.symm.injective heq
+      exact congrArg Subtype.val e1)
+    (fun p _ => ⟨(blockEquiv p).1, by
+        rw [Finset.mem_filter]
+        exact ⟨Finset.mem_univ _, (blockEquiv p).2⟩, ?_⟩)
+    (fun σ hσ => ?_)]
+  · have h2 : ∀ p : FpfInvol n × FpfInvol t,
+        (-1 : ℤ) ^ crossNum (mk p).1 * ∏ i ∈ Finset.univ.filter (fun i : Fin (n + t) => i < (mk p).1 i),
+          blockDiagonalSum A D i ((mk p).1 i) =
+        ((-1 : ℤ) ^ crossNum p.1.1 * ∏ i ∈ Finset.univ.filter (fun i : Fin n => i < p.1.1 i),
+          A i (p.1.1 i)) *
+        ((-1 : ℤ) ^ crossNum p.2.1 * ∏ i ∈ Finset.univ.filter (fun i : Fin t => i < p.2.1 i),
+          D i (p.2.1 i)) := by
+      intro p
+      show (-1 : ℤ) ^ crossNum (finSumFinEquiv.permCongr (p.1.1.sumCongr p.2.1)) *
+          ∏ i ∈ Finset.univ.filter (fun i : Fin (n + t) =>
+            i < (finSumFinEquiv.permCongr (p.1.1.sumCongr p.2.1)) i),
+            blockDiagonalSum A D i ((finSumFinEquiv.permCongr (p.1.1.sumCongr p.2.1)) i) = _
+      rw [prod_block_arcs_sumCongr A D p.1.1 p.2.1]
+      rw [crossNum_sumCongr p.1.1 p.2.1, pow_add]
+      ring
+    rw [Finset.sum_congr rfl (fun p _ => h2 p)]
+    rw [Fintype.sum_prod_type]
+    rw [Finset.sum_mul_sum]
+  · show blockEquiv.symm (blockEquiv p) = p
+    rw [Equiv.symm_apply_apply]
+  · have h2 : (blockEquiv (blockEquiv.symm ⟨σ, hmem σ |>.mp hσ⟩)).1 = σ :=
+      congrArg Subtype.val (Equiv.apply_symm_apply blockEquiv ⟨σ, hmem σ |>.mp hσ⟩)
+    have h3 : (mk (blockEquiv.symm ⟨σ, hmem σ |>.mp hσ⟩) : FpfInvol (n + t)) =
+        (blockEquiv (blockEquiv.symm ⟨σ, hmem σ |>.mp hσ⟩)).1 := rfl
+    rw [h3, h2]
 
 end Det
