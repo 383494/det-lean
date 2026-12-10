@@ -235,10 +235,420 @@ theorem det_scalar_mul_add (n : ℕ) (A B : Matrix (Fin n) (Fin n) ℤ) :
     rw [Nat.sub_self, hPdef, Polynomial.coeff_det_X_add_C_zero]
     exact (det_eq_mathlib n B).symm
 
+variable {R : Type*} [CommRing R]
+
+lemma compl_iff {n : ℕ} (S : Finset (Fin n)) (σ : Equiv.Perm (Fin n)) (hfix : ∀ i ∈ S, σ i = i)
+    (x : Fin n) : (σ x ∈ Sᶜ ↔ x ∈ Sᶜ) := by
+  rw [Finset.mem_compl, Finset.mem_compl]
+  have hiff : (x ∈ S ↔ σ x ∈ S) := by
+    constructor
+    · intro hy
+      have h2 : σ x = x := hfix x hy
+      rw [h2]
+      exact hy
+    · intro hy
+      have h2 : σ x = x := σ.injective (hfix (σ x) hy)
+      rwa [h2] at hy
+  exact hiff.symm.not
+
+lemma sign_subtypePerm_eq {n : ℕ} (S : Finset (Fin n)) (σ : Equiv.Perm (Fin n))
+    (hfix : ∀ i ∈ S, σ i = i) :
+    Equiv.Perm.sign (σ.subtypePerm (compl_iff S σ hfix)) = Equiv.Perm.sign σ := by
+  have h := @Equiv.Perm.sign_subtypePerm (Fin n) _ _ σ (fun x => x ∈ Sᶜ) _
+    (compl_iff S σ hfix)
+    (fun x hx => by
+      have : x ∉ S := fun h => hx (hfix x h)
+      simpa using this)
+  have hi : @Subtype.fintype (Fin n) (fun x => x ∈ Sᶜ) (fun x => Finset.decidableMem x Sᶜ)
+      (Fin.fintype n) = Finset.Subtype.fintype Sᶜ := Subsingleton.elim _ _
+  exact hi ▸ h
+
+/-- The determinant of the complementary principal minor as a sum over its
+permutations, with the `-1` signs pulled out. -/
+lemma det_compl_eq_sum {n : ℕ} (M : Matrix (Fin n) (Fin n) R) (S : Finset (Fin n)) :
+    ((-1) ^ (n - S.card) * (M.submatrix
+        (Sᶜ.orderEmbOfFin (by rw [Finset.card_compl, Fintype.card_fin]))
+        (Sᶜ.orderEmbOfFin (by rw [Finset.card_compl, Fintype.card_fin]))).det)
+      = ∑ τ : Equiv.Perm {i // i ∈ Sᶜ},
+          ((Equiv.Perm.sign τ : ℤˣ) : R) * ∏ i : {i // i ∈ Sᶜ}, (-M (τ i) i) := by
+  have hcard : Sᶜ.card = n - S.card := by
+    rw [Finset.card_compl, Fintype.card_fin]
+  set e : Fin (n - S.card) ≃ {i // i ∈ Sᶜ} := (Sᶜ.orderIsoOfFin hcard).toEquiv with he
+  have hsub : (M.submatrix
+        (Sᶜ.orderEmbOfFin (by rw [Finset.card_compl, Fintype.card_fin]))
+        (Sᶜ.orderEmbOfFin (by rw [Finset.card_compl, Fintype.card_fin])))
+      = (Matrix.of (fun (i j : {i // i ∈ Sᶜ}) => M i j)).submatrix e e := by
+    funext a b
+    rw [Matrix.submatrix_apply, Matrix.submatrix_apply]
+    show M ((Sᶜ.orderEmbOfFin _) a) ((Sᶜ.orderEmbOfFin _) b) = M ((e a).1) ((e b).1)
+    have ha : ((Sᶜ.orderEmbOfFin (by rw [Finset.card_compl, Fintype.card_fin])) a : Fin n)
+        = ((e a).1) := congrArg Subtype.val (by show Sᶜ.orderIsoOfFin _ a = e a; rfl)
+    have hb : ((Sᶜ.orderEmbOfFin (by rw [Finset.card_compl, Fintype.card_fin])) b : Fin n)
+        = ((e b).1) := congrArg Subtype.val (by show Sᶜ.orderIsoOfFin _ b = e b; rfl)
+    rw [ha, hb]
+  rw [hsub, Matrix.det_submatrix_equiv_self e, Matrix.det_apply']
+  have hcast : (-1 : R) ^ (n - S.card) = (-1) ^ Sᶜ.card := by rw [hcard]
+  have hprod : ∀ τ : Equiv.Perm {i // i ∈ Sᶜ},
+      (∏ i : {i // i ∈ Sᶜ}, (-M (τ i) i))
+        = (-1) ^ Sᶜ.card * ∏ i : {i // i ∈ Sᶜ}, M (τ i) i := by
+    intro τ
+    rw [show (fun i : {i // i ∈ Sᶜ} => -M (τ i) i) = (fun i => (-1) * M (τ i) i) from by
+      funext i; ring]
+    rw [Finset.prod_mul_distrib, Finset.prod_const, Finset.card_univ, Fintype.card_coe]
+  rw [hcast, Finset.mul_sum]
+  apply Finset.sum_congr rfl
+  intro τ _
+  rw [hprod τ]
+  have hM : (∏ i : {i // i ∈ Sᶜ}, Matrix.of (fun (i j : {i // i ∈ Sᶜ}) => M i j) (τ i) i)
+      = ∏ i : {i // i ∈ Sᶜ}, M (τ i) i := rfl
+  rw [hM, ← mul_assoc, mul_comm ((-1 : R) ^ Sᶜ.card) _, mul_assoc]
+
+/-- Reindexing the fiber over the fixed set by permutations of the complement. -/
+lemma reindex_fiber {n : ℕ} (M : Matrix (Fin n) (Fin n) R) (S : Finset (Fin n)) :
+    (∑ σ : {σ : Equiv.Perm (Fin n) // ∀ i ∈ S, σ i = i},
+        ((Equiv.Perm.sign σ.1 : ℤˣ) : R) * ∏ i : {i // i ∈ Sᶜ}, (-M (σ.1 i.1) i.1))
+      = ∑ τ : Equiv.Perm {i // i ∈ Sᶜ},
+          ((Equiv.Perm.sign τ : ℤˣ) : R) * ∏ i : {i // i ∈ Sᶜ}, (-M (τ i) i) := by
+  apply Finset.sum_bij (fun σ _ => σ.1.subtypePerm (compl_iff S σ.1 σ.2))
+  · intro σ _
+    exact Finset.mem_univ _
+  · intro a _ b _ hab
+    apply Subtype.ext
+    have hv := congrArg (fun p : Equiv.Perm {i // i ∈ Sᶜ} => fun i : {i // i ∈ Sᶜ} => (p i).1) hab
+    apply Equiv.ext
+    intro i
+    by_cases hi : i ∈ Sᶜ
+    · have h1 := congrFun hv ⟨i, hi⟩
+      simpa [Equiv.Perm.subtypePerm_apply] using h1
+    · rw [show a.1 i = i from a.2 i (by simpa using hi),
+        show b.1 i = i from b.2 i (by simpa using hi)]
+  · intro b _
+    set s : {σ : Equiv.Perm (Fin n) // ∀ i ∈ S, σ i = i} := ⟨b.subtypeCongr 1, fun i hi => by
+      have h := Equiv.Perm.subtypeCongr.right_apply b (1 : Equiv.Perm {a // ¬ a ∈ Sᶜ})
+        (a := i) (show ¬ (i ∈ Sᶜ) from by simpa using hi)
+      rw [h]
+      rfl⟩
+    refine ⟨s, Finset.mem_univ _, ?_⟩
+    apply Equiv.ext
+    intro i
+    apply Subtype.ext
+    have h1 : ((s.1.subtypePerm (compl_iff S s.1 s.2)) i : Fin n) = s.1 i := by
+      rw [Equiv.Perm.subtypePerm_apply]
+    rw [h1]
+    exact Equiv.Perm.subtypeCongr.left_apply b (1 : Equiv.Perm {a // ¬ a ∈ Sᶜ}) (a := i.1) i.2
+  · intro σ _
+    have hs : ((Equiv.Perm.sign (σ.1.subtypePerm (compl_iff S σ.1 σ.2))) : ℤ)
+        = ((Equiv.Perm.sign σ.1 : ℤˣ) : R) := by
+      rw [show (Equiv.Perm.sign (σ.1.subtypePerm (compl_iff S σ.1 σ.2)))
+          = Equiv.Perm.sign σ.1 from sign_subtypePerm_eq S σ.1 σ.2]
+    rw [hs]
+    suffices h : (∏ i : {i // i ∈ Sᶜ}, (-M (((σ.1.subtypePerm (compl_iff S σ.1 σ.2)) i).1) i.1))
+        = ∏ i : {i // i ∈ Sᶜ}, (-M (σ.1 i.1) i.1) by rw [h]
+    apply Finset.prod_congr rfl
+    intro i _
+    rw [Equiv.Perm.subtypePerm_apply]
+
+/-- For each `S`, the permutations fixing `S` pointwise contribute
+`(-1)^(n-|S|)` times the determinant of the complementary principal minor. -/
+lemma subgroup_sum_eq_det {n : ℕ} (M : Matrix (Fin n) (Fin n) R) (S : Finset (Fin n)) :
+    (∑ σ : Equiv.Perm (Fin n), if ∀ i ∈ S, σ i = i then
+        ((Equiv.Perm.sign σ : ℤˣ) : R) * ∏ i ∈ Sᶜ, (-M (σ i) i) else 0)
+      = (-1) ^ (n - S.card) * (M.submatrix
+          (Sᶜ.orderEmbOfFin (by rw [Finset.card_compl, Fintype.card_fin]))
+          (Sᶜ.orderEmbOfFin (by rw [Finset.card_compl, Fintype.card_fin]))).det := by
+  rw [det_compl_eq_sum M S]
+  rw [← Finset.sum_filter]
+  rw [Finset.sum_subtype (s := Finset.univ.filter (fun σ : Equiv.Perm (Fin n) => ∀ i ∈ S, σ i = i))
+    (p := fun σ => ∀ i ∈ S, σ i = i) (fun x => by simp)]
+  rw [show (∑ σ : {σ : Equiv.Perm (Fin n) // ∀ i ∈ S, σ i = i},
+        ((Equiv.Perm.sign σ.1 : ℤˣ) : R) * ∏ i ∈ Sᶜ, -M (σ.1 i) i)
+      = ∑ σ : {σ : Equiv.Perm (Fin n) // ∀ i ∈ S, σ i = i},
+        ((Equiv.Perm.sign σ.1 : ℤˣ) : R) * ∏ i : {i // i ∈ Sᶜ}, -M (σ.1 i.1) i.1 from by
+    apply Finset.sum_congr rfl
+    intro a _
+    congr 1
+    exact (Finset.prod_coe_sort Sᶜ (fun i => -M (a.1 i) i)).symm]
+  rw [reindex_fiber M S]
+
+/-- The indicator product: `∏_{i ∈ U} [σ i = i]` is `1` if `U ⊆ σ.supportᶜ` and `0` otherwise. -/
+lemma prod_fix_indicator {n : ℕ} (σ : Equiv.Perm (Fin n)) (U : Finset (Fin n)) :
+    (∏ i ∈ U, if σ i = i then (1 : R) else 0) = if U ⊆ σ.supportᶜ then 1 else 0 := by
+  by_cases hsub : U ⊆ σ.supportᶜ
+  · rw [if_pos hsub]
+    apply Finset.prod_eq_one
+    intro i hi
+    rw [if_pos]
+    exact Equiv.Perm.notMem_support.mp (fun h => (Finset.mem_compl.mp (hsub hi)) h)
+  · rw [if_neg hsub]
+    obtain ⟨i, hi, hix⟩ := Finset.not_subset.mp hsub
+    apply Finset.prod_eq_zero hi
+    have hne : σ i ≠ i := by
+      intro h
+      apply hix
+      rw [Finset.mem_compl]
+      rw [Equiv.Perm.notMem_support]
+      exact h
+    rw [if_neg hne]
+
+lemma coeff_X_pow_mul_C {m k : ℕ} (p : R) (h : k ≠ m) :
+    ((Polynomial.X : Polynomial R) ^ m * Polynomial.C p).coeff k = 0 := by
+  rw [show ((Polynomial.X : Polynomial R) ^ m * Polynomial.C p)
+      = Polynomial.C p * Polynomial.X ^ m from mul_comm _ _]
+  rw [Polynomial.coeff_C_mul, Polynomial.coeff_X_pow, if_neg h, mul_zero]
+
+lemma prod_lin_eq_sum {n : ℕ} (b r : Fin n → R) :
+    (∏ i : Fin n, ((Polynomial.X : Polynomial R) * Polynomial.C (b i) + Polynomial.C (r i)))
+      = ∑ T ∈ Finset.powerset (Finset.univ : Finset (Fin n)),
+          (Polynomial.X : Polynomial R) ^ T.card *
+            Polynomial.C ((∏ i ∈ T, b i) * ∏ i ∈ Tᶜ, r i) := by
+  rw [Finset.prod_add]
+  apply Finset.sum_congr rfl
+  intro T _
+  rw [show (∏ i ∈ T, (Polynomial.X : Polynomial R) * Polynomial.C (b i))
+      = (Polynomial.X : Polynomial R) ^ T.card * Polynomial.C (∏ i ∈ T, b i) from by
+    rw [Finset.prod_mul_distrib, Finset.prod_const, map_prod]]
+  rw [show (∏ i ∈ Finset.univ \ T, Polynomial.C (r i))
+      = Polynomial.C (∏ i ∈ Finset.univ \ T, r i) from by rw [map_prod]]
+  rw [show (Finset.univ \ T : Finset (Fin n)) = Tᶜ from (Finset.compl_eq_univ_sdiff T).symm]
+  rw [show (Polynomial.X : Polynomial R) ^ T.card * Polynomial.C (∏ i ∈ T, b i)
+        * Polynomial.C (∏ i ∈ Tᶜ, r i)
+      = (Polynomial.X : Polynomial R) ^ T.card * (Polynomial.C (∏ i ∈ T, b i)
+        * Polynomial.C (∏ i ∈ Tᶜ, r i)) from by ring]
+  rw [← Polynomial.C_mul]
+
+lemma coeff_single {n : ℕ} (r : Fin n → Fin n → R) (σ : Equiv.Perm (Fin n)) (j : ℕ) (hj : j ≤ n) :
+    (((Equiv.Perm.sign σ : ℤˣ) : Polynomial R) *
+        ∏ i : Fin n, ((Polynomial.X : Polynomial R) * (if σ i = i then 1 else 0)
+          + Polynomial.C (r (σ i) i))).coeff (n - j)
+      = ∑ T ∈ Finset.powersetCard j (Finset.univ : Finset (Fin n)),
+          if Tᶜ ⊆ σ.supportᶜ then
+            ((Equiv.Perm.sign σ : ℤ) : R) * ∏ i ∈ T, r (σ i) i
+          else 0 := by
+  rw [show (((Equiv.Perm.sign σ : ℤˣ) : Polynomial R))
+      = Polynomial.C (((Equiv.Perm.sign σ : ℤ) : R)) from rfl]
+  rw [Polynomial.coeff_C_mul]
+  rw [show (∏ i : Fin n, ((Polynomial.X : Polynomial R) * (if σ i = i then 1 else 0)
+        + Polynomial.C (r (σ i) i)))
+      = ∏ i : Fin n, ((Polynomial.X : Polynomial R) * Polynomial.C (if σ i = i then 1 else 0)
+        + Polynomial.C (r (σ i) i)) from by
+    congr 1 with i
+    congr 1
+    split_ifs <;> simp]
+  rw [prod_lin_eq_sum]
+  rw [Polynomial.finset_sum_coeff]
+  have hsum_eq : (∑ U ∈ (Finset.univ : Finset (Fin n)).powerset,
+        (Polynomial.X ^ U.card * Polynomial.C
+          ((∏ i ∈ U, if σ i = i then 1 else 0) * ∏ i ∈ Uᶜ, r (σ i) i)).coeff (n - j))
+      = ∑ U ∈ (Finset.univ : Finset (Fin n)).powerset.filter (fun U => U.card = n - j),
+        (Polynomial.X ^ U.card * Polynomial.C
+          ((∏ i ∈ U, if σ i = i then 1 else 0) * ∏ i ∈ Uᶜ, r (σ i) i)).coeff (n - j) := by
+    rw [Finset.sum_filter]
+    apply Finset.sum_congr rfl
+    intro U _
+    by_cases h : U.card = n - j
+    · rw [if_pos h]
+    · rw [if_neg h]
+      exact coeff_X_pow_mul_C _ (Ne.symm h)
+  conv_lhs => rw [hsum_eq]
+  rw [Finset.mul_sum]
+  refine @Finset.sum_bij' (Finset (Fin n)) (Finset (Fin n)) R _ _ _
+    (fun U => ((Equiv.Perm.sign σ : ℤˣ) : R) * (Polynomial.X ^ U.card * Polynomial.C
+      ((∏ i ∈ U, if σ i = i then 1 else 0) * ∏ i ∈ Uᶜ, r (σ i) i)).coeff (n - j))
+    (fun T => if Tᶜ ⊆ σ.supportᶜ then ((Equiv.Perm.sign σ : ℤ) : R) * ∏ i ∈ T, r (σ i) i else 0)
+    (fun U _ => Uᶜ) (fun V _ => Vᶜ) ?_ ?_ ?_ ?_ ?_
+  · intro U hU
+    rw [Finset.mem_filter, Finset.mem_powerset] at hU
+    obtain ⟨-, hc⟩ := hU
+    rw [Finset.mem_powersetCard]
+    have hcard : Uᶜ.card = n - U.card := by rw [Finset.card_compl, Fintype.card_fin]
+    refine ⟨Finset.subset_univ _, ?_⟩
+    rw [hcard, hc, Nat.sub_sub_self hj]
+  · intro V hV
+    rw [Finset.mem_filter, Finset.mem_powerset]
+    rw [Finset.mem_powersetCard] at hV
+    obtain ⟨-, hc⟩ := hV
+    have hcard : Vᶜ.card = n - V.card := by rw [Finset.card_compl, Fintype.card_fin]
+    refine ⟨Finset.subset_univ _, ?_⟩
+    rw [hcard, hc]
+  · intro U _
+    simp
+  · intro V _
+    simp
+  · intro U hU
+    rw [Finset.mem_filter, Finset.mem_powerset] at hU
+    obtain ⟨-, hc⟩ := hU
+    have hL : ((Polynomial.X : Polynomial R) ^ U.card * Polynomial.C
+        ((∏ i ∈ U, if σ i = i then 1 else 0) * ∏ i ∈ Uᶜ, r (σ i) i)).coeff (n - j)
+        = (∏ i ∈ U, if σ i = i then 1 else 0) * ∏ i ∈ Uᶜ, r (σ i) i := by
+      have hk : n - j = U.card := hc.symm
+      rw [hk]
+      rw [mul_comm]
+      rw [Polynomial.coeff_C_mul]
+      rw [Polynomial.coeff_X_pow]
+      rw [if_pos rfl, mul_one]
+    have hfin : ((Equiv.Perm.sign σ : ℤˣ) : R) * ((∏ i ∈ U, if σ i = i then (1 : R) else 0)
+          * ∏ i ∈ Uᶜ, r (σ i) i)
+        = (if U ⊆ σ.supportᶜ then ((Equiv.Perm.sign σ : ℤˣ) : R) * ∏ i ∈ Uᶜ, r (σ i) i else 0) := by
+      rw [prod_fix_indicator]
+      by_cases hsub : U ⊆ σ.supportᶜ
+      · rw [if_pos hsub, if_pos hsub]
+        ring
+      · rw [if_neg hsub, if_neg hsub]
+        ring
+    have hX : ((Polynomial.X : Polynomial R) ^ U.card * Polynomial.C
+        ((∏ i ∈ U, if σ i = i then 1 else 0) * ∏ i ∈ Uᶜ, r (σ i) i)).coeff (n - j)
+        = ((∏ i ∈ U, if σ i = i then (1 : R) else 0) * ∏ i ∈ Uᶜ, r (σ i) i) := hL
+    show ((Equiv.Perm.sign σ : ℤˣ) : R) * ((Polynomial.X : Polynomial R) ^ U.card * Polynomial.C
+        ((∏ i ∈ U, if σ i = i then 1 else 0) * ∏ i ∈ Uᶜ, r (σ i) i)).coeff (n - j)
+      = if Uᶜᶜ ⊆ σ.supportᶜ then ((Equiv.Perm.sign σ : ℤ) : R) * ∏ i ∈ Uᶜ, r (σ i) i else 0
+    rw [hX]
+    conv_rhs => rw [show Uᶜᶜ = U from by simp]
+    by_cases h2 : U ⊆ σ.supportᶜ
+    · rw [if_pos h2]
+      rw [if_pos h2] at hfin
+      exact hfin
+    · rw [if_neg h2]
+      rw [if_neg h2] at hfin
+      exact hfin
+
+
+
 /-- The coefficient `c_k = (-1)^k ∑_{j₁<…<j_k} det (A{j₁,…,j_k}{j₁,…,j_k})` of the
 characteristic polynomial. -/
 noncomputable def charCoeff (n : ℕ) (A : Matrix (Fin n) (Fin n) ℤ) (k : ℕ) : ℤ :=
   (-1) ^ k * principalMinorSum n A k
+
+lemma orderEmbOfFin_eq_of_eq {n : ℕ} {S S' : Finset (Fin n)} (hSS : S = S') {a b : ℕ}
+    (h : S.card = a) (h' : S'.card = b) (x : Fin a) (y : Fin b) (hxy : (x : ℕ) = (y : ℕ)) :
+    (S.orderEmbOfFin h x : Fin n) = (S'.orderEmbOfFin h' y : Fin n) := by
+  subst hSS
+  have hx : x.1 < (Finset.sort (fun x1 x2 => x1 ≤ x2) S).length := by
+    rw [Finset.length_sort]; exact h ▸ x.2
+  have hy : y.1 < (Finset.sort (fun x1 x2 => x1 ≤ x2) S).length := by
+    rw [Finset.length_sort]; exact h' ▸ y.2
+  show (Finset.sort (fun x1 x2 => x1 ≤ x2) S).get ⟨x.1, hx⟩
+    = (Finset.sort (fun x1 x2 => x1 ≤ x2) S).get ⟨y.1, hy⟩
+  rw [show (⟨x.1, hx⟩ : Fin _) = ⟨y.1, hy⟩ from Fin.ext hxy]
+
+/-- The `Tᶜ`-indexed submatrix determinant equals the `T`-principal minor, at the
+exact index types used by `subgroup_sum_eq_det`. -/
+lemma principalMinor_compl (n : ℕ) (A : Matrix (Fin n) (Fin n) ℤ) (T : Finset (Fin n)) :
+    (A.submatrix ((Tᶜ)ᶜ.orderEmbOfFin (by rw [Finset.card_compl, Fintype.card_fin]))
+        ((Tᶜ)ᶜ.orderEmbOfFin (by rw [Finset.card_compl, Fintype.card_fin]))).det
+      = principalMinor A T := by
+  have hTc : (Tᶜ)ᶜ = T := by simp
+  have hle : T.card ≤ n := by
+    have h := Finset.card_le_card (Finset.subset_univ T)
+    rwa [Finset.card_univ, Fintype.card_fin] at h
+  have hc : T.card = n - Tᶜ.card := by
+    rw [Finset.card_compl, Fintype.card_fin, Nat.sub_sub_self hle]
+  have hmat : A.submatrix ((Tᶜ)ᶜ.orderEmbOfFin (by rw [Finset.card_compl, Fintype.card_fin]))
+        ((Tᶜ)ᶜ.orderEmbOfFin (by rw [Finset.card_compl, Fintype.card_fin]))
+      = (A.submatrix (T.orderEmbOfFin rfl) (T.orderEmbOfFin rfl)).submatrix
+          (finCongr hc.symm) (finCongr hc.symm) := by
+    have hf : ∀ x : Fin (n - Tᶜ.card),
+        (((Tᶜ)ᶜ.orderEmbOfFin (by rw [Finset.card_compl, Fintype.card_fin])) x : Fin n)
+          = ((T.orderEmbOfFin rfl) (finCongr hc.symm x) : Fin n) :=
+      fun x => orderEmbOfFin_eq_of_eq hTc _ _ x _ rfl
+    ext a b
+    rw [Matrix.submatrix_apply, Matrix.submatrix_apply, Matrix.submatrix_apply]
+    rw [hf a, hf b]
+  rw [hmat, Matrix.det_submatrix_equiv_self]
+  rfl
+
+/-- The coefficient of `X^(n-j)` in the characteristic polynomial of `A` is
+`(-1)^j` times the sum of the `j`-principal minors. -/
+lemma charpoly_coeff_charpoly (n : ℕ) (A : Matrix (Fin n) (Fin n) ℤ) (j : ℕ) (hj : j ≤ n) :
+    A.charpoly.coeff (n - j) = (-1) ^ j * principalMinorSum n A j := by
+  have hchar : A.charpoly = ((Polynomial.X : Polynomial ℤ) • (1 : Matrix (Fin n) (Fin n) (Polynomial ℤ))
+      - A.map Polynomial.C).det := by
+    rw [Matrix.charpoly, Matrix.charmatrix]
+    congr 1
+    ext i j
+    rw [Matrix.sub_apply, Matrix.sub_apply, Matrix.smul_apply, Matrix.map_apply,
+      Matrix.one_apply, Matrix.scalar_apply, Matrix.diagonal_apply, smul_eq_mul]
+    by_cases h : i = j <;> simp [h]
+  rw [hchar]
+  rw [show ((Polynomial.X : Polynomial ℤ) • (1 : Matrix (Fin n) (Fin n) (Polynomial ℤ))
+      - A.map Polynomial.C)
+      = fun i j => Polynomial.X * (if i = j then 1 else 0) + Polynomial.C (-A i j) from by
+    ext i j
+    rw [Matrix.sub_apply, Matrix.smul_apply, Matrix.one_apply, smul_eq_mul, Matrix.map_apply]
+    by_cases h : i = j
+    · subst h
+      simp only [if_pos rfl]
+      rw [sub_eq_add_neg, map_neg]
+    · simp only [h, if_false, if_neg h, mul_zero, zero_sub, zero_add]
+      rw [map_neg]]
+  rw [Matrix.det_apply']
+  rw [Polynomial.finset_sum_coeff]
+  rw [show (∑ σ : Equiv.Perm (Fin n),
+        (((Equiv.Perm.sign σ : ℤˣ) : Polynomial ℤ) *
+          ∏ i : Fin n, ((Polynomial.X : Polynomial ℤ) * (if σ i = i then 1 else 0)
+            + Polynomial.C (-A (σ i) i))).coeff (n - j))
+      = ∑ σ : Equiv.Perm (Fin n), ∑ T ∈ Finset.powersetCard j (Finset.univ : Finset (Fin n)),
+          if Tᶜ ⊆ σ.supportᶜ then
+            ((Equiv.Perm.sign σ : ℤ) : ℤ) * ∏ i ∈ T, (-A (σ i) i) else 0 from
+    Finset.sum_congr rfl (fun σ _ => coeff_single (fun i j => -A i j) σ j hj)]
+  rw [Finset.sum_comm]
+  rw [show (∑ T ∈ Finset.powersetCard j (Finset.univ : Finset (Fin n)),
+        ∑ σ : Equiv.Perm (Fin n), if Tᶜ ⊆ σ.supportᶜ then
+          ((Equiv.Perm.sign σ : ℤ) : ℤ) * ∏ i ∈ T, (-A (σ i) i) else 0)
+      = ∑ T ∈ Finset.powersetCard j (Finset.univ : Finset (Fin n)),
+          (-1) ^ j * principalMinor A T from by
+    apply Finset.sum_congr rfl
+    intro T hT
+    rw [Finset.mem_powersetCard] at hT
+    obtain ⟨-, hTc⟩ := hT
+    have hcond : ∀ σ : Equiv.Perm (Fin n), (Tᶜ ⊆ σ.supportᶜ ↔ ∀ i ∈ Tᶜ, σ i = i) := by
+      intro σ
+      rw [Finset.subset_iff]
+      constructor
+      · intro h i hi
+        by_contra hne
+        exact (Finset.mem_compl.mp (h hi)) (Equiv.Perm.mem_support.mpr hne)
+      · intro h i hi
+        rw [Finset.mem_compl]
+        rw [Equiv.Perm.notMem_support]
+        exact h i hi
+    have hprod : ∀ σ : Equiv.Perm (Fin n), (∏ i ∈ T, (-A (σ i) i))
+        = ∏ i ∈ (Tᶜ)ᶜ, (-A (σ i) i) := by
+      intro σ
+      rw [show (Tᶜ)ᶜ = T from by simp]
+    rw [show (∑ σ : Equiv.Perm (Fin n), if Tᶜ ⊆ σ.supportᶜ then
+          ((Equiv.Perm.sign σ : ℤ) : ℤ) * ∏ i ∈ T, (-A (σ i) i) else 0)
+        = ∑ σ : Equiv.Perm (Fin n), if ∀ i ∈ Tᶜ, σ i = i then
+          ((Equiv.Perm.sign σ : ℤ) : ℤ) * ∏ i ∈ (Tᶜ)ᶜ, (-A (σ i) i) else 0 from by
+      apply Finset.sum_congr rfl
+      intro σ _
+      by_cases hc : Tᶜ ⊆ σ.supportᶜ
+      · rw [if_pos hc, if_pos ((hcond σ).mp hc), hprod σ]
+      · rw [if_neg hc, if_neg (fun h => hc ((hcond σ).mpr h))]]
+    have h := subgroup_sum_eq_det A Tᶜ
+    have hexp : n - Tᶜ.card = j := by rw [Finset.card_compl, Fintype.card_fin]; omega
+    have h' : (∑ σ : Equiv.Perm (Fin n), if ∀ i ∈ Tᶜ, σ i = i then
+          ((Equiv.Perm.sign σ : ℤ) : ℤ) * ∏ i ∈ Tᶜᶜ, (-A (σ i) i) else 0)
+        = (-1) ^ j * (A.submatrix
+            ((Tᶜ)ᶜ.orderEmbOfFin (by rw [Finset.card_compl, Fintype.card_fin]))
+            ((Tᶜ)ᶜ.orderEmbOfFin (by rw [Finset.card_compl, Fintype.card_fin]))).det := by
+      set D := (A.submatrix
+            ((Tᶜ)ᶜ.orderEmbOfFin (by rw [Finset.card_compl, Fintype.card_fin]))
+            ((Tᶜ)ᶜ.orderEmbOfFin (by rw [Finset.card_compl, Fintype.card_fin]))).det
+      have h2 : (-1 : ℤ) ^ (n - Tᶜ.card) * D = (-1 : ℤ) ^ j * D :=
+        congrArg (fun m => (-1 : ℤ) ^ m * D) hexp
+      exact h.trans h2
+    rw [h']
+    rw [principalMinor_compl n A T]]
+  rw [← Finset.mul_sum]
+  rfl
+
+
+/-- The coefficient `c_k` is the `k`-th coefficient of the characteristic polynomial. -/
+lemma charpoly_coeff (n : ℕ) (A : Matrix (Fin n) (Fin n) ℤ) (j : ℕ) (hj : j ≤ n) :
+    A.charpoly.coeff (n - j) = charCoeff n A j := by
+  rw [charCoeff]
+  exact charpoly_coeff_charpoly n A j hj
+
 
 /-- 8. Example: `det (xI - A) = ∑ₖ cₖ x^{n-k}` with `c₀ = 1` and `cₙ = (-1)ⁿ det A`. -/
 theorem det_xI_sub (n : ℕ) (A : Matrix (Fin n) (Fin n) ℤ) :
