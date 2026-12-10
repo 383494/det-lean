@@ -611,6 +611,16 @@ def elemSymm (n : ℕ) (x : Fin n → ℤ) (k : ℕ) : ℤ :=
 /-- The `k`-th power sum of `x`. -/
 def powSum (n : ℕ) (x : Fin n → ℤ) (k : ℕ) : ℤ := ∑ i : Fin n, x i ^ k
 
+lemma aeval_esymm (n : ℕ) (x : Fin n → ℤ) (k : ℕ) :
+    MvPolynomial.aeval x (MvPolynomial.esymm (Fin n) ℤ k) = elemSymm n x k := by
+  rw [MvPolynomial.aeval_esymm_eq_multiset_esymm]
+  simp only [elemSymm]
+  rw [Finset.esymm_map_val]
+
+lemma aeval_psum (n : ℕ) (x : Fin n → ℤ) (k : ℕ) :
+    MvPolynomial.aeval x (MvPolynomial.psum (Fin n) ℤ k) = powSum n x k := by
+  simp [MvPolynomial.psum, powSum]
+
 /-- 24. Example: for `f = a₀∏(x - xᵢ)`, comparing the coefficient of `xⁿ` in
 `x^{ℓ+1} Df(x) = (∑ sₖ x^{ℓ-k}) f(x) + r(x)` gives
 `∑_{k<ℓ} aₖ s_{ℓ-k} + ℓ a_ℓ = 0`. -/
@@ -626,7 +636,32 @@ and `sₖ` the power sums,
 theorem newton_formula (n : ℕ) (x : Fin n → ℤ) (ℓ : ℕ) :
     (∑ k ∈ Finset.range ℓ, (-1) ^ k * elemSymm n x k * powSum n x (ℓ - k))
       + (-1) ^ ℓ * ℓ * elemSymm n x ℓ = 0 := by
-  sorry
+  have h := congrArg (MvPolynomial.aeval x)
+    (MvPolynomial.mul_esymm_eq_sum (Fin n) ℤ ℓ)
+  simp only [map_mul, map_pow, map_natCast, map_neg, map_one, map_sum,
+    aeval_esymm, aeval_psum] at h
+  have hsum : (∑ a ∈ Finset.antidiagonal ℓ with a.1 < ℓ,
+      (-1) ^ a.1 * elemSymm n x a.1 * powSum n x a.2)
+      = ∑ k ∈ Finset.range ℓ, (-1) ^ k * elemSymm n x k * powSum n x (ℓ - k) := by
+    rw [Finset.sum_filter]
+    rw [Finset.Nat.sum_antidiagonal_eq_sum_range_succ
+      (fun i j => if i < ℓ then (-1) ^ i * elemSymm n x i * powSum n x j else 0) ℓ]
+    rw [Finset.sum_range_succ]
+    have hlast : (if ℓ < ℓ then (-1) ^ ℓ * elemSymm n x ℓ * powSum n x (ℓ - ℓ) else 0) = 0 := by
+      simp
+    rw [hlast, add_zero]
+    apply Finset.sum_congr rfl
+    intro k hk
+    rw [Finset.mem_range] at hk
+    rw [if_pos hk]
+  rw [hsum] at h
+  have h3 : (-1 : ℤ) ^ ℓ * (-1) ^ (ℓ + 1) = -1 := by
+    rw [← pow_add]
+    exact Odd.neg_one_pow ⟨ℓ, by ring⟩
+  have key : (-1 : ℤ) ^ ℓ * (ℓ * elemSymm n x ℓ)
+      = -∑ k ∈ Finset.range ℓ, (-1) ^ k * elemSymm n x k * powSum n x (ℓ - k) := by
+    rw [h, ← mul_assoc, h3, neg_one_mul]
+  linear_combination key
 
 /-- 26. Example: Newton's formula solved for `s_m`,
 `s_m = ∑_{1≤k<m} s_{m-k} (-1)^{k-1} cₖ + m (-1)^{m-1} c_m`. -/
