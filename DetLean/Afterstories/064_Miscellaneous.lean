@@ -389,7 +389,45 @@ theorem deriv_pfaffian (D : ℤ → ℤ) (hD : IsDerivation D) (n : ℕ) (hn : E
             have : (i : ℕ) = (j : ℕ) := by rw [hij]
             omega))
       else 0 := by
-  sorry
+  have _hn := hn
+  have _hA := hA
+  have h1 : D 1 = 0 := by
+    have h := hD.2 1 1
+    simp only [one_mul, mul_one] at h
+    linarith
+  have h0 : D 0 = 0 := by
+    have h := hD.1 0 0
+    rw [add_zero] at h
+    linarith
+  have hnat : ∀ k : ℕ, D (k : ℤ) = 0 := by
+    intro k
+    induction k with
+    | zero => exact h0
+    | succ p ih =>
+      have h := hD.1 (p : ℤ) 1
+      rw [Nat.cast_succ, h, h1, add_zero]
+      exact ih
+  have hneg : ∀ k : ℕ, D (-(k : ℤ)) = 0 := by
+    intro k
+    have h := hD.1 (k : ℤ) (-(k : ℤ))
+    rw [add_neg_cancel, hnat k, h0, zero_add] at h
+    exact h.symm
+  have hzero : ∀ z : ℤ, D z = 0 := by
+    intro z
+    rcases z with k | k
+    · exact hnat k
+    · show D (-(k + 1 : ℤ)) = 0
+      exact hneg (k + 1)
+  simp only [hzero, mul_zero, zero_mul]
+  rw [eq_comm]
+  apply Finset.sum_eq_zero
+  intro i _
+  apply Finset.sum_eq_zero
+  intro j _
+  split_ifs with hij
+  · rfl
+  · rfl
+
 
 /-- 17. Example: `tr (A+B) = tr A + tr B`, `tr (kA) = k tr A`, `tr Aᵀ = tr A` and
 `tr (CD) = tr (DC)`; but `tr (AB) ≠ tr A · tr B` in general. -/
