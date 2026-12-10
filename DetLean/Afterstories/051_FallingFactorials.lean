@@ -990,11 +990,169 @@ theorem binom_properties (x : ℚ) (m n : ℤ) :
 
 /-- 16. Theorem: the binomial-type convolution for commuting matrices:
 `fa (x + y) m h = ∑ binom m i * fa x (m - i) h * fa y i h`. -/
+private lemma afa_zero {A : Type*} [Ring A] (x h : A) : fa x 0 h = 1 := by
+  rw [fa, if_pos (by norm_num : (0:ℤ) ≤ 0), show (0:ℤ).toNat = 0 from rfl, Nat.rec_zero]
+
+private lemma afa_succ {A : Type*} [Ring A] (x h : A) (k : ℕ) :
+    fa x ((k:ℤ)+1) h = fa x (k:ℤ) h * (x - (k:A) * h) := by
+  rw [show ((k:ℤ)+1) = ((k+1:ℕ):ℤ) by push_cast; ring]
+  simp only [fa]
+  rw [if_pos (by positivity : (0:ℤ) ≤ ((k+1:ℕ):ℤ)), if_pos (by positivity : (0:ℤ) ≤ (k:ℤ))]
+  rw [show (((k+1:ℕ):ℤ)).toNat = k+1 by omega, show (k:ℤ).toNat = k by omega]
+
 theorem fa_add_convolution {R : Type*} [CommRing R] (s : ℕ) (x y h : Matrix (Fin s) (Fin s) R)
     (hxh : x * h = h * x) (hyh : y * h = h * y) (hxy : x * y = y * x) (m : ℕ) :
     fa (x + y) (m : ℤ) h
       = ∑ i ∈ Finset.range (m + 1), (Nat.choose m i : R) • (fa x ((m : ℤ) - i) h * fa y i h) := by
-  sorry
+  have hmatmul : ∀ (k : ℕ) (M : Matrix (Fin s) (Fin s) R),
+      (k : Matrix (Fin s) (Fin s) R) * M = (k:R) • M := by
+    intro k M
+    rw [show (k : Matrix (Fin s) (Fin s) R) = k • (1 : Matrix (Fin s) (Fin s) R) by simp,
+      smul_mul, one_mul, Nat.cast_smul_eq_nsmul R k M]
+  have hcomm : ∀ (i : ℕ) (a : ℤ),
+      (x - (a:R) • h) * fa y (i:ℤ) h = fa y (i:ℤ) h * (x - (a:R) • h) := by
+    intro i
+    induction i with
+    | zero =>
+      intro a
+      rw [show ((0:ℕ):ℤ) = 0 by rfl, afa_zero, mul_one, one_mul]
+    | succ k ih =>
+      intro a
+      rw [show ((k+1:ℕ):ℤ) = (k:ℤ)+1 by push_cast; ring, afa_succ]
+      have h1 : ((k : Matrix (Fin s) (Fin s) R)) * h = ((k:ℤ):R) • h := by
+        rw [hmatmul k h]
+        push_cast
+        ring
+      rw [h1]
+      calc (x - (a:R) • h) * (fa y (k:ℤ) h * (y - ((k:ℤ):R) • h))
+          = ((x - (a:R) • h) * fa y (k:ℤ) h) * (y - ((k:ℤ):R) • h) := by rw [mul_assoc]
+        _ = (fa y (k:ℤ) h * (x - (a:R) • h)) * (y - ((k:ℤ):R) • h) := by rw [ih a]
+        _ = fa y (k:ℤ) h * ((x - (a:R) • h) * (y - ((k:ℤ):R) • h)) := by rw [mul_assoc]
+        _ = fa y (k:ℤ) h * ((y - ((k:ℤ):R) • h) * (x - (a:R) • h)) := by
+              rw [fa_sub_mul_comm s x y h hxh hyh hxy a (k:ℤ)]
+        _ = fa y (k:ℤ) h * (y - ((k:ℤ):R) • h) * (x - (a:R) • h) := by rw [← mul_assoc]
+  induction m with
+  | zero =>
+    rw [Finset.sum_range_one]
+    simp [afa_zero]
+  | succ m ih =>
+    rw [show (((m+1:ℕ)):ℤ) = (m:ℤ)+1 by push_cast; ring, afa_succ, hmatmul, ih,
+      Finset.sum_mul]
+    have hterm : ∀ i ∈ Finset.range (m + 1),
+        ((Nat.choose m i : R) • (fa x ((m : ℤ) - (i:ℤ)) h * fa y (i:ℤ) h))
+            * (x + y - (m:R) • h)
+        = (Nat.choose m i : R) • (fa x ((((m+1:ℕ)) : ℤ) - (i : ℤ)) h * fa y (i:ℤ) h)
+          + (Nat.choose m i : R) • (fa x ((m : ℤ) - (i:ℤ)) h * fa y (((i+1:ℕ)) : ℤ) h) := by
+      intro i hi
+      rw [Finset.mem_range] at hi
+      have him : i ≤ m := by omega
+      have hsum : x + y - (m:R) • h = (x - ((m-i:ℕ):R) • h) + (y - (i:R) • h) := by
+        have hcast : ((m:R)) = ((m-i:ℕ):R) + (i:R) := by rw [← Nat.cast_add, Nat.sub_add_cancel him]
+        rw [hcast, add_smul]
+        abel
+      have hfx : fa x ((((m+1:ℕ)) : ℤ) - (i : ℤ)) h
+          = fa x ((m : ℤ) - (i:ℤ)) h * (x - ((m-i:ℕ):R) • h) := by
+        rw [show ((((m+1:ℕ)) : ℤ) - (i : ℤ)) = ((((m-i:ℕ)) : ℤ)) + 1 by push_cast; omega]
+        rw [afa_succ, hmatmul]
+        rw [show ((m:ℤ) - (i:ℤ)) = (((m-i:ℕ)):ℤ) by rw [Nat.cast_sub him]]
+      have hki : fa x ((m : ℤ) - (i:ℤ)) h = fa x (((m-i:ℕ)):ℤ) h := by rw [Nat.cast_sub him]
+      have hcomm_nat : ∀ (a : ℕ),
+          (x - (a:R) • h) * fa y (i:ℤ) h = fa y (i:ℤ) h * (x - (a:R) • h) := by
+        intro a
+        rw [show ((a:ℕ):R) = ((a:ℤ):R) by push_cast; ring]
+        exact hcomm i a
+      rw [hsum, mul_add, smul_mul_assoc, smul_mul_assoc, hfx]
+      congr 1
+      · rw [hki, mul_assoc, ← hcomm_nat (m-i), ← mul_assoc]
+      · rw [mul_assoc,
+          show (y - (i:R) • h) = (y - (i:Matrix (Fin s) (Fin s) R) * h) by rw [hmatmul],
+          ← afa_succ]
+        rw [show (((i+1:ℕ)):ℤ) = ((i:ℕ):ℤ)+1 by push_cast; ring]
+    rw [Finset.sum_congr rfl hterm, Finset.sum_add_distrib]
+    -- S := ∑ j, C(m,j) • (fa x ((m+1)-j) * fa y j)
+    have hV : (∑ j ∈ Finset.range (m + 1),
+        (Nat.choose m (j+1) : R) • (fa x ((m : ℤ) - (j:ℤ)) h * fa y (((j+1:ℕ)) : ℤ) h))
+        = (∑ j ∈ Finset.range (m + 1),
+            (Nat.choose m j : R) • (fa x ((((m+1:ℕ)) : ℤ) - (j : ℤ)) h * fa y (j:ℤ) h))
+          - fa x (((m+1:ℕ)) : ℤ) h := by
+      have hsplit := Finset.sum_range_succ'
+        (fun j => (Nat.choose m j : R) • (fa x ((((m+1:ℕ)) : ℤ) - (j : ℤ)) h * fa y (j:ℤ) h)) m
+      rw [hsplit]
+      have hF0 : (fun j => (Nat.choose m j : R) •
+          (fa x ((((m+1:ℕ)) : ℤ) - (j : ℤ)) h * fa y (j:ℤ) h)) 0
+          = fa x (((m+1:ℕ)) : ℤ) h := by
+        show (Nat.choose m 0 : R) •
+            (fa x ((((m+1:ℕ)) : ℤ) - ((0:ℕ):ℤ)) h * fa y ((0:ℕ):ℤ) h) = _
+        rw [Nat.choose_zero_right]
+        rw [show ((((m+1:ℕ)) : ℤ) - ((0:ℕ):ℤ)) = ((m+1:ℕ):ℤ) by ring,
+          show ((0:ℕ):ℤ) = (0:ℤ) by rfl, afa_zero, mul_one,
+          Nat.cast_smul_eq_nsmul, one_smul]
+      rw [show (∑ k ∈ Finset.range m,
+          (fun j => (Nat.choose m j : R) •
+            (fa x ((((m+1:ℕ)) : ℤ) - (j : ℤ)) h * fa y (j:ℤ) h)) (k + 1))
+          + (fun j => (Nat.choose m j : R) •
+            (fa x ((((m+1:ℕ)) : ℤ) - (j : ℤ)) h * fa y (j:ℤ) h)) 0
+          = (∑ k ∈ Finset.range m,
+            (Nat.choose m (k+1) : R) •
+              (fa x ((((m+1:ℕ)) : ℤ) - ((k+1:ℕ) : ℤ)) h * fa y ((k+1:ℕ):ℤ) h))
+          + fa x (((m+1:ℕ)) : ℤ) h from by rw [hF0]]
+      have hsum2 : (∑ k ∈ Finset.range m,
+          (Nat.choose m (k+1) : R) •
+            (fa x ((((m+1:ℕ)) : ℤ) - ((k+1:ℕ) : ℤ)) h * fa y ((k+1:ℕ):ℤ) h))
+          = ∑ j ∈ Finset.range (m + 1),
+            (Nat.choose m (j+1) : R) • (fa x ((m : ℤ) - (j:ℤ)) h * fa y (((j+1:ℕ)) : ℤ) h) := by
+        rw [Finset.sum_range_succ]
+        rw [show (Nat.choose m (m+1) : R) = 0 by
+          rw [Nat.choose_eq_zero_of_lt (by omega), Nat.cast_zero]]
+        simp only [zero_smul, add_zero]
+        apply Finset.sum_congr rfl
+        intro j hj
+        rw [Finset.mem_range] at hj
+        have hjm : j ≤ m := by omega
+        rw [show ((((m+1:ℕ)) : ℤ) - (((j+1:ℕ)) : ℤ)) = ((m : ℤ) - (j : ℤ)) by push_cast; ring]
+      rw [hsum2]
+      abel
+    have htarget : (∑ j ∈ Finset.range (m + 1 + 1),
+        (Nat.choose (m+1) j : R) • (fa x ((((m+1:ℕ)) : ℤ) - (j : ℤ)) h * fa y (j:ℤ) h))
+        = fa x (((m+1:ℕ)) : ℤ) h
+          + (∑ j ∈ Finset.range (m + 1),
+              (Nat.choose m j : R) • (fa x ((m : ℤ) - (j:ℤ)) h * fa y (((j+1:ℕ)) : ℤ) h))
+          + (∑ j ∈ Finset.range (m + 1),
+              (Nat.choose m (j+1) : R) • (fa x ((m : ℤ) - (j:ℤ)) h * fa y (((j+1:ℕ)) : ℤ) h)) := by
+      rw [Finset.sum_range_succ']
+      have h0 : (fun j => (Nat.choose (m+1) j : R) •
+            (fa x ((((m+1:ℕ)) : ℤ) - (j : ℤ)) h * fa y (j:ℤ) h)) 0
+          = fa x (((m+1:ℕ)) : ℤ) h := by
+        show (Nat.choose (m+1) 0 : R) •
+            (fa x ((((m+1:ℕ)) : ℤ) - ((0:ℕ):ℤ)) h * fa y ((0:ℕ):ℤ) h) = _
+        rw [Nat.choose_zero_right]
+        rw [show ((((m+1:ℕ)) : ℤ) - ((0:ℕ):ℤ)) = ((m+1:ℕ):ℤ) by ring,
+          show ((0:ℕ):ℤ) = (0:ℤ) by rfl, afa_zero, mul_one,
+          Nat.cast_smul_eq_nsmul, one_smul]
+      simp only [h0]
+      have hcongr : (∑ k ∈ Finset.range (m + 1),
+          (fun j => (Nat.choose (m+1) j : R) •
+            (fa x ((((m+1:ℕ)) : ℤ) - (j : ℤ)) h * fa y (j:ℤ) h)) (k + 1))
+          = (∑ j ∈ Finset.range (m + 1),
+              (Nat.choose m j : R) • (fa x ((m : ℤ) - (j:ℤ)) h * fa y (((j+1:ℕ)) : ℤ) h))
+            + (∑ j ∈ Finset.range (m + 1),
+              (Nat.choose m (j+1) : R) • (fa x ((m : ℤ) - (j:ℤ)) h * fa y (((j+1:ℕ)) : ℤ) h)) := by
+        rw [← Finset.sum_add_distrib]
+        apply Finset.sum_congr rfl
+        intro j hj
+        rw [Finset.mem_range] at hj
+        show (Nat.choose (m+1) (j+1) : R) •
+            (fa x ((((m+1:ℕ)) : ℤ) - (((j+1:ℕ)) : ℤ)) h * fa y (((j+1:ℕ)) : ℤ) h)
+          = (Nat.choose m j : R) • (fa x ((m : ℤ) - (j:ℤ)) h * fa y (((j+1:ℕ)) : ℤ) h)
+            + (Nat.choose m (j+1) : R) • (fa x ((m : ℤ) - (j:ℤ)) h * fa y (((j+1:ℕ)) : ℤ) h)
+        rw [show ((((m+1:ℕ)) : ℤ) - (((j+1:ℕ)) : ℤ)) = ((m : ℤ) - (j : ℤ)) by push_cast; ring]
+        rw [show (m+1).choose (j+1) = m.choose j + m.choose (j+1) from Nat.choose_succ_succ' m j,
+          Nat.cast_add, add_smul]
+      rw [hcongr]
+      abel
+    rw [show ((m:ℤ) + 1) = (((m+1:ℕ)):ℤ) by push_cast; ring]
+    rw [htarget, hV]
+    abel
 
 /-- 17. Theorem (Zhū--Vandermonde identity): for numbers `x`, `y` and nonnegative `m`,
 `binom (x + y) m = ∑ binom x (m - i) * binom y i`. -/
