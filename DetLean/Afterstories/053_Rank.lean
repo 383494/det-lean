@@ -3072,7 +3072,138 @@ theorem exists_sref_blockConcat (m n : ℕ) (A : Matrix (Fin m) (Fin n) ℚ)
     (B : Matrix (Fin m) (Fin 1) ℚ) :
     ∃ G' : Matrix (Fin m) (Fin (n + 1)) ℚ,
       RowAddReach (blockConcat A B) G' ∧ IsREF G' ∧ IsSREF (G'.submatrix id Fin.castSucc) := by
-  sorry
+  classical
+  obtain ⟨S, hGS, hS⟩ := exists_sref_of_rowAddReach m (n + 1) (blockConcat A B)
+  obtain ⟨r, hr, hpiv, hmono, hzero, hclear⟩ := hS
+  -- Every pivot is at most the last column.
+  have hlastle : ∀ i : ℕ, (hi : i < r) →
+      pivot S ⟨i, lt_of_lt_of_le hi hr⟩ ≤ (Fin.last n : WithTop ℕ) := by
+    intro i hi
+    by_contra hc
+    push_neg at hc
+    obtain ⟨k, hk⟩ := pivot_exists_coe S ⟨i, lt_of_lt_of_le hi hr⟩ (hpiv i hi)
+    have h1 : (Fin.last n : WithTop ℕ) < (k : WithTop ℕ) := by
+      rw [← hk]
+      exact hc
+    have h2 := WithTop.coe_lt_coe.mp h1
+    have h3 := k.isLt
+    simp only [Fin.val_last] at h2
+    omega
+  -- Pivot of the first `N` columns, when the pivot sits in one of them.
+  have peq : ∀ {N : ℕ} {T : Matrix (Fin m) (Fin (N + 1)) ℚ} (i : Fin m) (k : Fin N),
+      pivot T i = ((k.castSucc : Fin (N + 1)) : WithTop ℕ) →
+      pivot (T.submatrix id Fin.castSucc) i = (k : WithTop ℕ) := by
+    intro N T i k hk
+    have hne0 : T i k.castSucc ≠ 0 := pivot_pos T i _ hk
+    have hz : ∀ j : Fin N, (j : ℕ) < (k : ℕ) →
+        (T.submatrix id Fin.castSucc) i j = 0 := by
+      intro j hj
+      have h2 : ((Fin.castSucc j : Fin (N + 1)) : WithTop ℕ) < pivot T i := by
+        rw [hk]; exact WithTop.coe_lt_coe.mpr hj
+      have h3 := eq_zero_of_lt_pivot T _ h2
+      simpa [Matrix.submatrix_apply] using h3
+    have hne0' : (T.submatrix id Fin.castSucc) i k ≠ 0 := by
+      simpa [Matrix.submatrix_apply] using hne0
+    exact pivot_eq_of_ne_zero_of_lt _ _ hne0' hz
+  -- Rows whose pivot is the last column form a suffix: cutoff `ρ`.
+  set P : ℕ → Prop := fun i =>
+    ∃ (hi : i < r), pivot S ⟨i, lt_of_lt_of_le hi hr⟩ = (Fin.last n : WithTop ℕ) with hP
+  set ρ : ℕ := if h : ∃ i, P i then Nat.find h else r with hρ
+  have hρ_le : ρ ≤ r := by
+    rw [hρ]
+    by_cases h : ∃ i, P i
+    · rw [dif_pos h]
+      obtain ⟨hi, _⟩ := Nat.find_spec h
+      exact le_of_lt hi
+    · rw [dif_neg h]
+  have hρ_min : ∀ i : ℕ, (hi : i < ρ) →
+      pivot S ⟨i, lt_of_lt_of_le (lt_of_lt_of_le hi hρ_le) hr⟩ ≠ (Fin.last n : WithTop ℕ) := by
+    intro i hi hc
+    have hir : i < r := lt_of_lt_of_le hi hρ_le
+    have hex : ∃ i, P i := ⟨i, hir, hc⟩
+    have hch : ρ = Nat.find hex := by rw [hρ, dif_pos hex]
+    have hle : Nat.find hex ≤ i := Nat.find_min' hex ⟨hir, hc⟩
+    have hlt : i < Nat.find hex := hch ▸ hi
+    exact absurd hle (not_le.mpr hlt)
+  -- get the index of a pivot in the first `n` columns for rows before the cutoff
+  have getk : ∀ j : ℕ, (hj : j < ρ) → ∃ k : Fin n,
+      pivot S ⟨j, lt_of_lt_of_le (lt_of_lt_of_le hj hρ_le) hr⟩ =
+        ((k.castSucc : Fin (n + 1)) : WithTop ℕ) := by
+    intro j hj
+    have jr : j < r := lt_of_lt_of_le hj hρ_le
+    obtain ⟨k, hk⟩ := pivot_exists_coe S ⟨j, lt_of_lt_of_le jr hr⟩ (hpiv j jr)
+    have hne : (k : WithTop ℕ) ≠ (Fin.last n : WithTop ℕ) := by
+      rw [← hk]
+      exact hρ_min j hj
+    have hkn : (k : ℕ) < n := by
+      have h1 : (k : ℕ) < n + 1 := k.isLt
+      by_contra h2
+      push_neg at h2
+      have h3 : (k : ℕ) = n := by omega
+      exact hne (by rw [h3]; simp)
+    exact ⟨⟨k, hkn⟩, by rw [hk]; rfl⟩
+  have hρ_spec : ∀ i : ℕ, (hi : i < r) → ρ ≤ i →
+      pivot S ⟨i, lt_of_lt_of_le hi hr⟩ = (Fin.last n : WithTop ℕ) := by
+    intro i hi hρi
+    by_contra hc
+    have hex : ∃ i, P i := by
+      by_cases h : ∃ i, P i
+      · exact h
+      · rw [hρ, dif_neg h] at hρi
+        omega
+    have hρeq : ρ = Nat.find hex := by rw [hρ, dif_pos hex]
+    have hle : Nat.find hex ≤ i := by rw [← hρeq]; exact hρi
+    have hlt : Nat.find hex < i := lt_of_le_of_ne hle (by
+      intro he
+      exact hc (he ▸ (Nat.find_spec hex).2))
+    have hmono_all : pivot S ⟨Nat.find hex, lt_of_lt_of_le (Nat.find_spec hex).1 hr⟩ <
+        pivot S ⟨i, lt_of_lt_of_le hi hr⟩ :=
+      pivot_strictMono S hr hpiv hmono _ _ hlt hi
+    rw [(Nat.find_spec hex).2] at hmono_all
+    exact absurd (lt_of_lt_of_le hmono_all (hlastle i hi)) (lt_irrefl _)
+  refine ⟨S, hGS, ⟨r, hr, hpiv, hmono, hzero⟩, ?_⟩
+  refine ⟨ρ, le_trans hρ_le hr, ?_, ?_, ?_, ?_⟩
+  · -- pivots in the first `n` columns are finite
+    intro i hi
+    obtain ⟨k, hk⟩ := getk i hi
+    rw [peq _ k hk]
+    exact WithTop.coe_lt_top _
+  · -- monotone
+    intro i hi
+    obtain ⟨k1, hk1⟩ := getk i (by omega)
+    obtain ⟨k2, hk2⟩ := getk (i + 1) hi
+    rw [peq _ k1 hk1, peq _ k2 hk2]
+    have h := hmono i (lt_of_lt_of_le hi hρ_le)
+    rwa [hk1, hk2] at h
+  · -- rows beyond `ρ` are zero
+    intro i hρi hi
+    by_cases hir : i < r
+    · have hlast' : pivot S ⟨i, hi⟩ = (Fin.last n : WithTop ℕ) := hρ_spec i hir hρi
+      have hz : ∀ j : Fin (n + 1), (j : ℕ) < n → S ⟨i, hi⟩ j = 0 := by
+        intro j hj
+        have h2 : (j : WithTop ℕ) < pivot S ⟨i, hi⟩ := by
+          rw [hlast']; exact WithTop.coe_lt_coe.mpr hj
+        exact eq_zero_of_lt_pivot S _ h2
+      rw [pivot_eq_top_iff]
+      intro j
+      simpa [Matrix.submatrix_apply] using hz (Fin.castSucc j) j.isLt
+    · push_neg at hir
+      rw [pivot_eq_top_iff]
+      intro j
+      have hrow := (pivot_eq_top_iff S ⟨i, hi⟩).mp (hzero i hir hi)
+      simpa [Matrix.submatrix_apply] using hrow (Fin.castSucc j)
+  · -- entries above pivots vanish
+    intro i hi ℓ hℓ j hj
+    obtain ⟨k, hk⟩ := getk i hi
+    have hp : pivot (S.submatrix id Fin.castSucc) ⟨i, lt_of_lt_of_le (lt_of_lt_of_le hi hρ_le) hr⟩
+        = (k : WithTop ℕ) := peq _ k hk
+    have hjk : j = k := by
+      apply Fin.ext
+      have h1 : ((j : ℕ) : WithTop ℕ) = (k : WithTop ℕ) := by rw [← hp]; exact hj
+      exact WithTop.coe_inj.mp h1
+    rw [hjk]
+    have hcl := hclear i (lt_of_lt_of_le hi hρ_le) ℓ hℓ k.castSucc (by rw [hk]; rfl)
+    simpa [Matrix.submatrix_apply] using hcl
 
 /-- 27. Theorem (Cramer): for the `n × n` system `AX = B`, if `det(A) ≠ 0` then
 `xᵢ = det(A{i,B})/det(A)` uniquely; if `det(A) = 0` then it is unsolvable or has
