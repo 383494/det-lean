@@ -691,15 +691,6 @@ lemma aeval_psum (n : ℕ) (x : Fin n → ℤ) (k : ℕ) :
     MvPolynomial.aeval x (MvPolynomial.psum (Fin n) ℤ k) = powSum n x k := by
   simp [MvPolynomial.psum, powSum]
 
-/-- 24. Example: for `f = a₀∏(x - xᵢ)`, comparing the coefficient of `xⁿ` in
-`x^{ℓ+1} Df(x) = (∑ sₖ x^{ℓ-k}) f(x) + r(x)` gives
-`∑_{k<ℓ} aₖ s_{ℓ-k} + ℓ a_ℓ = 0`. -/
-theorem newton_power_sum_identity (n : ℕ) (a : ℕ → ℤ) (x : Fin n → ℤ) (a0 : ℤ)
-    (hf : ∀ z, evalPoly n a z = a0 * ∏ i : Fin n, (z - x i))
-    (ha : ∀ k, n < k → a k = 0) (ℓ : ℕ) :
-    (∑ k ∈ Finset.range ℓ, a k * powSum n x (ℓ - k)) + ℓ * a ℓ = 0 := by
-  sorry
-
 /-- 25. Theorem (Newton's formula): with `cₖ` the elementary symmetric polynomials
 and `sₖ` the power sums,
 `∑_{k<ℓ} (-1)^k cₖ s_{ℓ-k} + (-1)^ℓ ℓ c_ℓ = 0` for every `ℓ`. -/
@@ -763,6 +754,96 @@ lemma mul_elemSymm_eq_sum_powSum (n : ℕ) (x : Fin n → ℤ) (l : ℕ) :
         (-1) ^ k * elemSymm n x k * powSum n x (l - k) := by
       rw [← h3]
       ring
+
+/-- 24. Example: for `f = a₀∏(x - xᵢ)`, comparing the coefficient of `xⁿ` in
+`x^{ℓ+1} Df(x) = (∑ sₖ x^{ℓ-k}) f(x) + r(x)` gives
+`∑_{k<ℓ} aₖ s_{ℓ-k} + ℓ a_ℓ = 0`. -/
+theorem newton_power_sum_identity (n : ℕ) (a : ℕ → ℤ) (x : Fin n → ℤ) (a0 : ℤ)
+    (hf : ∀ z, evalPoly n a z = a0 * ∏ i : Fin n, (z - x i))
+    (ha : ∀ k, n < k → a k = 0) (ℓ : ℕ) :
+    (∑ k ∈ Finset.range ℓ, a k * powSum n x (ℓ - k)) + ℓ * a ℓ = 0 := by
+  have hz : ∀ k, n < k → elemSymm n x k = 0 := by
+    intro k hk
+    rw [elemSymm]
+    rw [show Finset.powersetCard k (Finset.univ : Finset (Fin n)) = ∅ from by
+      rw [Finset.powersetCard_eq_empty]
+      simpa using hk]
+    simp
+  have hpoly : (∑ k ∈ Finset.range (n + 1), Polynomial.C (a k) * Polynomial.X ^ (n - k) : Polynomial ℤ)
+      = Polynomial.C a0 * ∏ i : Fin n, (Polynomial.X - Polynomial.C (x i)) := by
+    apply Polynomial.funext
+    intro z
+    simp only [Polynomial.eval_finset_sum, Polynomial.eval_mul, Polynomial.eval_C,
+      Polynomial.eval_pow, Polynomial.eval_X, Polynomial.eval_prod, Polynomial.eval_sub]
+    rw [← hf z, evalPoly]
+  have hcoeff : ∀ j ≤ n, a j = a0 * (-1) ^ j * elemSymm n x j := by
+    intro j hj
+    have h := congrArg (fun p : Polynomial ℤ => p.coeff (n - j)) hpoly
+    simp only [Polynomial.finset_sum_coeff, Polynomial.coeff_C_mul_X_pow,
+      Polynomial.coeff_C_mul, Multiset.prod_X_sub_C_coeff, Finset.card_univ,
+      Fintype.card_fin] at h
+    have hRHS : (∏ i : Fin n, (Polynomial.X - Polynomial.C (x i))).coeff (n - j)
+        = (-1) ^ j * elemSymm n x j := by
+      have hcard : (Finset.univ.val.map x : Multiset ℤ).card = n := by
+        rw [Multiset.card_map]
+        exact Finset.card_univ.trans (Fintype.card_fin n)
+      have hk : n - j ≤ (Finset.univ.val.map x : Multiset ℤ).card := by
+        rw [hcard]
+        omega
+      have hmap : (∏ i : Fin n, (Polynomial.X - Polynomial.C (x i)))
+          = ((Finset.univ.val.map x).map (fun t => Polynomial.X - Polynomial.C t)).prod := by
+        rw [Finset.prod_eq_multiset_prod, Multiset.map_map]
+        rfl
+      rw [hmap, Multiset.prod_X_sub_C_coeff _ hk, hcard, show n - (n - j) = j by omega]
+      congr 1
+      rw [elemSymm, Finset.esymm_map_val]
+    rw [Finset.sum_eq_single j] at h
+    · rw [Polynomial.coeff_X_pow] at h
+      rw [if_pos rfl, mul_one] at h
+      rw [h, hRHS, mul_assoc]
+    · intro b hb hbj
+      rw [Polynomial.coeff_X_pow, if_neg, mul_zero]
+      intro hbn
+      have hb' : b ≤ n := by
+        have := Finset.mem_range.mp hb
+        omega
+      exact hbj (by omega)
+    · intro hjn
+      exact absurd (Finset.mem_range.mpr (Nat.lt_succ_of_le hj)) hjn
+  by_cases hℓn : ℓ ≤ n
+  · have hall : ∀ k ∈ Finset.range ℓ, a k = a0 * (-1) ^ k * elemSymm n x k := fun k hk =>
+      hcoeff k (le_trans (Nat.le_of_lt (Finset.mem_range.mp hk)) hℓn)
+    have hsum' : (∑ k ∈ Finset.range ℓ, a k * powSum n x (ℓ - k))
+        = ∑ k ∈ Finset.range ℓ, a0 * (-1) ^ k * elemSymm n x k * powSum n x (ℓ - k) :=
+      Finset.sum_congr rfl (fun k hk => by rw [hall k hk])
+    rw [hsum', hcoeff ℓ hℓn]
+    have hnf := newton_formula n x ℓ
+    have hfac : (∑ k ∈ Finset.range ℓ, a0 * (-1) ^ k * elemSymm n x k * powSum n x (ℓ - k))
+        = a0 * ∑ k ∈ Finset.range ℓ, (-1) ^ k * elemSymm n x k * powSum n x (ℓ - k) := by
+      rw [Finset.mul_sum]
+      apply Finset.sum_congr rfl
+      intro k _
+      ring
+    rw [hfac]
+    linear_combination a0 * hnf
+  · push_neg at hℓn
+    have hnf := newton_formula n x ℓ
+    rw [hz ℓ hℓn, mul_zero, add_zero] at hnf
+    have hsum : (∑ k ∈ Finset.range ℓ, a k * powSum n x (ℓ - k))
+        = a0 * ∑ k ∈ Finset.range ℓ, (-1) ^ k * elemSymm n x k * powSum n x (ℓ - k) := by
+      rw [Finset.mul_sum]
+      apply Finset.sum_congr rfl
+      intro k hk
+      rw [Finset.mem_range] at hk
+      by_cases hkn : k ≤ n
+      · rw [hcoeff k hkn]
+        ring
+      · push_neg at hkn
+        rw [ha k (by omega), hz k hkn]
+        ring
+    rw [hsum, hnf, mul_zero, ha ℓ (by omega), mul_zero]
+    rfl
+
 
 /-- 26. Example: Newton's formula solved for `s_m`,
 `s_m = ∑_{1≤k<m} s_{m-k} (-1)^{k-1} cₖ + m (-1)^{m-1} c_m`. -/
