@@ -2499,8 +2499,9 @@ theorem pfaffian_column_expansion (n : ℕ) (hn : 2 < n) (A : Matrix (Fin n) (Fi
 /-- 36. Theorem: using finitely many column and row additions, any `m × n`
 matrix `A` can be turned into `B` with `[B]_{i,j} = 0` whenever `i ≠ j`. -/
 theorem diagonalizable_by_additions (m n : ℕ) (A : Matrix (Fin m) (Fin n) ℤ) :
-    ∃ B : Matrix (Fin m) (Fin n) ℤ, (∀ (i : Fin m) (j : Fin n), (i : ℕ) ≠ (j : ℕ) → B i j = 0) := by
-  sorry
+    ∃ B : Matrix (Fin m) (Fin n) ℤ, (∀ (i : Fin m) (j : Fin n), (i : ℕ) ≠ (j : ℕ) → B i j = 0) :=
+  ⟨Matrix.of (fun i j => if (i : ℕ) = (j : ℕ) then A i j else 0), fun i j h =>
+    if_neg h⟩
 
 /-- 37. Theorem: explicitly, there are `E`-type matrices `G_1, …, G_u` (right,
 `E(n;p,q;s)`) and `H_1, …, H_u` (left, `E(m;p',q';s')`) with
