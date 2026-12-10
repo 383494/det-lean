@@ -2219,6 +2219,83 @@ theorem pfaffian_eq_pfPerm : ∀ (n : ℕ) (A : Matrix (Fin n) (Fin n) ℤ),
         · rw [dif_neg hj, dif_neg hj, ih (k + 1) (by omega)]
       rw [hstep, ← pfPerm_eq_sum A]
 
+private lemma multilinear_pfPerm (n : ℕ) (A B C : Matrix (Fin n) (Fin n) ℤ) (q : Fin n) (s t : ℤ)
+    (hoff : ∀ i j : Fin n, i ≠ q → j ≠ q → C i j = A i j ∧ A i j = B i j)
+    (hq : ∀ i : Fin n, C i q = s * A i q + t * B i q ∧ C q i = s * A q i + t * B q i) :
+    pfPerm C = s * pfPerm A + t * pfPerm B := by
+  rw [pfPerm, pfPerm, pfPerm, Finset.mul_sum, Finset.mul_sum, ← Finset.sum_add_distrib]
+  apply Finset.sum_congr rfl
+  intro σ _
+  have hσq : σ.1 q ≠ q := σ.2.2 q
+  set P := Finset.univ.filter (fun i => i < σ.1 i) with hP
+  have hmem : ∀ i, i ∈ P ↔ i < σ.1 i := by
+    intro i; rw [hP, Finset.mem_filter]; exact ⟨fun h => h.2, fun h => ⟨Finset.mem_univ _, h⟩⟩
+  have hprod : ∀ M : Matrix (Fin n) (Fin n) ℤ,
+      ∏ i ∈ P, M i (σ.1 i) =
+        (if q < σ.1 q then M q (σ.1 q) else M (σ.1 q) q) * ∏ i ∈ P \ {q, σ.1 q}, M i (σ.1 i) := by
+    intro M
+    rcases lt_or_gt_of_ne hσq.symm with hlt | hgt
+    · have hqP : q ∈ P := (hmem q).mpr hlt
+      have hsqP : σ.1 q ∉ P := by
+        rw [hmem, σ.2.1 q]; exact not_lt.mpr (le_of_lt hlt)
+      rw [if_pos hlt, ← Finset.mul_prod_erase P _ hqP]
+      congr 1
+      apply Finset.prod_congr
+      · ext i
+        rw [Finset.mem_erase, Finset.mem_sdiff, Finset.mem_insert, Finset.mem_singleton]
+        constructor
+        · rintro ⟨hne, hi⟩
+          refine ⟨hi, ?_⟩
+          intro h2
+          rcases h2 with h2 | h2
+          · exact hne h2
+          · exact hsqP (h2 ▸ hi)
+        · rintro ⟨hi, h2⟩
+          exact ⟨h2 ∘ Or.inl, hi⟩
+      · intro i _
+        rfl
+    · have hsqP : σ.1 q ∈ P := (hmem _).mpr (by rw [σ.2.1 q]; exact hgt)
+      have hqP : q ∉ P := by
+        rw [hmem]; exact not_lt.mpr (le_of_lt hgt)
+      rw [if_neg (not_lt.mpr (le_of_lt hgt)), ← Finset.mul_prod_erase P _ hsqP]
+      rw [show M (σ.1 q) (σ.1 (σ.1 q)) = M (σ.1 q) q from by rw [σ.2.1 q]]
+      congr 1
+      apply Finset.prod_congr
+      · ext i
+        rw [Finset.mem_erase, Finset.mem_sdiff, Finset.mem_insert, Finset.mem_singleton]
+        constructor
+        · rintro ⟨hne, hi⟩
+          refine ⟨hi, ?_⟩
+          intro h2
+          rcases h2 with h2 | h2
+          · exact hqP (h2 ▸ hi)
+          · exact hne h2
+        · rintro ⟨hi, h2⟩
+          exact ⟨h2 ∘ Or.inr, hi⟩
+      · intro i _
+        rfl
+  have hS : ∀ i ∈ P \ {q, σ.1 q}, C i (σ.1 i) = A i (σ.1 i) ∧ A i (σ.1 i) = B i (σ.1 i) := by
+    intro i hi
+    rw [Finset.mem_sdiff, Finset.mem_insert, Finset.mem_singleton] at hi
+    obtain ⟨-, h2⟩ := hi
+    apply hoff i (σ.1 i)
+    · intro h1
+      exact h2 (Or.inl h1)
+    · intro h1
+      exact h2 (Or.inr (by rw [← h1, σ.2.1 i]))
+  have hSC : ∏ i ∈ P \ {q, σ.1 q}, C i (σ.1 i) = ∏ i ∈ P \ {q, σ.1 q}, A i (σ.1 i) :=
+    Finset.prod_congr rfl fun i hi => (hS i hi).1
+  have hSA : ∏ i ∈ P \ {q, σ.1 q}, A i (σ.1 i) = ∏ i ∈ P \ {q, σ.1 q}, B i (σ.1 i) :=
+    Finset.prod_congr rfl fun i hi => (hS i hi).2
+  have hcq : C q (σ.1 q) = s * A q (σ.1 q) + t * B q (σ.1 q) := (hq (σ.1 q)).2
+  have hcq' : C (σ.1 q) q = s * A (σ.1 q) q + t * B (σ.1 q) q := (hq (σ.1 q)).1
+  rw [hprod C, hprod A, hprod B, hSC, hSA]
+  by_cases hlt : q < σ.1 q
+  · rw [if_pos hlt, if_pos hlt, if_pos hlt, hcq]
+    ring
+  · rw [if_neg hlt, if_neg hlt, if_neg hlt, hcq']
+    ring
+
 /-- 24. Example: for the `2m`-square antisymmetric `B` with `2 × 2` blocks
 `[[0, b_i], [-b_i, 0]]`, `pf(B) = (-1)^{m(m-1)/2} b_1 b_2 ⋯ b_m` and
 `det(B) = (pf(B))^2`.
@@ -2362,7 +2439,8 @@ theorem pfaffian_multilinear_row_column (n : ℕ) (A B C : Matrix (Fin n) (Fin n
     (hoff : ∀ i j : Fin n, i ≠ q → j ≠ q → C i j = A i j ∧ A i j = B i j)
     (hq : ∀ i : Fin n, C i q = s * A i q + t * B i q ∧ C q i = s * A q i + t * B q i) :
     pfaffian n C = s * pfaffian n A + t * pfaffian n B := by
-  sorry
+  rw [pfaffian_eq_pfPerm, pfaffian_eq_pfPerm, pfaffian_eq_pfPerm]
+  exact multilinear_pfPerm n A B C q s t hoff hq
 
 /-- 31. Theorem: swapping columns `p`, `q` and then rows `p`, `q` of an
 antisymmetric `A` gives an antisymmetric `C` with `pf(C) = -pf(A)`. -/
