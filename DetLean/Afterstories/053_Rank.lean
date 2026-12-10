@@ -2604,10 +2604,467 @@ theorem example_sref :
     exact RowAddReach.step (RowAddReach.step (RowAddReach.refl _) 0 1 (-1/2) (by decide)) 1 0 4
       (by decide)
 
+private lemma pivot_eq_coe_zeros {m n : ℕ} (A : Matrix (Fin m) (Fin n) ℚ) {i : Fin m} {k : Fin n}
+    (h : pivot A i = (k : WithTop ℕ)) : ∀ j : Fin n, (j:ℕ) < (k:ℕ) → A i j = 0 := by
+  intro j hj
+  by_contra hc
+  have hm : ∃ j : Fin n, A i j ≠ 0 := ⟨j, hc⟩
+  have hne : (Finset.univ.filter (fun j : Fin n => A i j ≠ 0)).Nonempty :=
+    ⟨j, Finset.mem_filter.mpr ⟨Finset.mem_univ j, hc⟩⟩
+  rw [pivot, dif_pos hm] at h
+  have hc' : (((Finset.univ.filter (fun j : Fin n => A i j ≠ 0)).min' hne : ℕ) : WithTop ℕ) =
+      ((k : ℕ) : WithTop ℕ) := h
+  have hk : ((Finset.univ.filter (fun j : Fin n => A i j ≠ 0)).min' hne : ℕ) = (k:ℕ) :=
+    WithTop.coe_inj.mp hc'
+  have hle : (Finset.univ.filter (fun j : Fin n => A i j ≠ 0)).min' hne ≤ j :=
+    Finset.min'_le _ _ (Finset.mem_filter.mpr ⟨Finset.mem_univ j, hc⟩)
+  omega
+
+private lemma pivot_eq_coe_ne_zero {m n : ℕ} (A : Matrix (Fin m) (Fin n) ℚ) {i : Fin m} {k : Fin n}
+    (h : pivot A i = (k : WithTop ℕ)) : A i k ≠ 0 := by
+  intro hc
+  by_cases hm : ∃ j : Fin n, A i j ≠ 0
+  · rw [pivot, dif_pos hm] at h
+    have hne : (Finset.univ.filter (fun j : Fin n => A i j ≠ 0)).Nonempty := by
+      obtain ⟨j, hj⟩ := hm
+      exact ⟨j, Finset.mem_filter.mpr ⟨Finset.mem_univ j, hj⟩⟩
+    have hk : ((Finset.univ.filter (fun j : Fin n => A i j ≠ 0)).min' hne : ℕ) = (k:ℕ) :=
+      WithTop.coe_inj.mp h
+    have hmem := Finset.min'_mem (Finset.univ.filter (fun j : Fin n => A i j ≠ 0)) hne
+    simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hmem
+    have hkk : ((Finset.univ.filter (fun j : Fin n => A i j ≠ 0)).min' hne : Fin n) = k := Fin.ext hk
+    rw [hkk] at hmem
+    exact hmem hc
+  · rw [pivot, dif_neg hm] at h
+    exact WithTop.coe_ne_top h.symm
+
+private lemma pivot_strictMono {m n : ℕ} (A : Matrix (Fin m) (Fin n) ℚ) {r : ℕ} (hr : r ≤ m)
+    (hpiv : ∀ i : ℕ, (hi : i < r) → pivot A ⟨i, lt_of_lt_of_le hi hr⟩ < ⊤)
+    (hmono : ∀ i : ℕ, (hi : i + 1 < r) →
+      pivot A ⟨i, lt_of_lt_of_le (Nat.le_of_lt hi) hr⟩ < pivot A ⟨i + 1, lt_of_lt_of_le hi hr⟩) :
+    ∀ i j : ℕ, (hij : i < j) → (hjr : j < r) →
+      pivot A ⟨i, lt_of_lt_of_le (lt_trans hij hjr) hr⟩ < pivot A ⟨j, lt_of_lt_of_le hjr hr⟩ := by
+  intro i j hij hjr
+  induction j with
+  | zero => omega
+  | succ j ih =>
+    rcases Nat.eq_or_lt_of_le (Nat.lt_succ_iff.mp hij : i ≤ j) with heq | hlt
+    · -- i = j
+      have h1 : pivot A ⟨i, lt_of_lt_of_le (by omega) hr⟩ < pivot A ⟨i+1, lt_of_lt_of_le (by omega) hr⟩ :=
+        hmono i (by omega)
+      have e2 : (⟨i+1, lt_of_lt_of_le (by omega) hr⟩ : Fin m) = ⟨j+1, lt_of_lt_of_le (by omega) hr⟩ :=
+        Fin.ext (by simp only [Fin.val_mk]; omega)
+      rw [e2] at h1
+      exact h1
+    · have h1 : pivot A ⟨i, lt_of_lt_of_le (by omega) hr⟩ <
+          pivot A ⟨j, lt_of_lt_of_le (by omega) hr⟩ := ih (by omega) (by omega)
+      have h2 : pivot A ⟨j, lt_of_lt_of_le (by omega) hr⟩ <
+          pivot A ⟨j+1, lt_of_lt_of_le (by omega) hr⟩ := hmono j (by omega)
+      exact lt_trans h1 h2
+
+private lemma pivot_exists_coe {m n : ℕ} (A : Matrix (Fin m) (Fin n) ℚ) (i : Fin m)
+    (h : pivot A i < ⊤) : ∃ k : Fin n, pivot A i = (k : WithTop ℕ) := by
+  cases hp : pivot A i with
+  | top => exact absurd h (by simp [hp])
+  | coe kv =>
+    have hm : ∃ j : Fin n, A i j ≠ 0 := by
+      by_contra hc
+      push_neg at hc
+      have hzero : pivot A i = ⊤ := (pivot_eq_top_iff A i).mpr hc
+      rw [hp] at hzero
+      exact WithTop.coe_ne_top hzero
+    have hne : (Finset.univ.filter (fun j : Fin n => A i j ≠ 0)).Nonempty := by
+      obtain ⟨j, hj⟩ := hm
+      exact ⟨j, Finset.mem_filter.mpr ⟨Finset.mem_univ j, hj⟩⟩
+    refine ⟨(Finset.univ.filter (fun j : Fin n => A i j ≠ 0)).min' hne, ?_⟩
+    have hpv : pivot A i = (((Finset.univ.filter (fun j : Fin n => A i j ≠ 0)).min' hne : Fin n) : WithTop ℕ) :=
+      dif_pos hm
+    rw [hpv] at hp
+    have hmin : (Finset.univ.filter (fun j : Fin n => A i j ≠ 0)).min' hne = kv :=
+      WithTop.coe_inj.mp hp
+    rw [hmin]
+
+
+private lemma pivot_le_of_ne_zero' {m n : ℕ} (A : Matrix (Fin m) (Fin n) ℚ) (i : Fin m)
+    (j : Fin n) (h : A i j ≠ 0) : pivot A i ≤ (j : WithTop ℕ) := by
+  have hp : ∃ j, A i j ≠ 0 := ⟨j, h⟩
+  rw [pivot, dif_pos hp]
+  exact WithTop.coe_le_coe.mpr (Finset.min'_le _ _ (Finset.mem_filter.mpr ⟨Finset.mem_univ j, h⟩))
+
+private lemma pivot_congr_val {m n : ℕ} {A : Matrix (Fin m) (Fin n) ℚ} {i j : Fin m}
+    (h : (i:ℕ) = (j:ℕ)) : pivot A i = pivot A j := by
+  have hij : i = j := Fin.ext h
+  subst hij
+  rfl
+
+private lemma pivot_updateRow_add_of_gt {m n : ℕ} (A : Matrix (Fin m) (Fin n) ℚ)
+    (p q : Fin m) (hpq : p ≠ q) (k : Fin n)
+    (hpk : pivot A p = (k : WithTop ℕ)) (hgt : pivot A p < pivot A q) (s : ℚ) :
+    pivot (A.updateRow p (fun j => A p j + s * A q j)) p = (k : WithTop ℕ) := by
+  have hpz := pivot_eq_coe_zeros A hpk
+  have hpk' := pivot_eq_coe_ne_zero A hpk
+  -- pivot q exceeds k
+  have hkgt : ((k:ℕ) : WithTop ℕ) < pivot A q := by
+    calc ((k:ℕ) : WithTop ℕ) = pivot A p := hpk.symm
+      _ < pivot A q := hgt
+  -- entries of row q at columns ≤ k are zero
+  have hqz : ∀ j : Fin n, (j:ℕ) ≤ (k:ℕ) → A q j = 0 := by
+    intro j hj
+    by_contra hc
+    have hple : pivot A q ≤ ((j:ℕ) : WithTop ℕ) := pivot_le_of_ne_zero' A q j hc
+    have hlt : ((k:ℕ) : WithTop ℕ) < ((j:ℕ) : WithTop ℕ) := lt_of_lt_of_le hkgt hple
+    exact absurd (Nat.lt_of_lt_of_le (WithTop.coe_lt_coe.mp hlt) hj) (lt_irrefl _)
+  have hk : (A.updateRow p (fun j => A p j + s * A q j)) p k ≠ 0 := by
+    rw [Matrix.updateRow_self]
+    show A p k + s * A q k ≠ 0
+    rw [hqz k (le_refl _), mul_zero, add_zero]
+    exact hpk'
+  have hlt : ∀ j : Fin n, (j:ℕ) < (k:ℕ) → (A.updateRow p (fun j => A p j + s * A q j)) p j = 0 := by
+    intro j hj
+    rw [Matrix.updateRow_self]
+    show A p j + s * A q j = 0
+    rw [hpz j hj, hqz j (by omega)]
+    ring
+  exact pivot_eq_of_ne_zero_of_lt _ _ hk hlt
+
+private lemma sref_of_ref {m n : ℕ} (A : Matrix (Fin m) (Fin n) ℚ) (hA : IsREF A) :
+    ∃ D, RowAddReach A D ∧ IsSREF D := by
+  obtain ⟨r, hr, hpiv, hmono, hzero⟩ := hA
+  have hmono_lt := pivot_strictMono A hr hpiv hmono
+  -- for each t ≤ r, clear above pivots of rows < t
+  have key : ∀ t : ℕ, ∀ (ht : t ≤ r), ∃ B, RowAddReach A B ∧
+      (∀ i : ℕ, (hi : i < r) → pivot B ⟨i, lt_of_lt_of_le hi hr⟩ = pivot A ⟨i, lt_of_lt_of_le hi hr⟩) ∧
+      (∀ i : ℕ, (hi : i + 1 < r) →
+        pivot B ⟨i, lt_of_lt_of_le (Nat.le_of_lt hi) hr⟩ < pivot B ⟨i + 1, lt_of_lt_of_le hi hr⟩) ∧
+      (∀ i : ℕ, (hri : r ≤ i) → (hi : i < m) → pivot B ⟨i, hi⟩ = ⊤) ∧
+      (∀ i : ℕ, (hi : i < t) → ∀ (ℓ : Fin m),
+        ℓ ≠ ⟨i, lt_of_lt_of_le (lt_of_lt_of_le hi ht) hr⟩ → ∀ j : Fin n,
+        ((j : ℕ) : WithTop ℕ) = pivot A ⟨i, lt_of_lt_of_le (lt_of_lt_of_le hi ht) hr⟩ →
+          B ℓ j = 0) := by
+    intro t ht
+    induction t with
+    | zero =>
+      exact ⟨A, RowAddReach.refl _, fun i hi => rfl, hmono, hzero, fun i hi => absurd hi (by omega)⟩
+    | succ t ih =>
+      obtain ⟨B, hAB, hpeq, hmono', hzero', hcleared⟩ := ih (by omega)
+      by_cases ht' : t < r
+      · have hpt' : pivot B ⟨t, lt_of_lt_of_le ht' hr⟩ = pivot A ⟨t, lt_of_lt_of_le ht' hr⟩ := hpeq t ht'
+        have hpt : pivot B ⟨t, lt_of_lt_of_le ht' hr⟩ < ⊤ := by rw [hpt']; exact hpiv t ht'
+        obtain ⟨k, hpk⟩ : ∃ k : Fin n, pivot B ⟨t, lt_of_lt_of_le ht' hr⟩ = (k : WithTop ℕ) :=
+          pivot_exists_coe B _ hpt
+        have hbk : B ⟨t, lt_of_lt_of_le ht' hr⟩ k ≠ 0 := pivot_eq_coe_ne_zero B hpk
+        have hbz : ∀ j : Fin n, (j:ℕ) < (k:ℕ) → B ⟨t, lt_of_lt_of_le ht' hr⟩ j = 0 :=
+          pivot_eq_coe_zeros B hpk
+        -- clear column k in rows 0..t-1
+        have key2 : ∀ u : ℕ, ∀ (hu : u ≤ t), ∃ B', RowAddReach B B' ∧
+            (∀ i : ℕ, (hi : i < r) → pivot B' ⟨i, lt_of_lt_of_le hi hr⟩ =
+              pivot A ⟨i, lt_of_lt_of_le hi hr⟩) ∧
+            (∀ i : ℕ, (hi : i + 1 < r) →
+              pivot B' ⟨i, lt_of_lt_of_le (Nat.le_of_lt hi) hr⟩ <
+                pivot B' ⟨i + 1, lt_of_lt_of_le hi hr⟩) ∧
+            (∀ i : ℕ, (hri : r ≤ i) → (hi : i < m) → pivot B' ⟨i, hi⟩ = ⊤) ∧
+            (∀ i : ℕ, (hi : i < t) → ∀ (ℓ : Fin m),
+              ℓ ≠ ⟨i, lt_of_lt_of_le (lt_of_lt_of_le hi (by omega)) hr⟩ →
+              ∀ j : Fin n, ((j : ℕ) : WithTop ℕ) =
+                pivot A ⟨i, lt_of_lt_of_le (lt_of_lt_of_le hi (by omega)) hr⟩ → B' ℓ j = 0) ∧
+            (∀ ℓ : Fin m, (ℓ:ℕ) < u → B' ℓ k = 0) := by
+          intro u hu
+          induction u with
+          | zero =>
+            exact ⟨B, RowAddReach.refl _, hpeq, hmono', hzero', hcleared,
+              fun ℓ hℓ => absurd hℓ (by omega)⟩
+          | succ u ih =>
+            obtain ⟨B', hBB', hpeq', hmono'', hzero'', hcleared', hcol⟩ := ih (by omega)
+            by_cases hu' : u < t
+            · -- add row t to row u with coefficient clearing B' u k
+              have hut : (⟨u, lt_of_lt_of_le (by omega) hr⟩ : Fin m) ≠ ⟨t, lt_of_lt_of_le ht' hr⟩ := by
+                intro hc
+                have h2 := congrArg Fin.val hc
+                simp only [Fin.val_mk] at h2
+                omega
+              have htu : (⟨t, lt_of_lt_of_le ht' hr⟩ : Fin m) ≠ ⟨u, lt_of_lt_of_le (by omega) hr⟩ :=
+                hut.symm
+              set s : ℚ := -(B' ⟨u, lt_of_lt_of_le (by omega) hr⟩ k) / (B' ⟨t, lt_of_lt_of_le ht' hr⟩ k) with hs
+              set B'' := B'.updateRow ⟨u, lt_of_lt_of_le (by omega) hr⟩
+                  (fun j => B' ⟨u, lt_of_lt_of_le (by omega) hr⟩ j + s * B' ⟨t, lt_of_lt_of_le ht' hr⟩ j) with hB''
+              -- row u of B'' is zero at k
+              have hB''u : B'' ⟨u, lt_of_lt_of_le (by omega) hr⟩ k = 0 := by
+                rw [hB'']
+                rw [Matrix.updateRow_self]
+                show B' ⟨u, _⟩ k + s * B' ⟨t, _⟩ k = 0
+                rw [hs]
+                have hbk : B' ⟨t, lt_of_lt_of_le ht' hr⟩ k ≠ 0 := by
+                  have hA_k : pivot A ⟨t, lt_of_lt_of_le ht' hr⟩ = (k : WithTop ℕ) := by
+                    have hh := hpeq t ht'
+                    rw [← hh]
+                    exact hpk
+                  have hB_k : pivot B' ⟨t, lt_of_lt_of_le ht' hr⟩ = (k : WithTop ℕ) := by
+                    rw [hpeq' t ht']
+                    exact hA_k
+                  exact pivot_eq_coe_ne_zero B' hB_k
+                field_simp
+              -- pivot of row u is unchanged
+              have hpv_u : pivot B' ⟨u, lt_of_lt_of_le (by omega) hr⟩ =
+                  pivot A ⟨u, lt_of_lt_of_le (by omega) hr⟩ := hpeq' u (by omega)
+              have hpv_t : pivot B' ⟨t, lt_of_lt_of_le ht' hr⟩ =
+                  pivot A ⟨t, lt_of_lt_of_le ht' hr⟩ := hpeq' t ht'
+              have hlt_ut : pivot B' ⟨u, lt_of_lt_of_le (by omega) hr⟩ < pivot B' ⟨t, lt_of_lt_of_le ht' hr⟩ := by
+                rw [hpv_u, hpv_t]
+                exact hmono_lt u t (by omega) (by omega)
+              have ht_top : pivot B' ⟨t, lt_of_lt_of_le ht' hr⟩ < ⊤ := by
+                rw [hpv_t]; exact hpiv t ht'
+              obtain ⟨ku, hku⟩ : ∃ ku : Fin n,
+                  pivot B' ⟨u, lt_of_lt_of_le (by omega) hr⟩ = (ku : WithTop ℕ) :=
+                pivot_exists_coe B' _ (lt_of_lt_of_le hlt_ut (le_of_lt ht_top))
+              have hpu : pivot B'' ⟨u, lt_of_lt_of_le (by omega) hr⟩ = (ku : WithTop ℕ) := by
+                rw [hB'']
+                exact pivot_updateRow_add_of_gt B' _ _ hut ku hku hlt_ut s
+              have hpv : ∀ (i : ℕ) (hi : i < r),
+                  pivot B'' ⟨i, lt_of_lt_of_le hi hr⟩ = pivot A ⟨i, lt_of_lt_of_le hi hr⟩ := by
+                intro i hi
+                rw [hB'']
+                by_cases hiu : (⟨i, lt_of_lt_of_le hi hr⟩ : Fin m) = ⟨u, lt_of_lt_of_le (by omega) hr⟩
+                · rw [hiu, hpu]
+                  rw [← hpv_u]
+                  exact hku.symm
+                · rw [pivot_congr (Matrix.updateRow_ne hiu)]
+                  exact hpeq' i hi
+              refine ⟨B'', RowAddReach.step hBB' _ _ s hut.symm, hpv, ?_, ?_, ?_, ?_⟩
+              · -- monotone
+                intro i hi
+                have h1 := hpv i (by omega)
+                have h2 := hpv (i+1) hi
+                rw [h1, h2]
+                exact hmono i hi
+              · -- rows >= r have pivot top
+                intro i hri hi
+                have ene : (⟨i, hi⟩ : Fin m) ≠ ⟨u, lt_of_lt_of_le (by omega) hr⟩ := by
+                  intro hc
+                  have h2 := congrArg Fin.val hc
+                  simp only [Fin.val_mk] at h2
+                  omega
+                have hrr : (B'' ⟨i, hi⟩) = (B' ⟨i, hi⟩) := by
+                  rw [hB'']
+                  exact Matrix.updateRow_ne ene
+                rw [pivot_congr hrr]
+                exact hzero'' i hri hi
+              · -- previously cleared rows stay cleared
+                intro i hi ℓ hℓ j hj
+                by_cases hlu : ℓ = ⟨u, lt_of_lt_of_le (by omega) hr⟩
+                · subst hlu
+                  rw [hB'', Matrix.updateRow_self]
+                  have huz : B' ⟨u, lt_of_lt_of_le (by omega) hr⟩ j = 0 :=
+                    hcleared' i hi _ (by
+                      intro hc
+                      have h2 := congrArg Fin.val hc
+                      simp only [Fin.val_mk] at h2
+                      omega) j hj
+                  have hjt : ((j:ℕ) : WithTop ℕ) < pivot A ⟨t, lt_of_lt_of_le ht' hr⟩ := by
+                    rw [hj]
+                    exact hmono_lt i t (by omega) ht'
+                  have htz : B' ⟨t, lt_of_lt_of_le ht' hr⟩ j = 0 := by
+                    have hA_k : pivot A ⟨t, lt_of_lt_of_le ht' hr⟩ = (k : WithTop ℕ) := by
+                      have hh := hpeq t ht'
+                      rw [← hh]
+                      exact hpk
+                    have hB_k : pivot B' ⟨t, lt_of_lt_of_le ht' hr⟩ = (k : WithTop ℕ) := by
+                      rw [hpeq' t ht']
+                      exact hA_k
+                    have hj' : ((j:ℕ) : WithTop ℕ) < ((k:ℕ) : WithTop ℕ) := by
+                      have hjj : ((j:ℕ) : WithTop ℕ) < pivot B' ⟨t, lt_of_lt_of_le ht' hr⟩ := by
+                        rw [hpeq' t ht']; exact hjt
+                      rw [hB_k] at hjj
+                      exact hjj
+                    exact pivot_eq_coe_zeros B' hB_k j (WithTop.coe_lt_coe.mp hj')
+                  rw [huz, htz]
+                  ring
+                · rw [hB'', Matrix.updateRow_ne hlu]
+                  exact hcleared' i hi ℓ hℓ j hj
+              · -- new: row u is cleared
+                intro ℓ hℓ
+                have hℓu : (ℓ:ℕ) < u + 1 := hℓ
+                rcases Nat.lt_or_eq_of_le (by omega : (ℓ:ℕ) ≤ u) with hlt | heq
+                · have hℓu' : ℓ ≠ ⟨u, lt_of_lt_of_le (by omega) hr⟩ := by
+                    intro hc
+                    have h2 := congrArg Fin.val hc
+                    simp only [Fin.val_mk] at h2
+                    omega
+                  have hrow : B'' ℓ = B' ℓ := by
+                    rw [hB'']
+                    exact Matrix.updateRow_ne hℓu'
+                  have hgoal : B'' ℓ k = 0 := hrow ▸ hcol ℓ hlt
+                  exact hgoal
+                · have hℓe : ℓ = ⟨u, lt_of_lt_of_le (by omega) hr⟩ := Fin.ext heq
+                  rw [hℓe]
+                  exact hB''u
+            · exact ⟨B', hBB', hpeq', hmono'', hzero'', hcleared', fun ℓ hℓ => absurd hℓ (by omega)⟩
+        · obtain ⟨B', hBB', hpeq', hmono'', hzero'', hcleared', hcol⟩ := key2 t (le_refl t)
+          refine ⟨B', hAB.trans hBB', hpeq', hmono'', hzero'', fun i hi ℓ hℓ j hj => ?_⟩
+          rcases Nat.lt_or_eq_of_le (by omega : i ≤ t) with hlt | heq
+          · exact hcleared' i hlt ℓ hℓ j hj
+          · -- i = t: j is the pivot column k; rows ≠ t are zero there
+            have hai : i = t := by omega
+            have hpk' : pivot B' ⟨t, lt_of_lt_of_le ht' hr⟩ = (k : WithTop ℕ) := by
+              have hh := hpeq' t ht'
+              rw [hh]
+              rw [← hpeq t ht']
+              exact hpk
+            have hjk : j = k := by
+              apply Fin.ext
+              have h1 : ((j:ℕ) : WithTop ℕ) = ((k:ℕ) : WithTop ℕ) := by
+                have hj'' : ((j : ℕ) : WithTop ℕ) = pivot A ⟨i, lt_of_lt_of_le (lt_of_lt_of_le hi ht) hr⟩ := hj
+                rw [hj'']
+                have hii : pivot A ⟨i, lt_of_lt_of_le (lt_of_lt_of_le hi ht) hr⟩ = pivot A ⟨t, lt_of_lt_of_le ht' hr⟩ :=
+                  pivot_congr_val (by simp only [Fin.val_mk]; omega)
+                rw [hii]
+                have hA_k : pivot A ⟨t, lt_of_lt_of_le ht' hr⟩ = (k : WithTop ℕ) := by
+                  have hh := hpeq t ht'
+                  rw [← hh]
+                  exact hpk
+                exact hA_k
+              exact WithTop.coe_inj.mp h1
+            rw [hjk]
+            rcases lt_trichotomy (ℓ:ℕ) t with hℓt | hℓe | hℓg
+            · exact hcol ℓ hℓt
+            · exfalso
+              apply hℓ
+              exact Fin.ext (by simp only [Fin.val_mk]; omega)
+            · rcases lt_or_ge (ℓ:ℕ) r with hℓr | hℓr
+              · have hpiv_lt : pivot B' ⟨t, lt_of_lt_of_le ht' hr⟩ < pivot B' ⟨ℓ, lt_of_lt_of_le hℓr hr⟩ := by
+                  apply pivot_strictMono B' hr
+                  · intro ii hii
+                    rw [hpeq' ii hii]
+                    exact hpiv ii hii
+                  · exact hmono''
+                  · exact hℓg
+                  · exact hℓr
+                by_contra hc
+                have hle : pivot B' ℓ ≤ ((k:ℕ) : WithTop ℕ) := pivot_le_of_ne_zero' B' ℓ k hc
+                have hkpv : pivot B' ⟨t, lt_of_lt_of_le ht' hr⟩ = ((k:ℕ) : WithTop ℕ) := hpk'
+                rw [hkpv] at hpiv_lt
+                exact absurd hle (not_le_of_gt hpiv_lt)
+              · have htop := hzero'' (ℓ:ℕ) hℓr ℓ.isLt
+                rw [pivot_eq_top_iff] at htop
+                exact htop k
+      · exact ⟨B, hAB, hpeq, hmono', hzero', fun i hi => hcleared i (by omega)⟩
+  obtain ⟨D, hAD, hpeq, hmono', hzero', hcleared⟩ := key r (le_refl r)
+  refine ⟨D, hAD, r, hr, (fun i hi => by rw [hpeq i hi]; exact hpiv i hi), hmono', hzero',
+    fun i hi ℓ hℓ j hj => ?_⟩
+  have hjA : ((j : ℕ) : WithTop ℕ) = pivot A ⟨i, lt_of_lt_of_le hi hr⟩ := by
+    rw [← hpeq i hi]
+    exact hj
+  rcases lt_trichotomy (ℓ:ℕ) i with hlt | heq | hgt
+  · exact hcleared i hi ℓ hℓ j hjA
+  · exfalso
+    apply hℓ
+    exact Fin.ext (by simp only [Fin.val_mk]; omega)
+  · -- ℓ > i
+    rcases lt_or_ge (ℓ:ℕ) r with hℓr | hℓr
+    · -- pivot D ℓ > pivot D i = k_i, so D ℓ j = 0
+      have hir : i < r := hi
+      have hi_m : i < m := lt_of_lt_of_le hir hr
+      have hℓ_m : (ℓ:ℕ) < m := lt_of_lt_of_le hℓr hr
+      have hmonoD : pivot D ⟨i, hi_m⟩ < pivot D ⟨ℓ, hℓ_m⟩ := by
+        have h := pivot_strictMono D hr
+          (fun ii hii => by rw [hpeq ii hii]; exact hpiv ii hii) hmono' i ℓ hgt hℓr
+        convert h using 2
+      have hj' : ((j : ℕ) : WithTop ℕ) < pivot D ⟨ℓ, hℓ_m⟩ := by
+        have h1 : ((j : ℕ) : WithTop ℕ) = pivot D ⟨i, hi_m⟩ := by
+          rw [show (⟨i, hi_m⟩ : Fin m) = ⟨i, lt_of_lt_of_le hir hr⟩ from Fin.ext rfl]
+          rw [hpeq i hi]; exact hjA
+        rw [h1]
+        exact hmonoD
+      by_contra hc
+      exact absurd hj' (not_lt_of_ge (pivot_le_of_ne_zero' D _ j hc))
+    · have htop := hzero' (ℓ:ℕ) hℓr ℓ.isLt
+      rw [pivot_eq_top_iff] at htop
+      exact htop j
+
+private lemma pivot_updateRow_mul' {m n : ℕ} (A : Matrix (Fin m) (Fin n) ℚ)
+    (q : Fin m) (c : ℚ) (hc : c ≠ 0) :
+    pivot (A.updateRow q (fun j => c * A q j)) q = pivot A q := by
+  have hrow : (A.updateRow q (fun j => c * A q j)) q = fun j => c * A q j := Matrix.updateRow_self
+  have hset : Finset.univ.filter (fun j : Fin n => (A.updateRow q (fun j => c * A q j)) q j ≠ 0) =
+      Finset.univ.filter (fun j : Fin n => A q j ≠ 0) := by
+    apply Finset.filter_congr
+    intro j _
+    rw [hrow]
+    simp [hc]
+  by_cases hh : ∃ j, A q j ≠ 0
+  · have hh2 : ∃ j, (A.updateRow q (fun j => c * A q j)) q j ≠ 0 := by
+      obtain ⟨j, hj⟩ := hh
+      exact ⟨j, by rw [hrow]; simp [hc, hj]⟩
+    have hp : pivot A q = ((Finset.univ.filter (fun j : Fin n => A q j ≠ 0)).min' (by
+        obtain ⟨j, hj⟩ := hh
+        exact ⟨j, Finset.mem_filter.mpr ⟨Finset.mem_univ j, hj⟩⟩) : WithTop ℕ) := dif_pos hh
+    have hp2 : pivot (A.updateRow q (fun j => c * A q j)) q =
+        ((Finset.univ.filter (fun j : Fin n => (A.updateRow q (fun j => c * A q j)) q j ≠ 0)).min' (by
+        obtain ⟨j, hj⟩ := hh2
+        exact ⟨j, Finset.mem_filter.mpr ⟨Finset.mem_univ j, hj⟩⟩) : WithTop ℕ) := dif_pos hh2
+    rw [hp, hp2]
+    have H1 : (Finset.univ.filter (fun j : Fin n => (A.updateRow q (fun j => c * A q j)) q j ≠ 0)).Nonempty := by
+      obtain ⟨j, hj⟩ := hh2
+      exact ⟨j, Finset.mem_filter.mpr ⟨Finset.mem_univ j, hj⟩⟩
+    have H2 : (Finset.univ.filter (fun j : Fin n => A q j ≠ 0)).Nonempty := by
+      obtain ⟨j, hj⟩ := hh
+      exact ⟨j, Finset.mem_filter.mpr ⟨Finset.mem_univ j, hj⟩⟩
+    have hle : (Finset.univ.filter (fun j : Fin n => (A.updateRow q (fun j => c * A q j)) q j ≠ 0)).min' H1 ≤
+        (Finset.univ.filter (fun j : Fin n => A q j ≠ 0)).min' H2 := by
+      apply Finset.min'_le
+      rw [hset]
+      exact Finset.min'_mem _ _
+    have hle2 : (Finset.univ.filter (fun j : Fin n => A q j ≠ 0)).min' H2 ≤
+        (Finset.univ.filter (fun j : Fin n => (A.updateRow q (fun j => c * A q j)) q j ≠ 0)).min' H1 := by
+      apply Finset.min'_le
+      rw [← hset]
+      exact Finset.min'_mem _ _
+    rw [le_antisymm hle hle2]
+  · have hh2 : ¬ ∃ j, (A.updateRow q (fun j => c * A q j)) q j ≠ 0 := by
+      rintro ⟨j, hj⟩
+      rw [hrow] at hj
+      exact hh ⟨j, by simp [hc] at hj; exact hj⟩
+    rw [pivot, pivot, dif_neg hh, dif_neg hh2]
+
+private lemma pivot_updateRow_mul_eq {m n : ℕ} (A : Matrix (Fin m) (Fin n) ℚ)
+    (q : Fin m) (c : ℚ) (hc : c ≠ 0) :
+    ∀ i : Fin m, pivot (A.updateRow q (fun j => c * A q j)) i = pivot A i := by
+  intro i
+  by_cases hi : i = q
+  · subst hi
+    exact pivot_updateRow_mul' A i c hc
+  · exact pivot_congr (Matrix.updateRow_ne hi)
+
+private lemma IsSREF_updateRow_mul {m n : ℕ} (A : Matrix (Fin m) (Fin n) ℚ)
+    (q : Fin m) (c : ℚ) (hc : c ≠ 0) (hA : IsSREF A) :
+    IsSREF (A.updateRow q (fun j => c * A q j)) := by
+  obtain ⟨r, hr, h1, h2, h3, h4⟩ := hA
+  have hpv := pivot_updateRow_mul_eq A q c hc
+  refine ⟨r, hr, ?_, ?_, ?_, ?_⟩
+  · intro i hi
+    rw [hpv]; exact h1 i hi
+  · intro i hi
+    rw [hpv, hpv]; exact h2 i hi
+  · intro i hri hi
+    rw [hpv]; exact h3 i hri hi
+  · intro i hi ℓ hℓ j hj
+    rw [hpv] at hj
+    by_cases hℓq : ℓ = q
+    · subst hℓq
+      have hrow : (A.updateRow ℓ (fun j => c * A ℓ j)) ℓ = fun j => c * A ℓ j := Matrix.updateRow_self
+      rw [hrow]
+      have hz := h4 i hi ℓ hℓ j hj
+      show c * A ℓ j = 0
+      rw [hz, mul_zero]
+    · have hrow : (A.updateRow q (fun j => c * A q j)) ℓ = A ℓ := Matrix.updateRow_ne hℓq
+      rw [hrow]
+      exact h4 i hi ℓ hℓ j hj
+
 /-- 25. Theorem: row additions turn any `A` into some SREF `D`. -/
 theorem exists_sref_of_rowAddReach (m n : ℕ) (A : Matrix (Fin m) (Fin n) ℚ) :
     ∃ D, RowAddReach A D ∧ IsSREF D := by
-  sorry
+  obtain ⟨B, hAB, hB⟩ := exists_ref_of_rowAddReach m n A
+  obtain ⟨D, hBD, hD⟩ := sref_of_ref B hB
+  exact ⟨D, hAB.trans hBD, hD⟩
 
 /-- 26. Theorem: for `G = [A, B]`, row additions turn `G` into REF `G'` whose first `n`
 columns form an SREF matrix `A'`. -/
@@ -3096,7 +3553,97 @@ private lemma IsRREF_decide {m n : ℕ} (A : Matrix (Fin m) (Fin n) ℚ) :
 into some RREF `D`. -/
 theorem exists_rref_of_rowOpReach (m n : ℕ) (A : Matrix (Fin m) (Fin n) ℚ) :
     ∃ D, RowOpReach A D ∧ IsRREF D := by
-  sorry
+  obtain ⟨B, hAB, hB⟩ := exists_sref_of_rowAddReach m n A
+  obtain ⟨r, hr, hpiv, hmono, hzero, hclear⟩ := hB
+  -- scale each pivot row so that its pivot entry becomes 1
+  have key : ∀ t : ℕ, ∀ (ht : t ≤ r), ∃ C, RowOpReach A C ∧ IsSREF C ∧
+      (∀ i : ℕ, (hi : i < r) → pivot C ⟨i, lt_of_lt_of_le hi hr⟩ = pivot B ⟨i, lt_of_lt_of_le hi hr⟩) ∧
+      (∀ i : ℕ, r ≤ i → (hi : i < m) → pivot C ⟨i, hi⟩ = ⊤) ∧
+      (∀ i : ℕ, (hi : i < t) → ∀ j : Fin n,
+        ((j : ℕ) : WithTop ℕ) = pivot C ⟨i, lt_of_lt_of_le (lt_of_lt_of_le hi ht) hr⟩ →
+          C ⟨i, lt_of_lt_of_le (lt_of_lt_of_le hi ht) hr⟩ j = 1) := by
+    intro t ht
+    induction t with
+    | zero =>
+      exact ⟨B, RowOpReach.add hAB, ⟨r, hr, hpiv, hmono, hzero, hclear⟩, fun i hi => rfl, hzero,
+        fun i hi => absurd hi (by omega)⟩
+    | succ t ih =>
+      obtain ⟨C, hAC, hCS, hpeq, hz, hone⟩ := ih (by omega)
+      by_cases ht' : t < r
+      · have hpttop : pivot C ⟨t, lt_of_lt_of_le ht' hr⟩ < ⊤ := by
+          rw [hpeq t ht']; exact hpiv t ht'
+        obtain ⟨kvf, hpkv⟩ : ∃ kvf : Fin n, pivot C ⟨t, lt_of_lt_of_le ht' hr⟩ = (kvf : WithTop ℕ) :=
+          pivot_exists_coe C _ hpttop
+        have hct : C ⟨t, lt_of_lt_of_le ht' hr⟩ kvf ≠ 0 := pivot_eq_coe_ne_zero C hpkv
+        refine ⟨C.updateRow ⟨t, lt_of_lt_of_le ht' hr⟩ (fun j => (C ⟨t, lt_of_lt_of_le ht' hr⟩ kvf)⁻¹ *
+            C ⟨t, lt_of_lt_of_le ht' hr⟩ j), RowOpReach.mul hAC _ _ (inv_ne_zero hct),
+          IsSREF_updateRow_mul C _ _ (inv_ne_zero hct) hCS, ?_, ?_, ?_⟩
+        · intro i hi
+          rw [pivot_updateRow_mul_eq C _ _ (inv_ne_zero hct) ⟨i, lt_of_lt_of_le hi hr⟩]
+          exact hpeq i hi
+        · intro i hri hi
+          rw [pivot_updateRow_mul_eq C _ _ (inv_ne_zero hct) ⟨i, hi⟩]
+          exact hz i hri hi
+        · intro i hi j hj
+          rcases Nat.lt_or_eq_of_le (by omega : i ≤ t) with hlt | heq
+          · -- i < t: row i untouched
+            have hne : (⟨i, lt_of_lt_of_le (lt_of_lt_of_le hi ht) hr⟩ : Fin m) ≠ ⟨t, lt_of_lt_of_le ht' hr⟩ := by
+              intro hc
+              have h2 := congrArg Fin.val hc
+              simp only [Fin.val_mk] at h2
+              omega
+            have hrow : (C.updateRow ⟨t, lt_of_lt_of_le ht' hr⟩
+                (fun j => (C ⟨t, lt_of_lt_of_le ht' hr⟩ kvf)⁻¹ * C ⟨t, lt_of_lt_of_le ht' hr⟩ j))
+                ⟨i, lt_of_lt_of_le (lt_of_lt_of_le hi ht) hr⟩ = C ⟨i, lt_of_lt_of_le (lt_of_lt_of_le hi ht) hr⟩ :=
+              Matrix.updateRow_ne hne
+            rw [hrow]
+            have hrowp : pivot (C.updateRow ⟨t, lt_of_lt_of_le ht' hr⟩
+                (fun j => (C ⟨t, lt_of_lt_of_le ht' hr⟩ kvf)⁻¹ * C ⟨t, lt_of_lt_of_le ht' hr⟩ j))
+                ⟨i, lt_of_lt_of_le (lt_of_lt_of_le hi ht) hr⟩ =
+                pivot C ⟨i, lt_of_lt_of_le (lt_of_lt_of_le hi ht) hr⟩ :=
+              pivot_congr hrow
+            have hj' : ((j:ℕ) : WithTop ℕ) =
+                pivot C ⟨i, lt_of_lt_of_le (lt_of_lt_of_le hi ht) hr⟩ := by
+              rw [← hrowp]
+              exact hj
+            exact hone i hlt j hj'
+          · -- i = t
+            have hfin : (⟨i, lt_of_lt_of_le (lt_of_lt_of_le hi ht) hr⟩ : Fin m) =
+                ⟨t, lt_of_lt_of_le ht' hr⟩ := Fin.ext (by simp only [Fin.val_mk]; omega)
+            have hj' : ((j:ℕ) : WithTop ℕ) = pivot C ⟨t, lt_of_lt_of_le ht' hr⟩ := by
+              have h := hj
+              rw [hfin, pivot_updateRow_mul_eq C ⟨t, lt_of_lt_of_le ht' hr⟩
+                (C ⟨t, lt_of_lt_of_le ht' hr⟩ kvf)⁻¹ (inv_ne_zero hct)] at h
+              exact h
+            have hjk : j = kvf := Fin.ext (WithTop.coe_inj.mp (hj'.trans hpkv))
+            rw [hjk]
+            rw [hfin, Matrix.updateRow_self]
+            show (C ⟨t, lt_of_lt_of_le ht' hr⟩ kvf)⁻¹ * C ⟨t, lt_of_lt_of_le ht' hr⟩ kvf = 1
+            exact inv_mul_cancel₀ hct
+      · exact ⟨C, hAC, hCS, hpeq, hz, fun i hi => hone i (by omega)⟩
+  obtain ⟨D, hAD, hDS, hpeq, hz, hone⟩ := key r (le_refl r)
+  obtain ⟨rD, hrD, hpivD, hmonoD, hzeroD, hclearD⟩ := hDS
+  refine ⟨D, hAD, rD, hrD, hpivD, hmonoD, hzeroD, fun i hi ℓ j hj => ?_⟩
+  have hplen : rD ≤ r := by
+    by_contra hlt
+    push_neg at hlt
+    have hrm : r < m := lt_of_lt_of_le hlt hrD
+    have h1 : pivot D ⟨r, hrm⟩ < ⊤ := hpivD r hlt
+    have h2 : pivot D ⟨r, hrm⟩ = ⊤ := hz r (le_refl r) hrm
+    rw [h2] at h1
+    exact lt_irrefl _ h1
+  by_cases hℓi : ℓ = ⟨i, lt_of_lt_of_le hi hrD⟩
+  · subst hℓi
+    rw [if_pos rfl]
+    have hir : i < r := lt_of_lt_of_le hi hplen
+    have hjD : ((j:ℕ) : WithTop ℕ) =
+        pivot D ⟨i, lt_of_lt_of_le (lt_of_lt_of_le hir (le_refl r)) hr⟩ := by
+      rw [show (⟨i, lt_of_lt_of_le (lt_of_lt_of_le hir (le_refl r)) hr⟩ : Fin m) =
+        ⟨i, lt_of_lt_of_le hi hrD⟩ from rfl]
+      exact hj
+    exact hone i hir j hjD
+  · rw [if_neg hℓi]
+    exact hclearD i hi ℓ hℓi j hj
 
 /-- 32. Example: an SREF `G₂` that is not RREF, made RREF `G₃` by multiplying rows by
 `1/2` and `-1`. -/
