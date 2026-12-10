@@ -1712,6 +1712,70 @@ noncomputable def complementEmb {n k : ℕ} (i : Fin k → Fin n) (hi : Function
       Finset.card_univ, Fintype.card_fin, Finset.card_univ, Fintype.card_fin])
 
 
+
+/-- The position of a newly inserted element in the sorted enumeration of `insert x S`. -/
+private lemma orderEmb_insert_index_exists {N s : ℕ} (S : Finset (Fin N)) (hS : S.card = s)
+    (x : Fin N) (hx : x ∉ S) :
+    ∃ idx : Fin (s+1), (insert x S).orderEmbOfFin
+      (by rw [Finset.card_insert_of_notMem hx, hS]) idx = x := by
+  have hmem : x ∈ insert x S := Finset.mem_insert_self x S
+  have hrange : x ∈ Set.range ((insert x S).orderEmbOfFin
+      (by rw [Finset.card_insert_of_notMem hx, hS])) := by
+    rw [Finset.range_orderEmbOfFin]
+    exact Finset.mem_coe.mpr hmem
+  exact hrange
+
+
+
+/-- Two cardinality proofs give the same ordered enumeration. -/
+private lemma orderEmbOfFin_proof_irrel {N : ℕ} (S : Finset (Fin N)) {k : ℕ} (h1 h2 : S.card = k) :
+    S.orderEmbOfFin h1 = S.orderEmbOfFin h2 :=
+  RelEmbedding.ext (funext_iff.mp (Finset.orderEmbOfFin_unique h1
+    (fun x => Finset.orderEmbOfFin_mem _ _ _) (S.orderEmbOfFin h2).strictMono).symm)
+
+/-- Skipping the position of an inserted element from the ordered enumeration of
+`insert x S` gives the ordered enumeration of `S`. -/
+private lemma orderEmb_insert_succAbove {N s : ℕ} (S : Finset (Fin N)) (hS : S.card = s)
+    (x : Fin N) (hx : x ∉ S) (idx : Fin (s+1))
+    (hidx : (insert x S).orderEmbOfFin (by rw [Finset.card_insert_of_notMem hx, hS]) idx = x)
+    (q : Fin s) :
+    ((insert x S).orderEmbOfFin (by rw [Finset.card_insert_of_notMem hx, hS]))
+        (idx.succAbove q) = S.orderEmbOfFin hS q := by
+  have hmem : ∀ q, (insert x S).orderEmbOfFin (by rw [Finset.card_insert_of_notMem hx, hS])
+      (idx.succAbove q) ∈ S := by
+    intro q
+    have h1 : (insert x S).orderEmbOfFin (by rw [Finset.card_insert_of_notMem hx, hS])
+        (idx.succAbove q) ∈ insert x S := Finset.orderEmbOfFin_mem _ _ _
+    rw [Finset.mem_insert] at h1
+    rcases h1 with h | h
+    · exfalso
+      apply Fin.succAbove_ne idx q
+      have hEq : ((insert x S).orderEmbOfFin (by rw [Finset.card_insert_of_notMem hx, hS]))
+          (idx.succAbove q) = ((insert x S).orderEmbOfFin (by rw [Finset.card_insert_of_notMem hx, hS])) idx := by
+        rw [h, hidx]
+      exact (Finset.orderEmbOfFin _ _).injective hEq
+    · exact h
+  have hu := Finset.orderEmbOfFin_unique hS hmem
+    (fun a b hab => ((insert x S).orderEmbOfFin _).strictMono (Fin.strictMono_succAbove idx hab))
+  rw [← hu]
+
+
+
+/-- Index glue for the iterated expansion: skipping the position of `r (last s)` from the
+complement enumeration of `insert (r (last s)) (image r)ᶜ` gives the complement enumeration
+of `r`. -/
+private lemma row_glue {n s : ℕ} (r : Fin (s+1) → Fin n) (hr : StrictMono r)
+    (hT : (Finset.univ \ Finset.image r Finset.univ).card = n - (s+1))
+    (hx : r (Fin.last s) ∉ Finset.univ \ Finset.image r Finset.univ) :
+    ∃ idx : Fin ((n - (s+1)) + 1), ∀ q : Fin (n - (s+1)),
+        (insert (r (Fin.last s)) (Finset.univ \ Finset.image r Finset.univ)).orderEmbOfFin
+          (by rw [Finset.card_insert_of_notMem hx, hT]) (idx.succAbove q) =
+        (Finset.univ \ Finset.image r Finset.univ).orderEmbOfFin hT q := by
+  obtain ⟨idx, hidx⟩ := orderEmb_insert_index_exists
+    (Finset.univ \ Finset.image r Finset.univ) hT (r (Fin.last s)) hx
+  exact ⟨idx, fun q => orderEmb_insert_succAbove _ hT _ hx idx hidx q⟩
+
+
 set_option maxHeartbeats 1600000 in
 /-- Row expansion of a minor of the adjugate along the last row: the `(k+1)`-minor is a
 sum of entries times `k`-minors. -/
