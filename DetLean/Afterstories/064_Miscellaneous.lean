@@ -100,7 +100,56 @@ theorem matPow_properties (s : ℕ) (A : Matrix (Fin s) (Fin s) ℤ) (k : ℤ) (
     det s (matPow A m) = (det s A) ^ m ∧
     (matPow A m)ᵀ = matPow Aᵀ m ∧
     adjugate s (matPow A m) = matPow (adjugate s A) m := by
-  sorry
+  have hmul : ∀ (M : Matrix (Fin s) (Fin s) ℤ) (p : ℕ), M * matPow M p = matPow M p * M := by
+    intro M p
+    induction p with
+    | zero => simp [matPow]
+    | succ q ih =>
+      show M * (matPow M q * M) = (matPow M q * M) * M
+      rw [← mul_assoc, ih]
+  have hpow : ∀ mm : ℕ, matPow (k • A) mm = k ^ mm • matPow A mm := by
+    intro mm
+    induction mm with
+    | zero => simp [matPow]
+    | succ p ih =>
+      show matPow (k • A) p * (k • A) = k ^ (p + 1) • (matPow A p * A)
+      rw [ih, Matrix.mul_smul, smul_mul_assoc, smul_smul, pow_succ']
+  have hdet : ∀ mm : ℕ, det s (matPow A mm) = (det s A) ^ mm := by
+    intro mm
+    induction mm with
+    | zero =>
+      show det s 1 = 1
+      rw [show det s (1 : Matrix (Fin s) (Fin s) ℤ) = (1 : Matrix (Fin s) (Fin s) ℤ).det
+        from det_eq_mathlib s 1]
+      exact Matrix.det_one
+    | succ p ih =>
+      show det s (matPow A p * A) = (det s A) ^ (p + 1)
+      rw [show det s (matPow A p * A) = (matPow A p * A).det from det_eq_mathlib s _,
+        Matrix.det_mul, show (matPow A p).det = det s (matPow A p) from (det_eq_mathlib s _).symm,
+        ih, show det s A = A.det from det_eq_mathlib s A, pow_succ]
+  have hT : ∀ mm : ℕ, (matPow A mm)ᵀ = matPow Aᵀ mm := by
+    intro mm
+    induction mm with
+    | zero =>
+      show (1 : Matrix (Fin s) (Fin s) ℤ)ᵀ = 1
+      exact Matrix.transpose_one
+    | succ p ih =>
+      show (matPow A p * A)ᵀ = matPow Aᵀ p * Aᵀ
+      rw [Matrix.transpose_mul, ih]
+      exact hmul Aᵀ p
+  have hadj : ∀ mm : ℕ, adjugate s (matPow A mm) = matPow (adjugate s A) mm := by
+    intro mm
+    induction mm with
+    | zero =>
+      show adjugate s 1 = 1
+      simp [adjugate]
+    | succ p ih =>
+      show adjugate s (matPow A p * A) = matPow (adjugate s A) p * adjugate s A
+      rw [show adjugate s (matPow A p * A) = (matPow A p * A).adjugate from rfl,
+        Matrix.adjugate_mul_distrib,
+        show (matPow A p).adjugate = adjugate s (matPow A p) from rfl, ih]
+      exact hmul (adjugate s A) p
+  exact ⟨hpow m, hdet m, hT m, hadj m⟩
 
 /-- 7. Example: for `n`-square `A`, `B` there are numbers `d₀, …, dₙ` depending on
 their entries with `det (xA + B) = ∑ₖ dₖ x^{n-k}`, `d₀ = det A` and `dₙ = det B`. -/
