@@ -1592,7 +1592,66 @@ theorem binom_inv_sum_example (x : ℚ) (k : ℕ) :
       = (1 - ((-1 : ℚ) ^ k) * binom x k) / (x + 1)) ∧
     (∑ i ∈ Finset.range (k + 1), ((-1 : ℚ) ^ i) / (i + 1) * binom (k : ℚ) i
       = 1 / ((k : ℚ) + 1)) := by
-  sorry
+  have hmain : ∀ (y : ℚ) (m : ℕ), y ≠ -1 →
+      ∑ i ∈ Finset.range m, ((-1 : ℚ) ^ i) / (i + 1) * binom y i
+      = (1 - ((-1 : ℚ) ^ m) * binom y m) / (y + 1) := by
+    intro y m hy
+    induction m with
+    | zero =>
+      rw [Finset.range_zero, Finset.sum_empty, pow_zero, one_mul]
+      rw [show binom y ((0:ℕ) : ℤ) = 1 from by rw [show ((0:ℕ):ℤ) = 0 by rfl, binom, if_pos rfl]]
+      rw [sub_self, zero_div]
+    | succ m ih =>
+      rw [Finset.sum_range_succ, ih, pow_succ]
+      have hrec := (binom_properties y 0 ((m : ℤ) + 1)).1 (by omega : ((m : ℤ) + 1) ≠ 0)
+      rw [show ((m : ℤ) + 1) - 1 = (m : ℤ) by ring] at hrec
+      rw [show (((m : ℤ) + 1 : ℤ) : ℚ) = (m : ℚ) + 1 by push_cast; ring] at hrec
+      rw [show ((m + 1 : ℕ) : ℤ) = (m : ℤ) + 1 by push_cast; ring, hrec]
+      have hy1 : y + 1 ≠ 0 := by
+        intro h
+        apply hy
+        linarith
+      have hm1 : ((m : ℚ) + 1) ≠ 0 := by positivity
+      field_simp
+      ring
+  have hself : ∀ i : ℕ, binom ((i : ℚ)) (i : ℤ) = 1 := by
+    intro i
+    by_cases hi : i = 0
+    · subst hi
+      rw [show ((0:ℕ) : ℤ) = 0 by rfl, binom, if_pos rfl]
+    · rw [binom, if_neg (by omega : (i : ℤ) ≠ 0), if_pos (by positivity : (0:ℤ) < (i:ℤ))]
+      have hnz : fa ((i : ℚ)) (i : ℤ) 1 ≠ 0 := by
+        rw [(fa_self_factorial i).1]
+        positivity
+      exact div_self hnz
+  have hb : ∀ i : ℕ, binom (-1) (i : ℤ) = (-1 : ℚ) ^ i := by
+    intro i
+    have h := (binom_properties 1 0 (i : ℤ)).2.2.2.2.2.1
+    rw [show (-1 : ℚ) = -(1 : ℚ) by ring] at h
+    push_cast at h
+    rw [show (1 : ℚ) + (i : ℚ) - 1 = (i : ℚ) by ring] at h
+    rw [h, hself, mul_one, zpow_natCast]
+  refine ⟨?_, hmain x k, ?_⟩
+  · intro hx
+    subst hx
+    apply Finset.sum_congr rfl
+    intro i hi
+    rw [hb i]
+    have h2 : (-1 : ℚ) ^ i * (-1) ^ i = 1 := by
+      rw [← mul_pow]
+      norm_num
+    have hi1 : ((i : ℚ) + 1) ≠ 0 := by positivity
+    field_simp
+    exact h2
+  · have hk : (k : ℚ) ≠ -1 := by
+      have h : (0 : ℚ) ≤ (k : ℚ) := Nat.cast_nonneg k
+      intro h'
+      rw [h'] at h
+      norm_num at h
+    rw [hmain (k : ℚ) (k + 1) hk]
+    have hz : binom (k : ℚ) ((k + 1 : ℕ) : ℤ) = 0 :=
+      (binom_properties 0 (k : ℤ) ((k + 1 : ℕ) : ℤ)).2.2.2.2.2.2.2.2.2.1 (by omega) (by omega)
+    rw [hz, mul_zero, sub_zero]
 
 /-- 26. Theorem: for positive `n`,
 `∑_{i=1}^n (-1)^(i-1)/i * binom n i = ∑_{l=1}^n 1/l`. -/
