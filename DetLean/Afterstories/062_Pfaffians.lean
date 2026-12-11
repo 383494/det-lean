@@ -7721,3 +7721,39 @@ lemma reindex_congruence {m : ℕ} (e : Fin n ≃ Fin m)
   congr 1
 
 end PfCanonInd
+
+namespace Det
+namespace PfCanonInd
+
+variable {n : ℕ}
+
+lemma canonicalEntry_shift2 (d : ℕ → ℤ) (a c : Fin n) :
+    canonicalEntry (2 + n) (fun k => if k = 0 then (0 : ℤ) else d (k - 1))
+      (⟨2 + (a : ℕ), by omega⟩ : Fin (2 + n))
+      (⟨2 + (c : ℕ), by omega⟩ : Fin (2 + n)) = canonicalEntry n d a c := by
+  unfold canonicalEntry
+  have hdiv : ∀ x : ℕ, (2 + x) / 2 = x / 2 + 1 := fun x => by omega
+  have hmod : ∀ x : ℕ, (2 + x) % 2 = x % 2 := fun x => by omega
+  have hb : ∀ k : ℕ, (fun k => if k = 0 then (0 : ℤ) else d (k - 1)) (k + 1) = d k := by
+    intro k
+    show (if k + 1 = 0 then (0 : ℤ) else d (k + 1 - 1)) = d k
+    rw [if_neg (by omega)]
+    congr 1
+  rw [hdiv, hdiv, hmod]
+  by_cases hac : a = c
+  · rw [if_pos (by
+      have : (a : ℕ) = (c : ℕ) := congrArg Fin.val hac
+      exact Fin.ext (by simp [this])), if_pos hac]
+  · rw [if_neg (by
+      intro h
+      exact hac (Fin.ext (by have := congrArg Fin.val h; simp at this; omega))), if_neg hac]
+    by_cases h : (a : ℕ) / 2 = (c : ℕ) / 2
+    · rw [if_pos (by omega : (a : ℕ) / 2 + 1 = (c : ℕ) / 2 + 1), if_pos h]
+      by_cases ha2 : (a : ℕ) % 2 = 0
+      · rw [if_pos ha2, if_pos ha2]
+        exact hb ((a : ℕ) / 2)
+      · rw [if_neg ha2, if_neg ha2]
+        exact congrArg Neg.neg (hb ((a : ℕ) / 2))
+    · rw [if_neg (by omega), if_neg h]
+
+end PfCanonInd
