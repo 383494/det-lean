@@ -918,7 +918,7 @@ lemma Sfinal_block (n m : ℕ) (a b : ℕ → ℤ) (t : ℤ) :
     simp only [Fin.coe_natAdd, hcast]
     omega
 
-lemma det_fromBlocks_final (A : Matrix (Fin (m + n)) (Fin (m + n)) ℤ)
+lemma det_fromBlocks_final (m n : ℕ) (A : Matrix (Fin (m + n)) (Fin (m + n)) ℤ)
     (B : Matrix (Fin (m + n)) (Fin 1) ℤ) (D : Matrix (Fin 1) (Fin 1) ℤ) :
     (fromBlocks A B 0 D).det = A.det * D.det :=
   Matrix.det_fromBlocks_zero₂₁ A B D
