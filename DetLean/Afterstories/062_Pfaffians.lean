@@ -7124,3 +7124,31 @@ lemma E_apply_self (p q : Fin n) (hpq : p ≠ q) (s : ℤ) (i : Fin n) :
   · rw [if_neg h, if_pos rfl]
 
 end PfE
+
+namespace Det
+namespace PfCanon3
+
+variable {n : ℕ}
+
+/-- The canonical form only reads the block values `b k` with `k` below the size. -/
+lemma canonicalEntry_congr (b b' : ℕ → ℤ)
+    (h : ∀ k, k < n / 2 + 1 → b k = b' k) (i j : Fin n) :
+    canonicalEntry n b i j = canonicalEntry n b' i j := by
+  unfold canonicalEntry
+  by_cases hij : i = j
+  · rw [if_pos hij, if_pos hij]
+  · rw [if_neg hij, if_neg hij]
+    by_cases hd : (i : ℕ) / 2 = (j : ℕ) / 2
+    · rw [if_pos hd, if_pos hd]
+      by_cases hi : (i : ℕ) % 2 = 0
+      · rw [if_pos hi, if_pos hi]
+        congr 1
+        apply h
+        omega
+      · rw [if_neg hi, if_neg hi]
+        congr 1
+        apply h
+        omega
+    · rw [if_neg hd, if_neg hd]
+
+end PfCanon3
