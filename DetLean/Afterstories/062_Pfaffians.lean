@@ -7009,3 +7009,31 @@ lemma permMat_transpose_mul (A : Matrix (Fin n) (Fin n) ℤ) (σ : Equiv.Perm (F
     exact absurd (Finset.mem_univ _) h
 
 end PfCanon2
+
+namespace Det
+namespace PfCanon2
+
+variable {n : ℕ}
+
+/-- The permutation matrix of `σ`: column `j` is the unit vector at `σ j`. -/
+def permMat (σ : Equiv.Perm (Fin n)) : Matrix (Fin n) (Fin n) ℤ :=
+  Matrix.of fun i j => if σ j = i then 1 else 0
+
+/-- Transposition of the permutation matrix: `(permMat σ)ᵀ = permMat σ⁻¹`. -/
+lemma permMat_transpose (σ : Equiv.Perm (Fin n)) :
+    (permMat σ)ᵀ = permMat σ⁻¹ := by
+  ext i j
+  simp only [permMat, Matrix.transpose_apply, Matrix.of_apply]
+  by_cases h : σ i = j
+  · rw [if_pos h]
+    rw [if_pos]
+    rw [← h]
+    simp
+  · rw [if_neg h]
+    rw [if_neg]
+    intro h'
+    apply h
+    rw [← h']
+    simp
+
+end PfCanon2
