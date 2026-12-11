@@ -6149,3 +6149,24 @@ lemma E_op_apply_col_p (A : Matrix (Fin n) (Fin n) ℤ) (p q : Fin n) (hpq : p �
   simp only [h1, if_neg hi, if_neg hpq]
 
 end PfCanon2
+
+namespace Det
+namespace PfCanon2
+
+variable {n : ℕ}
+
+/-- The `(i, q)` entry of `A * E p q s` is `A i q + s * A i p`. -/
+lemma mul_E_apply (A : Matrix (Fin n) (Fin n) ℤ) (p q : Fin n) (hpq : p ≠ q) (s : ℤ)
+    (i : Fin n) :
+    (A * E n p q s) i q = A i q + s * A i p := by
+  rw [mul_E_column _ _ _ _ hpq]
+  simp
+
+/-- The `(i, j)` entry of `A * E p q s` for `j ≠ q` is `A i j`. -/
+lemma mul_E_apply_ne (A : Matrix (Fin n) (Fin n) ℤ) (p q : Fin n) (hpq : p ≠ q) (s : ℤ)
+    (i j : Fin n) (hj : j ≠ q) :
+    (A * E n p q s) i j = A i j := by
+  rw [mul_E_column _ _ _ _ hpq]
+  simp [hj]
+
+end PfCanon2
