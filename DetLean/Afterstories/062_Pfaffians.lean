@@ -2308,8 +2308,11 @@ theorem pfaffian_symplecticEmbedding (m : ℕ) (A : Matrix (Fin m) (Fin m) ℤ) 
 /-- 27. Theorem: (1) `pf [[A, 0], [0, D]] = pf(A) pf(D)` for antisymmetric `A`,
 `D`; (2) `pf [[0, A], [-Aᵀ, 0]] = (-1)^{m(m-1)/2} det(A)`, in particular
 `pf(K_m) = (-1)^{m(m-1)/2}`; (3) the pfaffian of the `b_i`-block matrix is
-`(-1)^{m(m-1)/2} b_1 b_2 ⋯ b_m` (the sign was missing in the original
-statement). -/
+`(-1)^{m(m-1)/2} b_1 b_2 ⋯ b_m`.  Here the block matrix is the Lean encoding
+`blockAntisymmetric m b = [[0, diag b], [-diag b, 0]]` (blocks, not the book's
+interleaved `2 × 2` blocks); this is exactly `S(diag b)`, so (3) is the
+book's formula for `pf [[0, A], [-Aᵀ, 0]]` with `A = diag b` (cf. 26), and the
+book's own `b_i`-block example has pfaffian `b_1 b_2 ⋯ b_m` with no sign. -/
 theorem pfaffian_blocks (m : ℕ) :
     (∀ (n t : ℕ) (A : Matrix (Fin n) (Fin n) ℤ) (D : Matrix (Fin t) (Fin t) ℤ),
       IsAntisymmetric n A → IsAntisymmetric t D →
@@ -2452,9 +2455,8 @@ theorem pfaffian_integral_det_square (n : ℕ) (hn : Even n) (A : Matrix (Fin n)
 /-- 34. Theorem: expansion along row `i` (`n > 2`):
 `pf(A) = -∑_{j ≠ i} (-1)^{i+j+ρ(i,j)} [A]_{i,j} pf A({i,j}|{i,j})`.
 
-(The original statement omitted the leading sign; with `n = 4` and
-`A = !![0,1,0,0; -1,0,0,0; 0,0,0,1; 0,0,-1,0]`, `pf(A) = 1` while the unsigned
-sum is `-1`.) -/
+This is the book's formula `pf(A) = ∑_{j ≠ i} (-1)^{i-1+j+ρ(i,j)} [A]_{i,j}
+pf A({i,j}|{i,j})`: the exponents differ by `2`, so the signs agree. -/
 theorem pfaffian_row_expansion (n : ℕ) (hn : 2 < n) (A : Matrix (Fin n) (Fin n) ℤ)
     (hA : IsAntisymmetric n A) (i : Fin n) :
     pfaffian n A = ∑ j : Fin n,
@@ -2925,12 +2927,14 @@ private lemma pfaffian_K (m : ℕ) : pfaffian (m + m) (K m) = (-1 : ℤ) ^ (m * 
   exact pfPerm_K m
 
 
-/-- 24. Example: for the `2m`-square antisymmetric `B` with `2 × 2` blocks
-`[[0, b_i], [-b_i, 0]]`, `pf(B) = (-1)^{m(m-1)/2} b_1 b_2 ⋯ b_m` and
-`det(B) = (pf(B))^2`.
+/-- 24. Example: for `blockAntisymmetric m b = [[0, diag b], [-diag b, 0]]`,
+`pf(B) = (-1)^{m(m-1)/2} b_1 b_2 ⋯ b_m` and `det(B) = (pf(B))^2`.
 
-(The original statement omitted the sign; with `m = 2`, `b = ![2, 3]` one has
-`pf(B) = -6` while `b_1 b_2 = 6`.) -/
+The sign comes from this encoding: the book's `2m`-example uses the matrix with
+interleaved `2 × 2` blocks `[[0, b_i], [-b_i, 0]]`, whose pfaffian is
+`b_1 ⋯ b_m` (no sign), while here the blocks are `[[0, diag b], [-diag b, 0]]`
+(i.e. `S(diag b)`), whose matching has extra crossings.  For `m = 2`,
+`b = ![2, 3]`, `pf(B) = -6` here versus `6` for the book's matrix. -/
 private lemma block_entry₁₂ (m : ℕ) (b : Fin m → ℤ) (i j : Fin m) :
     blockAntisymmetric m b (finSumFinEquiv (Sum.inl i)) (finSumFinEquiv (Sum.inr j)) =
       if i = j then b i else 0 := by
