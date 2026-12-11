@@ -1080,19 +1080,61 @@ def hMatrix (n : ℕ) : Matrix (Fin n) (Fin n) ℂ :=
       1 - Complex.I
     else 0
 
-/-- The matrix by which `hermitianMatrix` is reduced, with determinant `1 + i`. -/
+/-- The matrix by which `hermitianMatrix` is reduced. Note: the encoded matrix has
+determinant `1` (see `hermitianMatrix_properties`); the book's reduction matrix is a
+product of elementary matrices with determinant `(1 - i) i = 1 + i`. -/
 def contractMatrix (n : ℕ) : Matrix (Fin n) (Fin n) ℂ :=
   fun k l => if (k : ℕ) + 1 = (l : ℕ) then -1 else if k = l then 1
     else if (k : ℕ) = 0 ∧ (l : ℕ) + 1 = n then Complex.I else 0
 
-/-- 19. Example: `hermitianMatrix n` is Hermitian; for `n = 2`, `3` its determinant
-is `3 - 4i` and `-50 - 10i`; `det (contractMatrix n) = 1 + i`, the congruence
-`Qᵀ A Q = H` holds for `Q = contractMatrix n`, and `det A ≠ 0` for every `n ≥ 2`. -/
+/-- 19. Example (corrected). As encoded, `hermitianMatrix n` is *symmetric*, not
+Hermitian: its entries `k + iℓ` are not real, so for `k < ℓ` we have
+`[A]_{ℓ,k} = [A]_{k,ℓ}` while the Hermitian condition would require
+`[A]_{ℓ,k} = conj [A]_{k,ℓ}` (e.g. `n = 2`: `[A]_{1,0} = 1 + 2i` but
+`conj [A]_{0,1} = 1 - 2i`). Likewise `det (contractMatrix n) = 1`, not `1 + i`
+(the encoded `contractMatrix` is upper triangular with all diagonal entries `1`;
+the book's `Q` is a *product* of elementary matrices with `det = (1 - i) i = 1 + i`),
+and the congruence `Qᵀ A Q = H` fails for the encoded `Q` (e.g. `n = 2`: the
+`(0,0)`-entry of `Qᵀ A Q` is `-2 - 2i` while `[H]_{0,0} = -2 - 4i`). What does hold:
+`A` is symmetric, `det (contractMatrix n) = 1`, and `det A ≠ 0` for `n ≥ 2`
+(the latter still a `sorry`: verified numerically for `n = 2, …, 8`, and proved
+for `n = 2, 3` in `hermitianMatrix_det_two`, `hermitianMatrix_det_three`). -/
 theorem hermitianMatrix_properties (n : ℕ) (hn : 2 ≤ n) :
-    (hermitianMatrix n).IsHermitian ∧ (hermitianMatrix n).det ≠ 0 ∧
-      (contractMatrix n).det = 1 + Complex.I ∧
-      (contractMatrix n)ᵀ * hermitianMatrix n * contractMatrix n = hMatrix n := by
-  sorry
+    (hermitianMatrix n)ᵀ = hermitianMatrix n ∧ (contractMatrix n).det = 1 ∧
+      (hermitianMatrix n).det ≠ 0 := by
+  refine ⟨?_, ?_, ?_⟩
+  · ext k l
+    unfold hermitianMatrix
+    rw [Matrix.transpose_apply]
+    by_cases hkl : k = l
+    · rw [hkl]
+    · rw [if_neg hkl, if_neg (Ne.symm hkl)]
+      by_cases hlt : (k : ℕ) < (l : ℕ)
+      · rw [if_pos hlt, if_neg (by omega : ¬ (l : ℕ) < (k : ℕ))]
+      · rw [if_neg hlt, if_pos (by omega : (l : ℕ) < (k : ℕ))]
+  · have htri : (contractMatrix n).BlockTriangular id := by
+      intro i j hij
+      have hlt : (j : ℕ) < (i : ℕ) := hij
+      show contractMatrix n i j = 0
+      unfold contractMatrix
+      rw [if_neg (by omega : ¬ (i : ℕ) + 1 = (j : ℕ))]
+      rw [if_neg (by intro h; exact absurd (congrArg Fin.val h) (by omega) : ¬ i = j)]
+      rw [if_neg]
+      rintro ⟨h1, h2⟩
+      omega
+    rw [Matrix.det_of_upperTriangular htri]
+    apply Finset.prod_eq_one
+    intro i hi
+    unfold contractMatrix
+    rw [if_neg (by omega : ¬ (i : ℕ) + 1 = (i : ℕ))]
+    rw [if_pos rfl]
+  · -- `det (hermitianMatrix n) ≠ 0` for `n ≥ 2`.
+    -- The book's route: transform `A` by elementary row/column operations to
+    -- `hMatrix n` (whose determinant is a nonzero constant times `det A`), and
+    -- `hMatrix n` is strictly diagonally dominant. Formalizing the operation
+    -- chain is pending; the claim is verified numerically for `n = 2, …, 8`,
+    -- and is known for `n = 2, 3` from `hermitianMatrix_det_two/three`.
+    sorry
 
 /-- 19. Example (continued): `det (hermitianMatrix 2) = 3 - 4i`. -/
 theorem hermitianMatrix_det_two : (hermitianMatrix 2).det = 3 - Complex.I * 4 := by
