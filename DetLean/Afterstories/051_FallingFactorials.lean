@@ -2219,11 +2219,202 @@ theorem Tmat_properties (h x y : ℚ) (s : ℕ) (hs : 0 < s) :
 
 /-- 39. Theorem: for `P`, `Q` and `D` as above, `P Q = Q P = 1`, `det P = det Q = 1`,
 `D D = 1` and `Q = D P D`. -/
-theorem Pmat_Qmat_Dmat (s : ℕ) (hs : 0 < s) :
+private lemma alt_choose_sum (i j : ℕ) :
+    (∑ k ∈ Finset.range (i + 1),
+        ((-1 : ℚ) ^ ((k : ℤ) - (j : ℤ))) * binom (i : ℚ) (k : ℤ) * binom (k : ℚ) (j : ℤ))
+      = if i = j then 1 else 0 := by
+  have hcast : ∀ (k j : ℕ), k < j → ((k : ℤ) - (j : ℤ)) < 0 := by
+    intro k j hkj
+    omega
+  have hneg0 : ∀ (x : ℚ) (q : ℤ), q < 0 → binom x q = 0 := by
+    intro x q hq
+    rw [binom, if_neg (by omega), if_neg (by omega)]
+  have hbin : ∀ k : ℕ, binom (i : ℚ) (k : ℤ) * binom (k : ℚ) (j : ℤ)
+      = binom (i : ℚ) (j : ℤ) * binom ((i : ℚ) - j) ((k : ℤ) - j) := by
+    intro k
+    have h := binom_mul_binom (i : ℚ) (k : ℤ) (j : ℤ)
+    simpa using h
+  have hterm : ∀ k ∈ Finset.range (i + 1),
+      ((-1 : ℚ) ^ ((k : ℤ) - (j : ℤ))) * binom (i : ℚ) (k : ℤ) * binom (k : ℚ) (j : ℤ)
+      = binom (i : ℚ) (j : ℤ) *
+          (((-1 : ℚ) ^ ((k : ℤ) - (j : ℤ))) * binom ((i : ℚ) - j) ((k : ℤ) - j)) := by
+    intro k hk
+    rw [mul_assoc,
+      show binom (i : ℚ) (k : ℤ) * binom (k : ℚ) (j : ℤ)
+        = binom (i : ℚ) (j : ℤ) * binom ((i : ℚ) - j) ((k : ℤ) - j) from hbin k]
+    ring
+  rw [Finset.sum_congr rfl hterm, ← Finset.mul_sum]
+  have hfin : (∑ k ∈ Finset.range (i + 1),
+      ((-1 : ℚ) ^ ((k : ℤ) - (j : ℤ))) * binom ((i : ℚ) - j) ((k : ℤ) - j))
+      = if i = j then 1 else 0 := by
+    rcases lt_or_ge i j with hij | hji
+    · have hzero : ∀ k ∈ Finset.range (i + 1),
+          ((-1 : ℚ) ^ ((k : ℤ) - (j : ℤ))) * binom ((i : ℚ) - j) ((k : ℤ) - j) = 0 := by
+        intro k hk
+        have hkj : k < j := by
+          rw [Finset.mem_range] at hk
+          omega
+        rw [hneg0 ((i : ℚ) - j) ((k : ℤ) - j) (hcast k j hkj), mul_zero]
+      rw [Finset.sum_congr rfl hzero, Finset.sum_const_zero, if_neg (by omega : i ≠ j)]
+    · have hdrop : ∀ k ∈ Finset.range (i + 1), k < j →
+          ((-1 : ℚ) ^ ((k : ℤ) - (j : ℤ))) * binom ((i : ℚ) - j) ((k : ℤ) - j) = 0 := by
+        intro k hk hkj
+        rw [hneg0 ((i : ℚ) - j) ((k : ℤ) - j) (hcast k j hkj), mul_zero]
+      have hsplit : (∑ k ∈ Finset.range (i + 1),
+          ((-1 : ℚ) ^ ((k : ℤ) - (j : ℤ))) * binom ((i : ℚ) - j) ((k : ℤ) - j))
+          = ∑ t ∈ Finset.range (i + 1 - j),
+            ((-1 : ℚ) ^ t) * binom ((i - j : ℕ) : ℚ) (t : ℤ) := by
+        have hthis := Finset.sum_range_add (fun k => ((-1 : ℚ) ^ ((k : ℤ) - (j : ℤ)))
+          * binom ((i : ℚ) - j) ((k : ℤ) - j)) j (i + 1 - j)
+        rw [show j + (i + 1 - j) = i + 1 by omega] at hthis
+        rw [hthis]
+        have h0 : (∑ k ∈ Finset.range j,
+            ((-1 : ℚ) ^ ((k : ℤ) - (j : ℤ))) * binom ((i : ℚ) - j) ((k : ℤ) - j)) = 0 := by
+          apply Finset.sum_eq_zero
+          intro k hk
+          have hkj : k < j := Finset.mem_range.mp hk
+          exact hdrop k (Finset.mem_range.mpr (by omega)) hkj
+        rw [h0, zero_add]
+        apply Finset.sum_congr rfl
+        intro t ht
+        rw [Finset.mem_range] at ht
+        rw [show ((j + t : ℕ) : ℤ) - (j : ℤ) = (t : ℤ) by push_cast; ring]
+        rw [show ((i : ℚ) - j) = ((i - j : ℕ) : ℚ) by rw [Nat.cast_sub hji]]
+        simp only [zpow_natCast]
+      rw [hsplit]
+      rcases eq_or_lt_of_le hji with heq | hlt
+      · rw [← heq, if_pos rfl]
+        rw [show j + 1 - j = 1 by omega, Finset.range_one, Finset.sum_singleton]
+        rw [show ((0:ℕ):ℤ) = 0 by rfl, binom, if_pos rfl]
+        norm_num
+      · rw [if_neg (by omega : i ≠ j)]
+        have hk1 : 1 ≤ i - j := by omega
+        have h := (binom_alternating_sum ((i - j : ℕ) : ℚ) (i - j)).2.2 hk1
+        rw [show i + 1 - j = (i - j) + 1 by omega]
+        exact h
+  rw [hfin]
+  rcases eq_or_ne i j with h | h
+  · rw [if_pos h, mul_one, h]
+    have h1 := (binom_properties (j : ℚ) (j : ℤ) 0).2.2.2.2.2.2.2.2.2.2 (by omega)
+    rw [show (j : ℤ) - 0 = (j : ℤ) by ring] at h1
+    exact h1.symm
+  · rw [if_neg h, mul_zero]
+
+private lemma alt_choose_sum' (i j s : ℕ) (hs : i < s) :
+    (∑ k ∈ Finset.range s,
+        ((-1 : ℚ) ^ ((k : ℤ) - (j : ℤ))) * binom (i : ℚ) (k : ℤ) * binom (k : ℚ) (j : ℤ))
+      = if i = j then 1 else 0 := by
+  rw [← alt_choose_sum i j]
+  rw [← Finset.sum_subset (show Finset.range (i + 1) ⊆ Finset.range s from by
+    intro k hk
+    rw [Finset.mem_range] at hk ⊢
+    omega)]
+  intro k hk hk'
+  rw [Finset.mem_range] at hk hk'
+  rw [show binom (i : ℚ) (k : ℤ) = 0 from
+    (binom_properties 0 (i : ℤ) (k : ℤ)).2.2.2.2.2.2.2.2.2.1 (by positivity) (by omega)]
+  ring
+
+private theorem pmat_qmat_dmat_aux (s : ℕ) (hs : 0 < s) :
     Pmat s * Qmat s = 1 ∧ Qmat s * Pmat s = 1 ∧
     (Pmat s).det = 1 ∧ (Qmat s).det = 1 ∧
     Dmat s * Dmat s = 1 ∧ Qmat s = Dmat s * Pmat s * Dmat s := by
-  sorry
+  have hPQ : Pmat s * Qmat s = 1 := by
+    ext i j
+    rw [Matrix.mul_apply, Matrix.one_apply, Finset.sum_fin_eq_sum_range]
+    have hterm : ∀ k ∈ Finset.range s,
+        (if h : k < s then Pmat s i ⟨k, h⟩ * Qmat s ⟨k, h⟩ j else 0)
+        = ((-1 : ℚ) ^ ((k : ℤ) - (j : ℤ))) * binom (i : ℚ) (k : ℤ) * binom (k : ℚ) (j : ℤ) := by
+      intro k hk
+      rw [dif_pos (Finset.mem_range.mp hk)]
+      simp only [Pmat, Qmat, Fin.val_mk]
+      ring
+    rw [Finset.sum_congr rfl hterm, alt_choose_sum' (i : ℕ) (j : ℕ) s i.isLt]
+    by_cases h : i = j
+    · subst h
+      rw [if_pos rfl, if_pos rfl]
+    · rw [if_neg (fun h' => h (Fin.ext h')), if_neg h]
+  have hdP : (Pmat s).det = 1 := by
+    have htri : (Pmat s).BlockTriangular OrderDual.toDual := by
+      intro i j hij
+      simp only [Pmat]
+      show binom (i : ℚ) (j : ℤ) = 0
+      have hlt : (i : ℤ) < (j : ℤ) := by
+        exact_mod_cast hij
+      rw [show (i : ℚ) = ((i : ℤ) : ℚ) by push_cast; ring]
+      exact (binom_properties (((i : ℤ) : ℚ)) ((i : ℤ)) (j : ℤ)).2.2.2.2.2.2.2.2.2.1 (by omega) hlt
+    rw [Matrix.det_of_lowerTriangular (Pmat s) htri]
+    apply Finset.prod_eq_one
+    intro i _
+    show binom ((i : ℕ) : ℚ) ((i : ℕ) : ℤ) = 1
+    have h1 := (binom_properties (i : ℚ) (i : ℤ) 0).2.2.2.2.2.2.2.2.2.2 (by omega)
+    rw [show (i : ℤ) - 0 = (i : ℤ) by ring] at h1
+    exact h1.symm
+  have hdQ : (Qmat s).det = 1 := by
+    have htri : (Qmat s).BlockTriangular OrderDual.toDual := by
+      intro i j hij
+      simp only [Qmat]
+      have hlt : (i : ℤ) < (j : ℤ) := by
+        exact_mod_cast hij
+      rw [show binom (i : ℚ) (j : ℤ) = 0 from
+        (binom_properties 0 (i : ℤ) (j : ℤ)).2.2.2.2.2.2.2.2.2.1 (by positivity) hlt]
+      ring
+    rw [Matrix.det_of_lowerTriangular (Qmat s) htri]
+    apply Finset.prod_eq_one
+    intro i _
+    simp only [Qmat]
+    rw [show ((i : ℤ) - (i : ℤ)) = 0 by ring]
+    simp only [zpow_zero, mul_one]
+    by_cases hi : ((i : ℕ) : ℤ) = 0
+    · rw [show binom ((i : ℕ) : ℚ) ((i : ℕ) : ℤ) = 1 from by
+        rw [binom, if_pos hi]]
+      rw [one_mul]
+    · have hpos : (0 : ℤ) < ((i : ℕ) : ℤ) := lt_of_le_of_ne (by positivity) (Ne.symm hi)
+      rw [show binom ((i : ℕ) : ℚ) ((i : ℕ) : ℤ) = 1 from by
+        rw [binom, if_neg hi, if_pos hpos]
+        have hnz : fa (((i : ℕ)) : ℚ) (((i : ℕ)) : ℤ) 1 ≠ 0 := by
+          rw [(fa_self_factorial (i : ℕ)).1]
+          positivity
+        exact div_self hnz]
+      rw [one_mul]
+  have hsign : ∀ i j : Fin s,
+      (-1 : ℚ) ^ ((i : ℤ) - (j : ℤ)) = (-1 : ℚ) ^ (i : ℕ) * (-1 : ℚ) ^ (j : ℕ) := by
+    intro i j
+    rw [← Int.cast_negOnePow ℚ ((i : ℤ) - (j : ℤ)), Int.negOnePow_sub]
+    push_cast
+    rw [Int.cast_negOnePow_natCast, Int.cast_negOnePow_natCast]
+  have hD : Dmat s = Matrix.diagonal (fun j : Fin s => (-1 : ℚ) ^ (j : ℕ)) := by
+    ext i j
+    rw [Dmat, Matrix.diagonal_apply]
+    by_cases h : i = j
+    · subst h
+      rw [if_pos rfl]
+    · rw [if_neg h, if_neg h]
+  have hDD : Dmat s * Dmat s = 1 := by
+    rw [hD, Matrix.diagonal_mul_diagonal]
+    rw [show (Matrix.diagonal fun i : Fin s => (-1 : ℚ) ^ (i : ℕ) * (-1 : ℚ) ^ (i : ℕ))
+        = Matrix.diagonal (fun _ : Fin s => (1 : ℚ)) from by
+      ext i
+      simp only [Matrix.diagonal_apply]
+      split_ifs with h
+      · rw [show (-1 : ℚ) ^ (i : ℕ) * (-1 : ℚ) ^ (i : ℕ) = (-1 : ℚ) ^ ((i : ℕ) + (i : ℕ)) from
+          (pow_add _ _ _).symm, show ((i : ℕ) + (i : ℕ)) = 2 * (i : ℕ) by ring,
+          pow_mul, show (-1 : ℚ) ^ 2 = 1 by norm_num, one_pow]
+      · rfl]
+    exact Matrix.diagonal_one
+  have hQD : Qmat s = Dmat s * Pmat s * Dmat s := by
+    rw [hD]
+    ext i j
+    simp only [Matrix.diagonal_mul, Matrix.mul_diagonal, Pmat, Qmat]
+    rw [hsign i j]
+    ring
+  exact ⟨hPQ, Matrix.mul_eq_one_comm.mp hPQ, hdP, hdQ, hDD, hQD⟩
+
+theorem Pmat_Qmat_Dmat (s : ℕ) (hs : 0 < s) :
+    Pmat s * Qmat s = 1 ∧ Qmat s * Pmat s = 1 ∧
+    (Pmat s).det = 1 ∧ (Qmat s).det = 1 ∧
+    Dmat s * Dmat s = 1 ∧ Qmat s = Dmat s * Pmat s * Dmat s :=
+  pmat_qmat_dmat_aux s hs
 
 /-- 40. Example: `[P Pᵀ]_{i,j} = binom (i+j) j`; the entries of `P Pᵀ` are again binomial
 coefficients. -/
