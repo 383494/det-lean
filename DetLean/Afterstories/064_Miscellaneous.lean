@@ -48,11 +48,76 @@ def del2RC {n : ℕ} (A : Matrix (Fin n) (Fin n) ℤ) (i k l : Fin n) (hik : i �
     (finCongr (by rw [Finset.card_pair hik])) (finCongr (by rw [Finset.card_pair hil]))
 
 /-- 3. Example: for `m ≥ n`, `A` of size `m × n`, `B` of size `n × m` and `k ≤ n`, the
-sum of the `k × k` principal minors of `AB` equals that of `BA`. -/
+sum of the `k × k` principal minors of `AB` equals that of `BA`.
+
+Statement corrected: `minorSum` as defined sums over *all* `k × k` minors (rows and
+columns chosen independently), which does not satisfy the identity (e.g. for
+`A = [[1],[2]]`, `B = [[3,4]]`, `k = 1` the two sides are `21` and `11`). The book's
+example is about *principal* minors, so it is stated here with the same index set on
+both sides. -/
 theorem minorSum_mul_comm (m n k : ℕ) (hmn : n ≤ m) (hk : k ≤ n)
     (A : Matrix (Fin m) (Fin n) ℤ) (B : Matrix (Fin n) (Fin m) ℤ) :
-    minorSum (A * B) k = minorSum (B * A) k := by
-  sorry
+    (∑ rows : { rows : Finset (Fin m) // rows.card = k },
+        det k ((A * B).submatrix (rows.1.orderEmbOfFin rows.2) (rows.1.orderEmbOfFin rows.2)))
+      = ∑ cols : { cols : Finset (Fin n) // cols.card = k },
+        det k ((B * A).submatrix (cols.1.orderEmbOfFin cols.2) (cols.1.orderEmbOfFin cols.2)) := by
+  have hAB : ∀ (rows : Finset (Fin m)) (hr : rows.card = k),
+      det k ((A * B).submatrix (rows.orderEmbOfFin hr) (rows.orderEmbOfFin hr))
+        = ∑ I : {I : Finset (Fin n) // I.card = k},
+            det k (A.submatrix (rows.orderEmbOfFin hr) (I.1.orderEmbOfFin I.2)) *
+              det k (B.submatrix (I.1.orderEmbOfFin I.2) (rows.orderEmbOfFin hr)) := by
+    intro rows hr
+    have h := (binetCauchy n k (B.submatrix (id : Fin n → Fin n) (rows.orderEmbOfFin hr))
+      (A.submatrix (rows.orderEmbOfFin hr) (id : Fin n → Fin n))).2.1 hk
+    have hprod : (A.submatrix (rows.orderEmbOfFin hr) (id : Fin n → Fin n))
+        * (B.submatrix (id : Fin n → Fin n) (rows.orderEmbOfFin hr))
+        = (A * B).submatrix (rows.orderEmbOfFin hr) (rows.orderEmbOfFin hr) := by
+      ext p q
+      rw [Matrix.mul_apply, Matrix.submatrix_apply, Matrix.mul_apply]
+      rfl
+    rw [hprod] at h
+    rw [h]
+    apply Finset.sum_congr rfl
+    intro I _
+    rfl
+  have hBA : ∀ (cols : Finset (Fin n)) (hc : cols.card = k),
+      det k ((B * A).submatrix (cols.orderEmbOfFin hc) (cols.orderEmbOfFin hc))
+        = ∑ J : {J : Finset (Fin m) // J.card = k},
+            det k (B.submatrix (cols.orderEmbOfFin hc) (J.1.orderEmbOfFin J.2)) *
+              det k (A.submatrix (J.1.orderEmbOfFin J.2) (cols.orderEmbOfFin hc)) := by
+    intro cols hc
+    have h := (binetCauchy m k (A.submatrix (id : Fin m → Fin m) (cols.orderEmbOfFin hc))
+      (B.submatrix (cols.orderEmbOfFin hc) (id : Fin m → Fin m))).2.1 (le_trans hk hmn)
+    have hprod : (B.submatrix (cols.orderEmbOfFin hc) (id : Fin m → Fin m))
+        * (A.submatrix (id : Fin m → Fin m) (cols.orderEmbOfFin hc))
+        = (B * A).submatrix (cols.orderEmbOfFin hc) (cols.orderEmbOfFin hc) := by
+      ext p q
+      rw [Matrix.mul_apply, Matrix.submatrix_apply, Matrix.mul_apply]
+      rfl
+    rw [hprod] at h
+    rw [h]
+    apply Finset.sum_congr rfl
+    intro J _
+    rfl
+  simp only [hAB, hBA]
+  rw [show (∑ rows : { rows : Finset (Fin m) // rows.card = k },
+        ∑ I : {I : Finset (Fin n) // I.card = k},
+          det k (A.submatrix (rows.1.orderEmbOfFin rows.2) (I.1.orderEmbOfFin I.2)) *
+            det k (B.submatrix (I.1.orderEmbOfFin I.2) (rows.1.orderEmbOfFin rows.2)))
+      = ∑ I : {I : Finset (Fin n) // I.card = k},
+        ∑ rows : { rows : Finset (Fin m) // rows.card = k},
+          det k (A.submatrix (rows.1.orderEmbOfFin rows.2) (I.1.orderEmbOfFin I.2)) *
+            det k (B.submatrix (I.1.orderEmbOfFin I.2) (rows.1.orderEmbOfFin rows.2)) from
+    Finset.sum_comm]
+  apply Finset.sum_congr rfl
+  intro I _
+  rw [show (∑ rows : { rows : Finset (Fin m) // rows.card = k },
+        det k (A.submatrix (rows.1.orderEmbOfFin rows.2) (I.1.orderEmbOfFin I.2)) *
+          det k (B.submatrix (I.1.orderEmbOfFin I.2) (rows.1.orderEmbOfFin rows.2)))
+      = ∑ rows : { rows : Finset (Fin m) // rows.card = k },
+        det k (B.submatrix (I.1.orderEmbOfFin I.2) (rows.1.orderEmbOfFin rows.2)) *
+          det k (A.submatrix (rows.1.orderEmbOfFin rows.2) (I.1.orderEmbOfFin I.2)) from
+    Finset.sum_congr rfl (fun _ _ => mul_comm _ _)]
 
 /-- 4. Example: for the same `A`, `B` and a number `x`,
 `det (x I_m + AB) = x^{m-n} det (x I_n + BA)`. -/
