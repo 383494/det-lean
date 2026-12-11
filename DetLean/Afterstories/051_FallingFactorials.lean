@@ -76,58 +76,58 @@ theorem matrix_consequences {R : Type*} [CommRing R] (s : ℕ)
 
 /-- 4. Definition: the `m`-th power of a square matrix, for `m : ℕ`, by `A ^ 0 = 1` and
 `A ^ (m + 1) = A ^ m * A`. -/
-noncomputable def matPow {R : Type*} [Semiring R] {s : ℕ} (A : Matrix (Fin s) (Fin s) R) :
+noncomputable def matPowFalling {R : Type*} [Semiring R] {s : ℕ} (A : Matrix (Fin s) (Fin s) R) :
     ℕ → Matrix (Fin s) (Fin s) R
   | 0 => 1
-  | k + 1 => matPow A k * A
+  | k + 1 => matPowFalling A k * A
 
 /-- 5. Example: every power of the identity matrix is the identity. -/
 theorem matPow_one {R : Type*} [Semiring R] (s m : ℕ) :
-    matPow (1 : Matrix (Fin s) (Fin s) R) m = 1 := by
+    matPowFalling (1 : Matrix (Fin s) (Fin s) R) m = 1 := by
   induction m with
   | zero => rfl
-  | succ k ih => show matPow (1 : Matrix (Fin s) (Fin s) R) k * 1 = 1; rw [ih, mul_one]
+  | succ k ih => show matPowFalling (1 : Matrix (Fin s) (Fin s) R) k * 1 = 1; rw [ih, mul_one]
 
 /-- 6. Theorem: exponent laws `A ^ (l + m) = A ^ l * A ^ m` and `(A ^ l) ^ m = A ^ (l * m)`. -/
 theorem matPow_add_mul {R : Type*} [Semiring R] (s : ℕ) (A : Matrix (Fin s) (Fin s) R)
     (l m : ℕ) :
-    matPow A (l + m) = matPow A l * matPow A m ∧
-    matPow (matPow A l) m = matPow A (l * m) := by
-  have h1 : ∀ a b : ℕ, matPow A (a + b) = matPow A a * matPow A b := by
+    matPowFalling A (l + m) = matPowFalling A l * matPowFalling A m ∧
+    matPowFalling (matPowFalling A l) m = matPowFalling A (l * m) := by
+  have h1 : ∀ a b : ℕ, matPowFalling A (a + b) = matPowFalling A a * matPowFalling A b := by
     intro a b
     induction b with
     | zero => rw [Nat.add_zero]; exact (mul_one _).symm
     | succ k ih =>
       rw [Nat.add_succ]
-      show matPow A (a + k) * A = matPow A a * (matPow A k * A)
+      show matPowFalling A (a + k) * A = matPowFalling A a * (matPowFalling A k * A)
       rw [ih, mul_assoc]
   constructor
   · exact h1 l m
   · induction m with
     | zero => rfl
     | succ k ih =>
-      show matPow (matPow A l) k * matPow A l = matPow A (l * (k + 1))
+      show matPowFalling (matPowFalling A l) k * matPowFalling A l = matPowFalling A (l * (k + 1))
       rw [ih, Nat.mul_succ, ← h1]
 
 /-- 7. Example: for two non-commuting `2 × 2` matrices and `m = 2`, `(AB)^2 ≠ A^2 B^2`. -/
 theorem matPow_mul_ne :
     let A : Matrix (Fin 2) (Fin 2) ℤ := !![1, 1; 0, 1]
     let B : Matrix (Fin 2) (Fin 2) ℤ := !![1, 0; 1, 1]
-    A * B = !![2, 1; 1, 1] ∧ matPow A 2 = !![1, 2; 0, 1] ∧
-    matPow B 2 = !![1, 0; 2, 1] ∧ matPow (A * B) 2 = !![5, 3; 3, 2] ∧
-    matPow A 2 * matPow B 2 = !![5, 2; 2, 1] ∧
-    matPow (A * B) 2 ≠ matPow A 2 * matPow B 2 := by
+    A * B = !![2, 1; 1, 1] ∧ matPowFalling A 2 = !![1, 2; 0, 1] ∧
+    matPowFalling B 2 = !![1, 0; 2, 1] ∧ matPowFalling (A * B) 2 = !![5, 3; 3, 2] ∧
+    matPowFalling A 2 * matPowFalling B 2 = !![5, 2; 2, 1] ∧
+    matPowFalling (A * B) 2 ≠ matPowFalling A 2 * matPowFalling B 2 := by
   decide
 
 private theorem matPow_eq_pow {R : Type*} [Semiring R] {s : ℕ} (A : Matrix (Fin s) (Fin s) R)
-    (n : ℕ) : matPow A n = A ^ n := by
+    (n : ℕ) : matPowFalling A n = A ^ n := by
   induction n with
   | zero => rfl
   | succ k ih => rw [pow_succ]; exact congrArg (· * A) ih
 /-- 8. Theorem: if `A B = B A`, then `(A B) ^ m = A ^ m * B ^ m`. -/
 theorem matPow_mul_of_commute {R : Type*} [Semiring R] (s : ℕ)
     (A B : Matrix (Fin s) (Fin s) R) (m : ℕ) (h : A * B = B * A) :
-    matPow (A * B) m = matPow A m * matPow B m := by
+    matPowFalling (A * B) m = matPowFalling A m * matPowFalling B m := by
   rw [matPow_eq_pow, matPow_eq_pow, matPow_eq_pow]
   exact (show Commute A B from h).mul_pow m
 
@@ -1360,8 +1360,8 @@ theorem binom_add (x y : ℚ) (m : ℕ) :
 `(x + y) ^ m = ∑ binom m i • (x ^ (m - i) * y ^ i)`. -/
 theorem matPow_add {R : Type*} [CommRing R] (s : ℕ) (x y : Matrix (Fin s) (Fin s) R)
     (hxy : x * y = y * x) (m : ℕ) :
-    matPow (x + y) m
-      = ∑ i ∈ Finset.range (m + 1), (Nat.choose m i : R) • (matPow x (m - i) * matPow y i) := by
+    matPowFalling (x + y) m
+      = ∑ i ∈ Finset.range (m + 1), (Nat.choose m i : R) • (matPowFalling x (m - i) * matPowFalling y i) := by
   simp only [matPow_eq_pow]
   rw [(show Commute x y from hxy).add_pow]
   have h : ∀ i ∈ Finset.range (m + 1),
@@ -1388,9 +1388,9 @@ theorem matPow_add {R : Type*} [CommRing R] (s : ℕ) (x y : Matrix (Fin s) (Fin
 /-- 19. Example: expanding `(A + B) ^ 2` by the binomial formula works exactly when
 `A B = B A`; the difference from the expansion is `B A - A B`. -/
 theorem matPow_add_two {R : Type*} [CommRing R] (s : ℕ) (A B : Matrix (Fin s) (Fin s) R) :
-    matPow (A + B) 2 - ((Nat.choose 2 0 : R) • (matPow A 2 * matPow B 0)
-      + (Nat.choose 2 1 : R) • (matPow A 1 * matPow B 1)
-      + (Nat.choose 2 2 : R) • (matPow A 0 * matPow B 2)) = B * A - A * B := by
+    matPowFalling (A + B) 2 - ((Nat.choose 2 0 : R) • (matPowFalling A 2 * matPowFalling B 0)
+      + (Nat.choose 2 1 : R) • (matPowFalling A 1 * matPowFalling B 1)
+      + (Nat.choose 2 2 : R) • (matPowFalling A 0 * matPowFalling B 2)) = B * A - A * B := by
   simp only [matPow_eq_pow]
   norm_num [Nat.choose, pow_two, pow_one, pow_zero]
   rw [Matrix.add_mul, Matrix.mul_add, Matrix.mul_add, two_smul]
@@ -2491,10 +2491,10 @@ theorem fa_convolution (x y h : ℚ) (m n : ℕ) :
 /-! ## Pascal-type matrices -/
 
 /-- Auxiliary: the lower-triangular Pascal matrix `[P]_{i,j} = binom i j`. -/
-noncomputable def Pmat (s : ℕ) : Matrix (Fin s) (Fin s) ℚ := fun i j => binom (i : ℚ) (j : ℤ)
+noncomputable def PmatFalling (s : ℕ) : Matrix (Fin s) (Fin s) ℚ := fun i j => binom (i : ℚ) (j : ℤ)
 
 /-- Auxiliary: the signed Pascal matrix `[Q]_{i,j} = (-1)^(i-j) binom i j`. -/
-noncomputable def Qmat (s : ℕ) : Matrix (Fin s) (Fin s) ℚ :=
+noncomputable def QmatFalling (s : ℕ) : Matrix (Fin s) (Fin s) ℚ :=
   fun i j => ((-1 : ℚ) ^ ((i : ℤ) - (j : ℤ))) * binom (i : ℚ) (j : ℤ)
 
 /-- Auxiliary: the diagonal sign matrix `[D]_{i,j} = (-1)^j [1]_{i,j}`. -/
@@ -2697,53 +2697,53 @@ private lemma alt_choose_sum' (i j s : ℕ) (hs : i < s) :
   ring
 
 private theorem pmat_qmat_dmat_aux (s : ℕ) (hs : 0 < s) :
-    Pmat s * Qmat s = 1 ∧ Qmat s * Pmat s = 1 ∧
-    (Pmat s).det = 1 ∧ (Qmat s).det = 1 ∧
-    Dmat s * Dmat s = 1 ∧ Qmat s = Dmat s * Pmat s * Dmat s := by
-  have hPQ : Pmat s * Qmat s = 1 := by
+    PmatFalling s * QmatFalling s = 1 ∧ QmatFalling s * PmatFalling s = 1 ∧
+    (PmatFalling s).det = 1 ∧ (QmatFalling s).det = 1 ∧
+    Dmat s * Dmat s = 1 ∧ QmatFalling s = Dmat s * PmatFalling s * Dmat s := by
+  have hPQ : PmatFalling s * QmatFalling s = 1 := by
     ext i j
     rw [Matrix.mul_apply, Matrix.one_apply, Finset.sum_fin_eq_sum_range]
     have hterm : ∀ k ∈ Finset.range s,
-        (if h : k < s then Pmat s i ⟨k, h⟩ * Qmat s ⟨k, h⟩ j else 0)
+        (if h : k < s then PmatFalling s i ⟨k, h⟩ * QmatFalling s ⟨k, h⟩ j else 0)
         = ((-1 : ℚ) ^ ((k : ℤ) - (j : ℤ))) * binom (i : ℚ) (k : ℤ) * binom (k : ℚ) (j : ℤ) := by
       intro k hk
       rw [dif_pos (Finset.mem_range.mp hk)]
-      simp only [Pmat, Qmat, Fin.val_mk]
+      simp only [PmatFalling, QmatFalling, Fin.val_mk]
       ring
     rw [Finset.sum_congr rfl hterm, alt_choose_sum' (i : ℕ) (j : ℕ) s i.isLt]
     by_cases h : i = j
     · subst h
       rw [if_pos rfl, if_pos rfl]
     · rw [if_neg (fun h' => h (Fin.ext h')), if_neg h]
-  have hdP : (Pmat s).det = 1 := by
-    have htri : (Pmat s).BlockTriangular OrderDual.toDual := by
+  have hdP : (PmatFalling s).det = 1 := by
+    have htri : (PmatFalling s).BlockTriangular OrderDual.toDual := by
       intro i j hij
-      simp only [Pmat]
+      simp only [PmatFalling]
       show binom (i : ℚ) (j : ℤ) = 0
       have hlt : (i : ℤ) < (j : ℤ) := by
         exact_mod_cast hij
       rw [show (i : ℚ) = ((i : ℤ) : ℚ) by push_cast; ring]
       exact (binom_properties (((i : ℤ) : ℚ)) ((i : ℤ)) (j : ℤ)).2.2.2.2.2.2.2.2.2.1 (by omega) hlt
-    rw [Matrix.det_of_lowerTriangular (Pmat s) htri]
+    rw [Matrix.det_of_lowerTriangular (PmatFalling s) htri]
     apply Finset.prod_eq_one
     intro i _
     show binom ((i : ℕ) : ℚ) ((i : ℕ) : ℤ) = 1
     have h1 := (binom_properties (i : ℚ) (i : ℤ) 0).2.2.2.2.2.2.2.2.2.2 (by omega)
     rw [show (i : ℤ) - 0 = (i : ℤ) by ring] at h1
     exact h1.symm
-  have hdQ : (Qmat s).det = 1 := by
-    have htri : (Qmat s).BlockTriangular OrderDual.toDual := by
+  have hdQ : (QmatFalling s).det = 1 := by
+    have htri : (QmatFalling s).BlockTriangular OrderDual.toDual := by
       intro i j hij
-      simp only [Qmat]
+      simp only [QmatFalling]
       have hlt : (i : ℤ) < (j : ℤ) := by
         exact_mod_cast hij
       rw [show binom (i : ℚ) (j : ℤ) = 0 from
         (binom_properties 0 (i : ℤ) (j : ℤ)).2.2.2.2.2.2.2.2.2.1 (by positivity) hlt]
       ring
-    rw [Matrix.det_of_lowerTriangular (Qmat s) htri]
+    rw [Matrix.det_of_lowerTriangular (QmatFalling s) htri]
     apply Finset.prod_eq_one
     intro i _
-    simp only [Qmat]
+    simp only [QmatFalling]
     rw [show ((i : ℤ) - (i : ℤ)) = 0 by ring]
     simp only [zpow_zero, mul_one]
     by_cases hi : ((i : ℕ) : ℤ) = 0
@@ -2783,26 +2783,26 @@ private theorem pmat_qmat_dmat_aux (s : ℕ) (hs : 0 < s) :
           pow_mul, show (-1 : ℚ) ^ 2 = 1 by norm_num, one_pow]
       · rfl]
     exact Matrix.diagonal_one
-  have hQD : Qmat s = Dmat s * Pmat s * Dmat s := by
+  have hQD : QmatFalling s = Dmat s * PmatFalling s * Dmat s := by
     rw [hD]
     ext i j
-    simp only [Matrix.diagonal_mul, Matrix.mul_diagonal, Pmat, Qmat]
+    simp only [Matrix.diagonal_mul, Matrix.mul_diagonal, PmatFalling, QmatFalling]
     rw [hsign i j]
     ring
   exact ⟨hPQ, Matrix.mul_eq_one_comm.mp hPQ, hdP, hdQ, hDD, hQD⟩
 
 theorem Pmat_Qmat_Dmat (s : ℕ) (hs : 0 < s) :
-    Pmat s * Qmat s = 1 ∧ Qmat s * Pmat s = 1 ∧
-    (Pmat s).det = 1 ∧ (Qmat s).det = 1 ∧
-    Dmat s * Dmat s = 1 ∧ Qmat s = Dmat s * Pmat s * Dmat s :=
+    PmatFalling s * QmatFalling s = 1 ∧ QmatFalling s * PmatFalling s = 1 ∧
+    (PmatFalling s).det = 1 ∧ (QmatFalling s).det = 1 ∧
+    Dmat s * Dmat s = 1 ∧ QmatFalling s = Dmat s * PmatFalling s * Dmat s :=
   pmat_qmat_dmat_aux s hs
 
 /-- 40. Example: `[P Pᵀ]_{i,j} = binom (i+j) j`; the entries of `P Pᵀ` are again binomial
 coefficients. -/
 theorem Pmat_mul_transpose (s : ℕ) (i j : Fin s) :
-    (Pmat s * (Pmat s)ᵀ) i j = binom ((i : ℚ) + (j : ℚ)) (j : ℤ) := by
+    (PmatFalling s * (PmatFalling s)ᵀ) i j = binom ((i : ℚ) + (j : ℚ)) (j : ℤ) := by
   rw [Matrix.mul_apply]
-  simp only [Pmat, Matrix.transpose_apply]
+  simp only [PmatFalling, Matrix.transpose_apply]
   rw [Finset.sum_fin_eq_sum_range]
   have hterm : ∀ k ∈ Finset.range s,
       binom (i : ℚ) (k : ℤ) * binom (j : ℚ) (k : ℤ)
@@ -2854,10 +2854,10 @@ private noncomputable def PstB (s : ℕ) (t0 : ℚ) : Matrix (Fin s) (Fin s) ℚ
   fun k j => binom t0 ((j : ℤ) - (k : ℤ))
 
 private lemma Pst_factor (s : ℕ) (t0 : ℚ) :
-    Pst s t0 = Pmat s * PstB s t0 := by
+    Pst s t0 = PmatFalling s * PstB s t0 := by
   ext i j
   rw [Matrix.mul_apply]
-  simp only [Pmat, PstB, Pst]
+  simp only [PmatFalling, PstB, Pst]
   have hfs : (∑ k : Fin s, binom (i : ℚ) (k : ℤ) * binom t0 ((j : ℤ) - (k : ℤ)))
       = ∑ k ∈ Finset.range s, binom (i : ℚ) (k : ℤ) * binom t0 ((j : ℤ) - (k : ℤ)) := by
     rw [Finset.sum_fin_eq_sum_range]
@@ -2887,17 +2887,17 @@ private lemma Pst_factor (s : ℕ) (t0 : ℚ) :
       omega
     rw [Pst_binom_neg hneg, mul_zero]
 
-private lemma Pst_det_Pmat (s : ℕ) : (Pmat s).det = 1 := by
-  have htri : (Pmat s).BlockTriangular OrderDual.toDual := by
+private lemma Pst_det_Pmat (s : ℕ) : (PmatFalling s).det = 1 := by
+  have htri : (PmatFalling s).BlockTriangular OrderDual.toDual := by
     intro i j hij
-    simp only [Pmat]
+    simp only [PmatFalling]
     show binom (i : ℚ) (j : ℤ) = 0
     have hlt : (i : ℤ) < (j : ℤ) := by
       have h : (i : ℕ) < (j : ℕ) := hij
       omega
     rw [show (i : ℚ) = ((i : ℤ) : ℚ) by push_cast; ring]
     exact (binom_properties (((i : ℤ) : ℚ)) ((i : ℤ)) (j : ℤ)).2.2.2.2.2.2.2.2.2.1 (by omega) hlt
-  rw [Matrix.det_of_lowerTriangular (Pmat s) htri]
+  rw [Matrix.det_of_lowerTriangular (PmatFalling s) htri]
   exact Finset.prod_eq_one (fun i _ => Pst_binom_self (i : ℕ))
 
 private lemma Pst_det_B (s : ℕ) (t0 : ℚ) : (PstB s t0).det = 1 := by
