@@ -2039,5 +2039,74 @@ private theorem inv_fromBlocks_top_left {m n : Type*} [Fintype m] [DecidableEq m
   rw [Matrix.invOf_fromBlocks₂₂_eq, Matrix.toBlocks_fromBlocks₁₁]
   have h : A - B * D⁻¹ * C = A - B * ⅟ D * C := by rw [Matrix.invOf_eq_nonsing_inv]
   rw [h, Matrix.invOf_eq_nonsing_inv]
+/-! ## Reindexing and sign bookkeeping -/
+
+/-- Permuting the rows of a square matrix multiplies its determinant by the sign of the
+permutation. -/
+private lemma det_submatrix_perm_left {n : ℕ} {R : Type*} [CommRing R]
+    (A : Matrix (Fin n) (Fin n) R) (e : Equiv.Perm (Fin n)) :
+    (A.submatrix e id).det = (Equiv.Perm.sign e : R) * A.det :=
+  Matrix.det_permute e A
+
+/-- Permuting the columns of a square matrix multiplies its determinant by the sign of the
+permutation. -/
+private lemma det_submatrix_perm_right {n : ℕ} {R : Type*} [CommRing R]
+    (A : Matrix (Fin n) (Fin n) R) (e : Equiv.Perm (Fin n)) :
+    (A.submatrix id e).det = (Equiv.Perm.sign e : R) * A.det :=
+  Matrix.det_permute' e A
+
+/-- Permuting rows and columns by the same permutation leaves the determinant unchanged. -/
+private lemma det_submatrix_perm_perm_self {n : ℕ} {R : Type*} [CommRing R]
+    (A : Matrix (Fin n) (Fin n) R) (e : Equiv.Perm (Fin n)) :
+    (A.submatrix e e).det = A.det :=
+  Matrix.det_submatrix_equiv_self e A
+
+/-- The sign of a permutation of `Fin n` is `-1` to the number of inversions. -/
+private lemma sign_eq_neg_one_pow_inversion_card {n : ℕ} (σ : Equiv.Perm (Fin n)) :
+    Equiv.Perm.sign σ = (-1 : ℤˣ) ^ (Finset.univ.filter (fun p : Fin n × Fin n =>
+      p.1 < p.2 ∧ σ p.2 < σ p.1)).card := by
+  rw [Equiv.Perm.sign_eq_prod_prod_Iio σ]
+  rw [show (∏ j : Fin n, ∏ i ∈ Finset.Iio j, (if σ i < σ j then (1 : ℤˣ) else -1)) =
+      ∏ p ∈ Finset.univ.sigma (fun j : Fin n => Finset.Iio j),
+        (if σ p.2 < σ p.1 then (1 : ℤˣ) else -1) from Finset.prod_sigma' _ _ _]
+  have hpt : ∀ p ∈ Finset.univ.sigma (fun j : Fin n => Finset.Iio j),
+      (if σ p.2 < σ p.1 then (1 : ℤˣ) else -1) =
+      (-1 : ℤˣ) ^ (if σ p.1 < σ p.2 then 1 else 0) := by
+    intro p hp
+    rw [Finset.mem_sigma] at hp
+    have hlt : p.2 < p.1 := Finset.mem_Iio.mp hp.2
+    have hne : σ p.2 ≠ σ p.1 := σ.injective.ne (Fin.ne_of_lt hlt)
+    rcases lt_or_gt_of_ne hne with h | h
+    · rw [if_pos h, if_neg (not_lt.mpr h.le), pow_zero]
+    · rw [if_neg (not_lt.mpr h.le), if_pos h, pow_one]
+  rw [Finset.prod_congr rfl hpt, Finset.prod_pow_eq_pow_sum]
+  congr 1
+  rw [show (Finset.univ.sigma (fun j : Fin n => Finset.Iio j)) =
+      (Finset.univ.filter (fun p : Fin n × Fin n => p.2 < p.1)).map
+        (Equiv.sigmaEquivProd (Fin n) (Fin n)).symm.toEmbedding from by
+    ext ⟨a, b⟩
+    simp [Finset.mem_Iio]]
+  rw [Finset.sum_map]
+  simp only [Equiv.coe_toEmbedding, Equiv.symm_apply_apply, Equiv.sigmaEquivProd_symm_apply,
+    Finset.mem_filter, Finset.mem_univ, true_and]
+  rw [show (∑ x ∈ (Finset.univ.filter (fun p : Fin n × Fin n => p.2 < p.1)),
+      (if σ x.1 < σ x.2 then 1 else 0)) =
+      ∑ x ∈ (Finset.univ : Finset (Fin n × Fin n)),
+        (if x.2 < x.1 ∧ σ x.1 < σ x.2 then 1 else 0) from by
+    rw [Finset.sum_filter]
+    refine Finset.sum_congr rfl ?_
+    rintro ⟨a, b⟩ _
+    by_cases h : b < a <;> by_cases h' : σ a < σ b <;> simp [h, h']]
+  rw [Finset.sum_boole]
+  refine Finset.card_bij (fun p _ => (p.2, p.1)) ?_ ?_ ?_
+  · rintro ⟨a, b⟩ hp
+    simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hp ⊢
+    exact ⟨hp.1, hp.2⟩
+  · rintro ⟨a, b⟩ _ ⟨c, d⟩ _ h
+    simp only [Prod.mk.injEq] at h
+    exact Prod.ext h.2 h.1
+  · rintro ⟨a, b⟩ hp
+    simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hp ⊢
+    exact ⟨(b, a), ⟨hp.1, hp.2⟩, rfl⟩
 
 end Det
