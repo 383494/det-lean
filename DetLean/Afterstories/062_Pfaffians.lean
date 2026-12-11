@@ -4310,6 +4310,65 @@ private lemma hrest {n : ℕ} (σ : Equiv.Perm (Fin n))
     Finset.card_image_of_injective _ (fun a b h => hinj (Prod.mk.inj h).1),
     hTeq, Finset.card_union_of_disjoint hTdisj]
 
+/-- The inversion number of `e`, as a set of pairs. -/
+def invNum {n : ℕ} (e : Equiv.Perm (Fin n)) : ℕ :=
+  (Finset.univ.filter (fun p : Fin n × Fin n => p.1 < p.2 ∧ e p.2 < e p.1)).card
+
+/-- The number of arcs of `σ` whose orientation is reversed by `e`. -/
+def flipNum {n : ℕ} (e : Equiv.Perm (Fin n)) (σ : Equiv.Perm (Fin n)) : ℕ :=
+  (Finset.univ.filter (fun i => i < σ i ∧ e (σ i) < e i)).card
+
+lemma sign_eq_neg_one_pow_invNum {n : ℕ} (hn : 2 ≤ n) (e : Equiv.Perm (Fin n)) :
+    (e.sign : ℤ) = (-1) ^ invNum e := by
+  set f : Fin n × Fin n → ℤ := fun p => if e p.1 < e p.2 then (1 : ℤ) else -1 with hf
+  have h1 : (e.sign : ℤ) = ∏ j, ∏ i ∈ Finset.Iio j, f ⟨i, j⟩ := by
+    have h := congrArg (fun u : ℤˣ => (u : ℤ)) e.sign_eq_prod_prod_Iio
+    push_cast at h
+    rw [h]
+    exact Finset.prod_congr rfl fun j _ => Finset.prod_congr rfl fun i _ => by
+      simp only [hf]
+      by_cases h : e i < e j
+      · rw [if_pos h, if_pos h]; norm_num
+      · rw [if_neg h, if_neg h]; norm_num
+  have h2 : ∏ j, ∏ i ∈ Finset.Iio j, f ⟨i, j⟩ =
+      ∏ p ∈ (Finset.univ : Finset (Fin n × Fin n)).filter (fun p => p.1 < p.2), f p := by
+    have hi : ∀ j : Fin n, Finset.Iio j = Finset.univ.filter (fun i : Fin n => i < j) :=
+      fun j => by ext i; simp
+    simp_rw [hi, Finset.prod_filter]
+    rw [show ∏ p : Fin n × Fin n, (if p.1 < p.2 then f p else 1) =
+        ∏ p ∈ (Finset.univ : Finset (Fin n)) ×ˢ (Finset.univ : Finset (Fin n)),
+          (if p.1 < p.2 then f p else 1) from by simp]
+    rw [Finset.prod_product_right]
+  have h3 : ∏ p ∈ (Finset.univ : Finset (Fin n × Fin n)).filter (fun p => p.1 < p.2), f p =
+      (-1) ^ invNum e := by
+    set S := (Finset.univ : Finset (Fin n × Fin n)).filter (fun p => p.1 < p.2) with hS
+    have h4 : ∏ p ∈ S, f p = ∏ p ∈ S.filter (fun p => ¬ e p.1 < e p.2), (-1 : ℤ) := by
+      rw [show ∏ p ∈ S, f p = ∏ p ∈ S, (if ¬ e p.1 < e p.2 then (-1 : ℤ) else 1) from
+        Finset.prod_congr rfl fun p _ => by
+          simp only [hf]
+          by_cases h : e p.1 < e p.2
+          · rw [if_pos h, if_neg (not_not.mpr h)]
+          · rw [if_neg h, if_pos h]]
+      rw [← Finset.prod_filter (s := S) (p := fun p => ¬ e p.1 < e p.2) (f := fun _ => (-1 : ℤ))]
+    have h5a : S.filter (fun p => ¬ e p.1 < e p.2) = S.filter (fun p => e p.2 < e p.1) := by
+      apply Finset.filter_congr
+      intro p hp
+      have hlt : p.1 < p.2 := by
+        have := hp
+        rw [hS] at this
+        simpa using this
+      constructor
+      · intro hnot
+        have hne : e p.1 ≠ e p.2 := fun he => (ne_of_lt hlt) (e.injective he)
+        exact lt_of_le_of_ne (not_lt.mp hnot) (Ne.symm hne)
+      · intro hflip
+        exact not_lt.mpr (le_of_lt hflip)
+    have h5b : S.filter (fun p => e p.2 < e p.1) =
+        (Finset.univ : Finset (Fin n × Fin n)).filter (fun p => p.1 < p.2 ∧ e p.2 < e p.1) := by
+      rw [hS, Finset.filter_filter]
+    rw [h4, h5a, h5b, Finset.prod_const, invNum]
+  rw [h1, h2, h3]
+
 /-- Removing the arc through `i` (i < σ i) lowers the crossing number by the number of
 interior points of the arc that are paired outside it. -/
 lemma crossNum_erase_arc {n : ℕ} (σ : Equiv.Perm (Fin n)) (hσ : ∀ i, σ (σ i) = i)
