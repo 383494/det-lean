@@ -7274,3 +7274,27 @@ lemma orderEmb_tail (m : ℕ) :
   (Finset.orderEmbOfFin_unique _ (fun a => tailEmb_mem m a) (tailEmb_strictMono m)).symm
 
 end PfCanon3
+
+namespace Det
+namespace PfCanon3
+
+variable {n : ℕ}
+
+/-- The entries of `E n p q s` away from `(p, q)` and the diagonal are zero. -/
+lemma E_apply_eq_zero (p q : Fin n) (s : ℤ) (i j : Fin n) (hij : i ≠ j) (h : ¬ (i = p ∧ j = q)) :
+    E n p q s i j = 0 := by
+  rw [E]
+  rw [if_neg h, if_neg hij]
+
+/-- The entries of `E n p q s` at `(p, q)` are `s`. -/
+lemma E_apply_pq (p q : Fin n) (s : ℤ) : E n p q s p q = s := by
+  rw [E, if_pos ⟨rfl, rfl⟩]
+
+/-- The diagonal entries of `E n p q s` are `1`. -/
+lemma E_apply_diag (p q : Fin n) (hpq : p ≠ q) (s : ℤ) (i : Fin n) : E n p q s i i = 1 := by
+  rw [E]
+  by_cases h : i = p ∧ i = q
+  · exact absurd (h.1.symm.trans h.2) hpq
+  · rw [if_neg h, if_pos rfl]
+
+end PfCanon3
