@@ -90,16 +90,16 @@ theorem det_lowerTriangular (n : ℕ) (A : Matrix (Fin n) (Fin n) ℤ)
     exact h i j hij)
 
 /-- 3. Example: adding a multiple of one column to another creates zeros; for the
-`3 × 3` matrix `[[1,1,1],[1,2,3],[1,4,9]]` this gives `det = 2`. -/
+`3 × 3` matrix `[[4,9,2],[3,5,7],[8,1,6]]` this gives `det = 360`. -/
 theorem det_three_by_three_column_ops :
-    det 3 (!![1, 1, 1; 1, 2, 3; 1, 4, 9] : Matrix (Fin 3) (Fin 3) ℤ) = 2 := by
+    det 3 (!![4, 9, 2; 3, 5, 7; 8, 1, 6] : Matrix (Fin 3) (Fin 3) ℤ) = 360 := by
   decide +kernel
 
 /-- 4. Example: column operations on a `4 × 4` matrix: the determinant of
-`[[1,2,3,4],[1,3,6,10],[1,4,10,20],[1,5,15,35]]` is `1`. -/
+`[[16,3,2,13],[5,10,11,8],[9,6,7,12],[4,15,14,1]]` is `0`. -/
 theorem det_four_by_four_column_ops :
-    det 4 (!![1, 2, 3, 4; 1, 3, 6, 10; 1, 4, 10, 20; 1, 5, 15, 35] : Matrix (Fin 4) (Fin 4) ℤ)
-      = 1 := by
+    det 4 (!![16, 3, 2, 13; 5, 10, 11, 8; 9, 6, 7, 12; 4, 15, 14, 1] :
+      Matrix (Fin 4) (Fin 4) ℤ) = 0 := by
   decide +kernel
 
 /-- 5. Example: for the `n × n` matrix with `x` on the diagonal and `y` elsewhere
