@@ -7700,3 +7700,24 @@ lemma exists_ne_zero_matrix_entry {m : ℕ} (M : Matrix (Fin m) (Fin m) ℤ) (h 
   exact not_not.mp (fun hi => hc ⟨i, j, hi⟩)
 
 end PfCanonInd
+
+namespace Det
+namespace PfCanonInd
+
+variable {n : ℕ}
+
+/-- Congruence is compatible with reindexing:
+`(eᵀ X e)ᵀ * (eᵀ M e) * (eᵀ Y e) = eᵀ (Xᵀ M Y) e`. -/
+lemma reindex_congruence {m : ℕ} (e : Fin n ≃ Fin m)
+    (X M Y : Matrix (Fin n) (Fin n) ℤ) :
+    ((Matrix.reindex e e X)ᵀ * (Matrix.reindex e e M) * (Matrix.reindex e e Y)) =
+      Matrix.reindex e e (Xᵀ * M * Y) := by
+  rw [Matrix.reindex_apply] at *
+  rw [Matrix.transpose_submatrix]
+  rw [show (reindex e e) M = M.submatrix (⇑e.symm) (⇑e.symm) from rfl,
+    show (reindex e e) Y = Y.submatrix (⇑e.symm) (⇑e.symm) from rfl]
+  rw [← Matrix.submatrix_mul _ _ _ _ _ e.symm.bijective]
+  rw [← Matrix.submatrix_mul _ _ _ _ _ e.symm.bijective]
+  congr 1
+
+end PfCanonInd
