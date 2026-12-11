@@ -7393,6 +7393,45 @@ lemma pc_pair_inv {n : ℕ} (a b c d : Fin n) (h1 : a < c) (h2 : a < b) (h3 : c 
     rw [hif, hfb, hfc]
     simp
 
+
+/-- Per-arc-pair: the inversions contributed by an earlier arc `(a,b)` against a later
+arc `(c,d)` are `1` for a crossing and `2` for a nesting. -/
+lemma pc_pair_block (a b c d : Fin n) (h1 : a < c) (h2 : a < b) (h3 : c < d)
+    (hne : d ≠ b) :
+    (([c, d] : List (Fin n)).filter (fun x => x < a)).length +
+      (([c, d] : List (Fin n)).filter (fun x => x < b)).length =
+      (if c < b ∧ b < d then 1 else 0) + 2 * (if d < b then 1 else 0) := by
+  have e1 : ([c, d] : List (Fin n)).filter (fun x => x < a) = [] := by
+    rw [List.filter_eq_nil_iff]
+    intro x hx
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
+    rcases hx with hx | hx
+    · rw [hx]; simpa using (by omega : ¬ c < a)
+    · rw [hx]; simpa using (by omega : ¬ d < a)
+  rw [e1, List.length_nil, Nat.zero_add]
+  have e2 : ([c, d] : List (Fin n)).filter (fun x => x < b) =
+      if d < b then [c, d] else if c < b then [c] else [] := by
+    rw [List.filter_cons]
+    by_cases hd : d < b
+    · have hc : c < b := lt_trans h3 hd
+      simp [hd, hc]
+    · by_cases hc : c < b
+      · simp [hd, hc]
+      · simp [hd, hc]
+  rw [e2]
+  by_cases hd : d < b
+  · rw [if_pos hd, if_pos hd]
+    have hnb : ¬ (c < b ∧ b < d) := by omega
+    rw [if_neg hnb]
+    simp
+  · rw [if_neg hd, if_neg hd]
+    by_cases hc : c < b
+    · rw [if_pos hc, if_pos ⟨hc, by omega⟩]
+      simp
+    · rw [if_neg hc, if_neg (by omega)]
+      simp
+
+
 end Det
 
 end Det
