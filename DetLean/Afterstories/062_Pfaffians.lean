@@ -1555,6 +1555,7 @@ private lemma prod_split_zero {n : ℕ} (A : Matrix (Fin n) (Fin n) ℤ)
   rw [← Finset.mul_prod_erase _ _ hmem]
   rw [h0]
 
+variable {n : ℕ} in
 /-- The complement-avoiding crossing pairs of `σ` are the crossing pairs of `τ`. -/
 lemma card_crossAvoid (j : Fin (n + 2)) (hj : 0 < (j : ℕ))
     (σ : Equiv.Perm (Fin (n + 2))) (hσ : ∀ i, σ (σ i) = i) (hσ0 : σ ⟨0, by omega⟩ = j) :
@@ -1612,6 +1613,7 @@ lemma card_crossAvoid (j : Fin (n + 2)) (hj : 0 < (j : ℕ))
       · exact h5
   rw [himg, Finset.card_image_of_injective _ (pairEmb j hj).injective]
 
+variable {n : ℕ} in
 /-- The complement-avoiding part is the `Kset`-indexed family of pairs `(0, c)`. -/
 lemma crossZero_eq (j : Fin (n + 2)) (hj : 0 < (j : ℕ))
     (σ : Equiv.Perm (Fin (n + 2))) (hσ : ∀ i, σ (σ i) = i) (hσ0 : σ ⟨0, by omega⟩ = j) :
@@ -1664,6 +1666,7 @@ lemma crossZero_eq (j : Fin (n + 2)) (hj : 0 < (j : ℕ))
       have hne : ((⟨0, by omega⟩ : Fin (n + 2)), c).1 ≠ ⟨0, by omega⟩ := (mem_complFinset.mp h1.1).1
       exact hne rfl
 
+variable {n : ℕ} in
 /-- The crossings of `σ` split into those of `τ` and the `#Kset` crossings of the
 arc through `0`. -/
 lemma crossNum_split (j : Fin (n + 2)) (hj : 0 < (j : ℕ))
@@ -1676,7 +1679,7 @@ lemma crossNum_split (j : Fin (n + 2)) (hj : 0 < (j : ℕ))
     Finset.card_image_of_injective _ (fun a b h => (Prod.mk.inj h).2)]
 
 /-- A `σ`-invariant finset for a fixed-point-free involution splits into pairs. -/
-lemma pair_even (σ : Equiv.Perm (Fin N)) (hσ : ∀ i, σ (σ i) = i)
+lemma pair_even {N : ℕ} (σ : Equiv.Perm (Fin N)) (hσ : ∀ i, σ (σ i) = i)
     (hfp : ∀ i, σ i ≠ i) (S : Finset (Fin N)) (hSinv : ∀ x, x ∈ S ↔ σ x ∈ S) :
     S.card = 2 * (S.filter (fun c => c < σ c)).card := by
   have hinj : ∀ x y, σ x = σ y → x = y := fun x y h => by
@@ -1714,6 +1717,7 @@ lemma pair_even (σ : Equiv.Perm (Fin N)) (hσ : ∀ i, σ (σ i) = i)
     · intro hc; exact ⟨Or.inl hc, hc.2⟩
   rw [hbij, hcard2, hfix]
 
+variable {n : ℕ} in
 /-- The points of `(0, j)` are partitioned into pairs of `σ` and the `Kset`
 points, so `j - 1 ≡ #Kset (mod 2)`. -/
 lemma card_Kset_mod (σ : Equiv.Perm (Fin (n + 2))) (hσ : ∀ i, σ (σ i) = i)
@@ -1765,6 +1769,7 @@ lemma card_Kset_mod (σ : Equiv.Perm (Fin (n + 2))) (hσ : ∀ i, σ (σ i) = i)
     rw [← hK, ← Finset.filter_card_add_filter_neg_card_eq_card (s := S) (p := fun c => j < σ c)]
   omega
 
+variable {n : ℕ} in
 /-- The crossing-parity recursion: `τ = e⁻¹ σ e` satisfies
 `(-1)^{cross τ} = (-1)^{j+1} (-1)^{cross σ}`, given the parity of `#Kset`. -/
 lemma crossNum_conjPerm_parity (j : Fin (n + 2)) (hj : 0 < (j : ℕ))
