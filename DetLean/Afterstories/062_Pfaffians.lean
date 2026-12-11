@@ -7537,7 +7537,7 @@ namespace PfCanonInd
 
 /-- An antisymmetric matrix has zero off-diagonal entries unless some entry is
 nonzero. -/
-lemma exists_ne_zero_entry (A : Matrix (Fin n) (Fin n) ℤ) (hA : IsAntisymmetric n A)
+lemma exists_ne_zero_entry {n : ℕ} (A : Matrix (Fin n) (Fin n) ℤ) (hA : IsAntisymmetric n A)
     (h : A ≠ 0) : ∃ i j : Fin n, i ≠ j ∧ A i j ≠ 0 := by
   by_contra hc
   apply h
@@ -7553,7 +7553,7 @@ namespace Det
 namespace PfCanonInd
 
 /-- Padding an antisymmetric matrix by a zero first block stays antisymmetric. -/
-lemma isAntisymmetric_pad (A : Matrix (Fin n) (Fin n) ℤ) (hA : IsAntisymmetric n A) :
+lemma isAntisymmetric_pad {n : ℕ} (A : Matrix (Fin n) (Fin n) ℤ) (hA : IsAntisymmetric n A) :
     IsAntisymmetric (2 + n)
       (Matrix.reindex (m := Fin 2 ⊕ Fin n) (n := Fin 2 ⊕ Fin n) finSumFinEquiv finSumFinEquiv
         (Matrix.fromBlocks (0 : Matrix (Fin 2) (Fin 2) ℤ) (0 : Matrix (Fin 2) (Fin n) ℤ)
