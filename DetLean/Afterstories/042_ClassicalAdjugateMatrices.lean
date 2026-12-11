@@ -1863,6 +1863,42 @@ private theorem det_adjugate_submatrix_of_det_eq_zero {n k : ℕ} (A : Matrix (F
     ((adjugate n A).submatrix i j).det = 0 :=
   det_adjugate_submatrix_eq_zero_of_det_eq_zero A hA (by omega) i j
 
+private lemma strictMono_fin_eq_id {n : ℕ} {f : Fin n → Fin n} (hf : StrictMono f) : f = id := by
+  funext x
+  exact le_antisymm hf.apply_le hf.le_apply
+
+private theorem det_adjugate_submatrix_top (n : ℕ) (A : Matrix (Fin n) (Fin n) ℤ)
+    (hk : 0 < n) (i j : Fin n → Fin n) (hi : StrictMono i) (hj : StrictMono j) :
+    ((adjugate n A).submatrix i j).det =
+      A.det ^ (n - 1) * (-1 : ℤ) ^ (∑ p : Fin n, ((j p : ℕ) + (i p : ℕ))) *
+        (A.submatrix
+          (fun x : Fin (n - n) => (Finset.univ \ Finset.image j Finset.univ).orderEmbOfFin
+            (by rw [card_compl, Finset.card_image_of_injective _ hj.injective, Finset.card_univ,
+              Fintype.card_fin]) x)
+          (fun y : Fin (n - n) => (Finset.univ \ Finset.image i Finset.univ).orderEmbOfFin
+            (by rw [card_compl, Finset.card_image_of_injective _ hi.injective, Finset.card_univ,
+              Fintype.card_fin]) y)).det := by
+  have hdet : (A.submatrix
+        (fun x : Fin (n - n) => (Finset.univ \ Finset.image j Finset.univ).orderEmbOfFin
+          (by rw [card_compl, Finset.card_image_of_injective _ hj.injective, Finset.card_univ,
+            Fintype.card_fin]) x)
+        (fun y : Fin (n - n) => (Finset.univ \ Finset.image i Finset.univ).orderEmbOfFin
+          (by rw [card_compl, Finset.card_image_of_injective _ hi.injective, Finset.card_univ,
+            Fintype.card_fin]) y)).det = 1 :=
+    Matrix.det_eq_one_of_card_eq_zero (by simp)
+  have hi' : i = id := strictMono_fin_eq_id hi
+  have hj' : j = id := strictMono_fin_eq_id hj
+  subst hi'
+  subst hj'
+  rw [Matrix.submatrix_id_id, det_adjugate, hdet, mul_one]
+  have hsum : (∑ p : Fin n, (((id : Fin n → Fin n) p : ℕ) + ((id : Fin n → Fin n) p : ℕ))) =
+      2 * (∑ p : Fin n, (p : ℕ)) := by
+    simp only [id_eq]
+    rw [Finset.sum_add_distrib]
+    ring
+  rw [hsum, pow_mul]
+  norm_num
+
 private lemma exists_col_multiple_of_rank_le_one {n : ℕ} (hn : 0 < n)
     (M : Matrix (Fin n) (Fin n) ℚ) (h : M.rank ≤ 1) :
     ∃ s : Fin n, ∀ j : Fin n, ∃ m : ℚ, ∀ i : Fin n, M i j = m * M i s := by
