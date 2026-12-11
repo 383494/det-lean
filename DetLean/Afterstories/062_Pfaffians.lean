@@ -6505,3 +6505,18 @@ lemma canonicalEntry_odd_last (m : ℕ) (b : ℕ → ℤ) (j : Fin (2 * m + 1)) 
     rw [if_neg hdiv]
 
 end PfCanon2
+
+namespace Det
+namespace PfCanon2
+
+variable {n : ℕ}
+
+/-- For even size `2m`, an interior index of a block `2j, 2j+1` is exactly one of the
+two indices of the block. -/
+lemma block_pair (m : ℕ) (x : Fin (2 * m)) :
+    ∃ j : ℕ, j < m ∧ ((x : ℕ) = 2 * j ∨ (x : ℕ) = 2 * j + 1) := by
+  have hx := x.isLt
+  refine ⟨(x : ℕ) / 2, by omega, ?_⟩
+  omega
+
+end PfCanon2
