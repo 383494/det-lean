@@ -56,13 +56,6 @@ theorem det_add_diagonal (n : ℕ) (A D : Matrix (Fin n) (Fin n) ℤ) (d : Fin n
       + det n A := by
   sorry
 
-/-- 2. Example: for a number `x`,
-`det (x Iₙ + A) = xⁿ + ∑_{k=1}^{n} x^{n-k} ∑_{j₁<…<j_k} det (A{j₁,…,j_k}{j₁,…,j_k})`. -/
-theorem det_add_scalar (n : ℕ) (A : Matrix (Fin n) (Fin n) ℤ) (x : ℤ) :
-    det n (x • (1 : Matrix (Fin n) (Fin n) ℤ) + A) =
-      x ^ n + ∑ k ∈ Finset.range n, x ^ (n - (k + 1)) * principalMinorSum n A (k + 1) := by
-  sorry
-
 /-- 3. Example: for `m ≥ n`, `A` of size `m × n`, `B` of size `n × m` and `k ≤ n`, the
 sum of the `k × k` principal minors of `AB` equals that of `BA`. -/
 theorem minorSum_mul_comm (m n k : ℕ) (hmn : n ≤ m) (hk : k ≤ n)
@@ -725,6 +718,60 @@ lemma adjugate_neg_eq_smul (n : ℕ) (A : Matrix (Fin n) (Fin n) ℤ) :
   rw [show (-1 : ℤ) ^ (n - 1) * (-1) ^ (n - 1) = 1 from by
     rw [← pow_add, ← two_mul, pow_mul]; norm_num]
   rw [one_smul]
+
+/-- 2. Example: for a number `x`,
+`det (x Iₙ + A) = xⁿ + ∑_{k=1}^{n} x^{n-k} ∑_{j₁<…<j_k} det (A{j₁,…,j_k}{j₁,…,j_k})`. -/
+private lemma principalMinor_neg (n : ℕ) (A : Matrix (Fin n) (Fin n) ℤ) (s : Finset (Fin n)) :
+    principalMinor (-A) s = (-1) ^ s.card * principalMinor A s := by
+  unfold principalMinor
+  rw [show (-A).submatrix (s.orderEmbOfFin rfl) (s.orderEmbOfFin rfl)
+      = -(A.submatrix (s.orderEmbOfFin rfl) (s.orderEmbOfFin rfl)) from by
+    ext i j
+    simp]
+  rw [Matrix.det_neg, Fintype.card_fin]
+
+private lemma principalMinorSum_neg (n : ℕ) (A : Matrix (Fin n) (Fin n) ℤ) (k : ℕ) :
+    principalMinorSum n (-A) k = (-1) ^ k * principalMinorSum n A k := by
+  unfold principalMinorSum
+  rw [Finset.mul_sum]
+  apply Finset.sum_congr rfl
+  intro s hs
+  rw [Finset.mem_powersetCard] at hs
+  rw [principalMinor_neg, hs.2]
+
+private lemma principalMinorSum_zero (n : ℕ) (A : Matrix (Fin n) (Fin n) ℤ) :
+    principalMinorSum n A 0 = 1 := by
+  unfold principalMinorSum principalMinor
+  rw [show Finset.powersetCard 0 (Finset.univ : Finset (Fin n)) = {∅} from by
+    ext s
+    simp [Finset.card_eq_zero]]
+  simp
+
+theorem det_add_scalar (n : ℕ) (A : Matrix (Fin n) (Fin n) ℤ) (x : ℤ) :
+    det n (x • (1 : Matrix (Fin n) (Fin n) ℤ) + A) =
+      x ^ n + ∑ k ∈ Finset.range n, x ^ (n - (k + 1)) * principalMinorSum n A (k + 1) := by
+  have h := (det_xI_sub n (-A)).1 x
+  rw [show x • (1 : Matrix (Fin n) (Fin n) ℤ) - (-A)
+      = x • (1 : Matrix (Fin n) (Fin n) ℤ) + A from by rw [sub_neg_eq_add]] at h
+  rw [h]
+  rw [show (∑ k ∈ Finset.range (n + 1), charCoeff n (-A) k * x ^ (n - k))
+      = ∑ k ∈ Finset.range (n + 1), principalMinorSum n A k * x ^ (n - k) from by
+    apply Finset.sum_congr rfl
+    intro k hk
+    rw [charCoeff, principalMinorSum_neg]
+    rw [show (-1 : ℤ) ^ k * ((-1) ^ k * principalMinorSum n A k) * x ^ (n - k)
+        = ((-1 : ℤ) ^ k * (-1) ^ k) * (principalMinorSum n A k * x ^ (n - k)) from by ring]
+    rw [show (-1 : ℤ) ^ k * (-1) ^ k = 1 from by
+      rw [← pow_add, ← two_mul, pow_mul]; norm_num]
+    rw [one_mul]]
+  rw [Finset.sum_range_succ']
+  rw [principalMinorSum_zero, one_mul, Nat.sub_zero]
+  rw [add_comm]
+  congr 1
+  apply Finset.sum_congr rfl
+  intro k _
+  ring
+
 
 /-- 9. Theorem: (1) the characteristic polynomial expansion; (2)
 `adj (-A) = ∑_{k<n} cₖ A^{n-1-k}` and `adj A = (-1)^{n-1} adj (-A)`; (3) the
