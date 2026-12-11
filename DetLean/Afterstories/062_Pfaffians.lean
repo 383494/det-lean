@@ -1717,6 +1717,29 @@ lemma pair_even {N : ℕ} (σ : Equiv.Perm (Fin N)) (hσ : ∀ i, σ (σ i) = i)
     · intro hc; exact ⟨Or.inl hc, hc.2⟩
   rw [hbij, hcard2, hfix]
 
+/-- Fixed-point-free involutions of `Fin n` have `n/2` arcs. -/
+lemma card_upper_fpf {N : ℕ} (σ : Equiv.Perm (Fin N)) (hσ : ∀ i, σ (σ i) = i)
+    (hfp : ∀ i, σ i ≠ i) :
+    (Finset.univ.filter (fun i => i < σ i)).card = N / 2 := by
+  have h := pair_even σ hσ hfp Finset.univ (fun x => by simp)
+  rw [Finset.card_univ, Fintype.card_fin] at h
+  omega
+
+/-- The product formula for the sign of a permutation, for `n ≥ 2`. -/
+lemma signAux_eq_sign_of_two_le {n : ℕ} (hn : 2 ≤ n) (σ : Equiv.Perm (Fin n)) :
+    σ.signAux = σ.sign := by
+  have h : (MonoidHom.mk' Equiv.Perm.signAux (@Equiv.Perm.signAux_mul n)) = Equiv.Perm.sign := by
+    refine Equiv.Perm.eq_sign_of_surjective_hom ?_
+    intro u
+    rcases Int.units_eq_one_or u with hu | hu
+    · refine ⟨1, ?_⟩
+      rw [hu]
+      exact Equiv.Perm.signAux_one n
+    · refine ⟨Equiv.swap ⟨0, by omega⟩ ⟨1, by omega⟩, ?_⟩
+      simp only [MonoidHom.mk'_apply]
+      rw [Equiv.Perm.signAux_swap (by simp), hu]
+  exact DFunLike.congr_fun h σ
+
 variable {n : ℕ} in
 /-- The points of `(0, j)` are partitioned into pairs of `σ` and the `Kset`
 points, so `j - 1 ≡ #Kset (mod 2)`. -/
