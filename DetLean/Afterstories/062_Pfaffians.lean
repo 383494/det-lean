@@ -6050,3 +6050,23 @@ lemma canonicalEntry_two_eq (b : ℕ → ℤ) :
   fin_cases i <;> fin_cases j <;> simp [canonicalEntry]
 
 end PfCanon2
+
+namespace Det
+namespace PfCanon2
+
+/-- `canonicalEntry` is the identity matrix in the case `b = 0` off the diagonal. -/
+lemma canonicalEntry_zero (m : ℕ) (i j : Fin m) :
+    canonicalEntry m (fun _ => 0) i j = 0 := by
+  unfold canonicalEntry
+  rcases eq_or_ne i j with rfl | hij
+  · rw [if_pos rfl]
+  · rw [if_neg hij]
+    rcases eq_or_ne ((i : ℕ) / 2) ((j : ℕ) / 2) with h | h
+    · rw [if_pos h]
+      rcases Nat.even_or_odd (i : ℕ) with ⟨k, hk⟩ | ⟨k, hk⟩
+      · rw [if_pos (by omega : (i:ℕ) % 2 = 0)]
+      · rw [if_neg (by omega : ¬ (i:ℕ) % 2 = 0)]
+        simp
+    · rw [if_neg h]
+
+end PfCanon2
