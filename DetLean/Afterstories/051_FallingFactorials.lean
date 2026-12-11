@@ -2565,11 +2565,127 @@ theorem diffK_newton_series (n : ℕ) (b : ℕ → ℚ) (k : ℕ) :
       rw [diffK_choosePoly, if_neg (by omega)]]
     rw [mul_zero]
 
+private lemma diffK_comp_shift (k : ℕ) (f : ℚ[X]) :
+    (diffK k f).comp (X + 1) = diffK k (f.comp (X + 1)) := by
+  induction k generalizing f with
+  | zero => rfl
+  | succ k ihk =>
+    rw [show diffK (k+1) f = (diffK k f).comp (X + 1) - diffK k f from diffK_succ' k f,
+      show diffK (k+1) (f.comp (X + 1)) = (diffK k (f.comp (X + 1))).comp (X + 1) - diffK k (f.comp (X + 1)) from diffK_succ' k (f.comp (X + 1))]
+    rw [show (diffK k (f.comp (X + 1))).comp (X + 1) = diffK k ((f.comp (X + 1)).comp (X + 1)) from ihk (f.comp (X + 1))]
+    rw [show (diffK k f).comp (X + 1) = diffK k (f.comp (X + 1)) from ihk f]
+    rw [show (diffK k (f.comp (X + 1)) - diffK k f).comp (X + 1)
+        = (diffK k (f.comp (X + 1))).comp (X + 1) - (diffK k f).comp (X + 1) by
+      rw [sub_comp]]
+    rw [ihk (f.comp (X + 1))]
+    rw [ihk f]
+
+private lemma comp_X_add_one (a : ℚ) : (X + C a : ℚ[X]).comp (X + 1) = X + C (a + 1) := by
+  rw [add_comp, X_comp, C_comp]
+  rw [show ((1 : ℚ[X])) = C (1:ℚ) by simp]
+  rw [add_assoc, ← C_add]
+  norm_num
+  ring
+
+private lemma binomial_diff_sum (A : ℕ → ℚ[X]) (k : ℕ) :
+    (∑ i ∈ Finset.range (k+1), C (((-1:ℚ)^i) * (Nat.choose k i : ℚ)) * (A i - A (i+1)))
+    = ∑ j ∈ Finset.range (k+2), C (((-1:ℚ)^j) * (Nat.choose (k+1) j : ℚ)) * A j := by
+  have h1 : (∑ i ∈ Finset.range (k+1), C (((-1:ℚ)^i) * (Nat.choose k i : ℚ)) * (A i - A (i+1)))
+      = (∑ i ∈ Finset.range (k+1), C (((-1:ℚ)^i) * (Nat.choose k i : ℚ)) * A i)
+      - (∑ i ∈ Finset.range (k+1), C (((-1:ℚ)^i) * (Nat.choose k i : ℚ)) * A (i+1)) := by
+    rw [← Finset.sum_sub_distrib]
+    apply Finset.sum_congr rfl
+    intro i hi
+    ring
+  have h2 : (∑ i ∈ Finset.range (k+1), C (((-1:ℚ)^i) * (Nat.choose k i : ℚ)) * A (i+1))
+      = ∑ j ∈ Finset.range (k+2), C (if j = 0 then 0 else ((-1:ℚ)^(j-1)) * (Nat.choose k (j-1) : ℚ)) * A j := by
+    conv_rhs => rw [Finset.sum_range_succ']
+    rw [show C (if 0 = 0 then 0 else ((-1:ℚ)^(0-1)) * (Nat.choose k (0-1) : ℚ)) * A 0 = 0 by rw [if_pos rfl]; simp]
+    rw [add_zero]
+    apply Finset.sum_congr rfl
+    intro i hi
+    rw [if_neg (by omega : i + 1 ≠ 0)]
+    rw [show i + 1 - 1 = i by omega]
+  have h3 : (∑ i ∈ Finset.range (k+1), C (((-1:ℚ)^i) * (Nat.choose k i : ℚ)) * A i)
+      = ∑ j ∈ Finset.range (k+2), C (((-1:ℚ)^j) * (Nat.choose k j : ℚ)) * A j := by
+    rw [show (∑ j ∈ Finset.range (k+2), C (((-1:ℚ)^j) * (Nat.choose k j : ℚ)) * A j)
+        = (∑ j ∈ Finset.range (k+1), C (((-1:ℚ)^j) * (Nat.choose k j : ℚ)) * A j)
+        + C (((-1:ℚ)^(k+1)) * (Nat.choose k (k+1) : ℚ)) * A (k+1) from Finset.sum_range_succ _ (k+1)]
+    rw [show Nat.choose k (k+1) = 0 from Nat.choose_eq_zero_of_lt (by omega)]
+    rw [show C (((-1:ℚ)^(k+1)) * ((0:ℕ):ℚ)) = 0 by norm_num]
+    rw [zero_mul, add_zero]
+  rw [h1, h2, h3, ← Finset.sum_sub_distrib]
+  apply Finset.sum_congr rfl
+  intro j hj
+  rw [Finset.mem_range] at hj
+  rcases j with _ | j
+  · rw [show (0:ℕ) = 0 by rfl, if_pos rfl, show Nat.choose k 0 = 1 from Nat.choose_zero_right _]
+    rw [show Nat.choose (k+1) 0 = 1 from Nat.choose_zero_right _]
+    norm_num
+  · rw [if_neg (by omega : j+1 ≠ 0)]
+    rw [show (j+1-1:ℕ) = j by omega]
+    rw [show (Nat.choose (k+1) (j+1) : ℚ) = (Nat.choose k (j+1) : ℚ) + (Nat.choose k j : ℚ) by
+      rw [Nat.choose_succ_succ]
+      push_cast
+      ring]
+    rw [show ((-1:ℚ)^(j+1)) = -((-1:ℚ)^j) by rw [pow_succ]; ring]
+    rw [← sub_mul]
+    rw [show C (-((-1:ℚ)^j) * ↑(Nat.choose k (j+1))) - C ((-1:ℚ)^j * ↑(Nat.choose k j))
+        = C (-((-1:ℚ)^j) * (↑(Nat.choose k (j+1)) + ↑(Nat.choose k j))) by
+      rw [← C_sub]
+      congr 1
+      ring]
+
+private lemma pascal_alt_sum (g : ℕ → ℚ[X]) (k : ℕ) :
+    (∑ i ∈ Finset.range (k + 1), C (((-1:ℚ)^i) * (Nat.choose k i : ℚ)) * (g (k+1-i) - g (k-i)))
+    = ∑ i ∈ Finset.range (k + 2), C (((-1:ℚ)^i) * (Nat.choose (k+1) i : ℚ)) * g (k+1-i) := by
+  have h := binomial_diff_sum (fun i => g (k+1-i)) k
+  rw [← h]
+  apply Finset.sum_congr rfl
+  intro i hi
+  rw [Finset.mem_range] at hi
+  congr 2
+  rw [show k + 1 - (i+1) = k - i by omega]
+
 /-- 50. Theorem: `Δ^k f(x) = ∑_{i ≤ k} (-1)^i binom k i f(x + k - i)`. -/
 theorem diffK_formula (f : ℚ[X]) (k : ℕ) :
     diffK k f = ∑ i ∈ Finset.range (k + 1),
       C (((-1 : ℚ) ^ i) * (Nat.choose k i : ℚ)) * f.comp (X + C ((k - i : ℕ) : ℚ)) := by
-  sorry
+  induction k generalizing f with
+  | zero =>
+    rw [diffK, Function.iterate_zero, id_eq, Finset.range_one, Finset.sum_singleton,
+      Nat.choose_self, Nat.sub_zero]
+    simp
+  | succ k ih =>
+    rw [diffK_succ']
+    rw [show (diffK k f).comp (X + 1) = diffK k (f.comp (X + 1)) from diffK_comp_shift k f]
+    rw [show diffK k (f.comp (X + 1)) = (diffK k f).comp (X + 1) from (diffK_comp_shift k f).symm]
+    rw [ih f]
+    have hcomp : (∑ i ∈ Finset.range (k + 1), C (((-1 : ℚ) ^ i) * (Nat.choose k i : ℚ)) * f.comp (X + C ((k - i : ℕ) : ℚ))).comp (X + 1)
+        = ∑ i ∈ Finset.range (k + 1), C (((-1 : ℚ) ^ i) * (Nat.choose k i : ℚ)) * f.comp (X + C ((k+1 - i : ℕ) : ℚ)) := by
+      rw [sum_comp]
+      apply Finset.sum_congr rfl
+      intro i hi
+      rw [Finset.mem_range] at hi
+      rw [mul_comp, C_comp]
+      congr 1
+      rw [comp_assoc]
+      congr 1
+      rw [comp_X_add_one]
+      congr 1
+      rw [show k+1-i = (k-i)+1 by omega]
+      push_cast
+      ring
+    rw [hcomp, ← Finset.sum_sub_distrib]
+    have hgoal : (∑ i ∈ Finset.range (k + 1), (C (((-1 : ℚ) ^ i) * (Nat.choose k i : ℚ)) * f.comp (X + C ((k+1 - i : ℕ) : ℚ))
+          - C (((-1 : ℚ) ^ i) * (Nat.choose k i : ℚ)) * f.comp (X + C ((k - i : ℕ) : ℚ))))
+        = ∑ i ∈ Finset.range (k + 1), C (((-1 : ℚ) ^ i) * (Nat.choose k i : ℚ))
+          * (f.comp (X + C ((k+1 - i : ℕ) : ℚ)) - f.comp (X + C ((k - i : ℕ) : ℚ))) := by
+      apply Finset.sum_congr rfl
+      intro i hi
+      ring
+    rw [hgoal]
+    exact pascal_alt_sum (fun j => f.comp (X + C (j : ℚ))) k
 
 /-- 51. Theorem (Newton's formula): if `f` has degree `≤ n`, then
 `f(x) = f(0) binom x 0 + Δf(0) binom x 1 + … + Δ^n f(0) binom x n`. -/
