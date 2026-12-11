@@ -8608,3 +8608,29 @@ lemma delEmbI_ne {n : ℕ} (i j : Fin (n+2)) (a : Fin (n+2-2)) :
 
 end Pfsign
 end Det
+
+namespace Det
+namespace PfCanonInd
+
+variable {n : ℕ}
+
+/-- The standard coordinate basis of `Fin n → ℚ`. -/
+noncomputable def stdBasis : Basis (Fin n) ℚ (Fin n → ℚ) :=
+  Pi.basisFun ℚ (Fin n)
+
+/-- The antisymmetric matrix `A` as a bilinear form over `ℚ`. -/
+noncomputable def AForm (A : Matrix (Fin n) (Fin n) ℤ) :
+    LinearMap.BilinForm ℚ (Fin n → ℚ) :=
+  Matrix.toBilin' (A.map (Int.castRingHom ℚ))
+
+/-- A basis-change congruence for the matrix of a bilinear form: the matrix in
+the basis `b` is `Vᵀ M V` where `V` is the matrix of `b` and `M` the matrix in the
+standard basis. -/
+lemma toMatrix_congruence {ι : Type*} [Fintype ι] [DecidableEq ι]
+    (b : Basis ι ℚ (Fin n → ℚ)) (B : LinearMap.BilinForm ℚ (Fin n → ℚ)) :
+    BilinForm.toMatrix b B =
+      ((stdBasis (n := n)).toMatrix (⇑b))ᵀ * BilinForm.toMatrix (stdBasis (n := n)) B *
+        (stdBasis (n := n)).toMatrix (⇑b) :=
+  (BilinForm.toMatrix_mul_basis_toMatrix (b := stdBasis (n := n)) (c := b) B).symm
+
+end PfCanonInd
