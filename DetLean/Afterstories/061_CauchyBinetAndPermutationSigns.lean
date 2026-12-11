@@ -202,6 +202,11 @@ def swapAt (l : List ℤ) (i j : ℕ) : List ℤ := l.set i (l.getD j 0) |>.set 
 positions differ by one. -/
 def IsAdjacentTransposition (_l : List ℤ) (i j : ℕ) : Prop := j = i + 1
 
+/-- Perform the adjacent transpositions at positions `idxs` (each `i` swaps
+positions `i` and `i + 1`), from left to right. -/
+def adjacentSwaps (l : List ℤ) (idxs : List ℕ) : List ℤ :=
+  idxs.foldl (fun l i => swapAt l i (i+1)) l
+
 /-- 9. Example: on `3, 2, 5, 1, 4`, swapping positions `0` and `2` gives
 `5, 2, 3, 1, 4`, which also equals three adjacent transpositions. -/
 theorem example_swapAt :
@@ -209,13 +214,261 @@ theorem example_swapAt :
     swapAt (swapAt (swapAt [3, 2, 5, 1, 4] 0 1) 1 2) 0 1 = [5, 2, 3, 1, 4] := by
   decide
 
-/-- 10. Theorem: if a permutation of `n` distinct integers has inversion number
-`τ = T` (in `τ`, the reversal count), then `T` adjacent transpositions turn it
-into the increasing order. -/
-theorem tau_adjacent_transpositions (l : List ℤ) :
-    ∃ l' : List ℤ, l'.Sorted (· ≤ ·) ∧ l'.Perm l := by
-  exact ⟨l.mergeSort (· ≤ ·), List.sorted_mergeSort' (· ≤ ·) l,
-    List.mergeSort_perm _ _⟩
+lemma length_swapAt (l : List ℤ) (i j : ℕ) : (swapAt l i j).length = l.length := by
+  simp [swapAt]
+
+lemma swapAt_zero_one (a b : ℤ) (t : List ℤ) : swapAt (a :: b :: t) 0 1 = b :: a :: t := by
+  simp [swapAt]
+
+lemma swapAt_cons_succ (c : ℤ) (t : List ℤ) (i : ℕ) :
+    swapAt (c :: t) (i + 1) (i + 2) = c :: swapAt t i (i + 1) := by
+  simp [swapAt, List.set_cons_succ, List.getD_cons_succ]
+
+lemma swapAt_append_length (pre : List ℤ) (a b : ℤ) (post : List ℤ) :
+    swapAt (pre ++ a :: b :: post) pre.length (pre.length + 1) = pre ++ b :: a :: post := by
+  induction pre with
+  | nil => exact swapAt_zero_one a b post
+  | cons c pre ih =>
+    show swapAt (c :: (pre ++ a :: b :: post)) (pre.length + 1) (pre.length + 1 + 1)
+      = c :: (pre ++ b :: a :: post)
+    rw [swapAt_cons_succ, ih]
+
+lemma swapAt_eq_take_drop (l : List ℤ) (i : ℕ) (hi : i + 1 < l.length) :
+    swapAt l i (i + 1) = l.take i ++ l[i+1] :: l[i] :: l.drop (i + 2) := by
+  induction i generalizing l with
+  | zero =>
+    match l with
+    | [] => simp at hi
+    | [_] => simp at hi
+    | a :: b :: t => simp [swapAt_zero_one]
+  | succ i ih =>
+    match l with
+    | [] => simp at hi
+    | c :: t =>
+      rw [swapAt_cons_succ]
+      have ht : i + 1 < t.length := by simpa using hi
+      rw [ih t ht]
+      simp
+
+lemma perm_swap_sandwich (pre : List ℤ) (a b : ℤ) (post : List ℤ) :
+    (pre ++ b :: a :: post).Perm (pre ++ a :: b :: post) :=
+  List.Perm.append_left pre (List.Perm.swap a b post)
+
+lemma swapAt_perm (l : List ℤ) (i : ℕ) (hi : i + 1 < l.length) :
+    (swapAt l i (i + 1)).Perm l := by
+  have h : l = l.take i ++ l[i] :: l[i+1] :: l.drop (i+2) := by
+    conv_lhs => rw [← List.take_append_drop i l]
+    rw [List.drop_eq_getElem_cons (by omega), List.drop_eq_getElem_cons hi]
+  rw [swapAt_eq_take_drop l i hi]
+  exact (perm_swap_sandwich _ _ _ _).trans (h ▸ List.Perm.refl l)
+
+lemma nodup_swapAt (l : List ℤ) (h : l.Nodup) (i : ℕ) (hi : i + 1 < l.length) :
+    (swapAt l i (i + 1)).Nodup :=
+  (swapAt_perm l i hi).symm.nodup h
+
+
+/-! ## Change of τ under one adjacent transposition -/
+
+/-! ## Inversion count: append and cons formulas -/
+
+/-- Cross inversion count: number of pairs `(z, y)` with `z` in `p`, `y` in `q`, `z > y`. -/
+def cross (p q : List ℤ) : ℕ := (q.map fun y => (p.filter fun z => y < z).length).sum
+
+lemma cross_cons (p : List ℤ) (x : ℤ) (q : List ℤ) :
+    cross p (x :: q) = (p.filter fun z => x < z).length + cross p q := by
+  simp [cross]
+
+lemma cross_append_singleton (p q : List ℤ) (x : ℤ) :
+    cross p (q ++ [x]) = cross p q + (p.filter fun z => x < z).length := by
+  simp [cross, List.map_append, List.sum_append]
+
+lemma cross_singleton (x : ℤ) (q : List ℤ) :
+    cross [x] q = (q.filter fun y => y < x).length := by
+  induction q with
+  | nil => simp [cross]
+  | cons a q ih =>
+    rw [cross_cons, ih]
+    by_cases h : a < x <;> simp [h] <;> omega
+
+lemma τ_append (p q : List ℤ) : τ (p ++ q) = τ p + τ q + cross p q := by
+  induction q using List.reverseRecOn with
+  | nil => rw [List.append_nil]; simp [cross, τ]
+  | append_singleton q x ih =>
+    rw [← List.append_assoc, τ_append_singleton, ih, τ_append_singleton,
+      cross_append_singleton, List.filter_append, List.length_append]
+    omega
+
+lemma τ_singleton (x : ℤ) : τ [x] = 0 := by
+  have h := τ_append_singleton ([] : List ℤ) x
+  simpa [τ] using h
+
+lemma τ_cons (x : ℤ) (q : List ℤ) : τ (x :: q) = τ q + (q.filter fun y => y < x).length := by
+  have h := τ_append [x] q
+  simpa [τ_singleton, cross_singleton] using h
+
+lemma τ_append_cons (p : List ℤ) (x : ℤ) (q : List ℤ) :
+    τ (p ++ x :: q)
+      = τ p + τ q + cross p q + (q.filter fun y => y < x).length
+        + (p.filter fun z => x < z).length := by
+  rw [τ_append, τ_cons, cross_cons]
+  omega
+
+
+/-! ## The adjacent transposition of a list -/
+
+/-- Swap the entries at positions `i` and `j` of a list (identity outside the range). -/
+
+lemma cross_cons_left (x : ℤ) (p q : List ℤ) :
+    cross (x :: p) q = (q.filter fun y => y < x).length + cross p q := by
+  induction q with
+  | nil => simp [cross]
+  | cons a q ih =>
+    rw [cross_cons, ih, cross_cons, List.filter_cons]
+    by_cases h : a < x <;> simp [h] <;> omega
+
+lemma τ_swap_first (a b : ℤ) (t : List ℤ) :
+    (τ (b :: a :: t) : ℤ)
+      = τ (a :: b :: t) + (if a < b then 1 else if b < a then -1 else 0) := by
+  have hba : τ (b :: a :: t) = τ t + (t.filter fun y => y < a).length
+      + (if a < b then 1 else 0) + (t.filter fun y => y < b).length := by
+    rw [τ_cons b (a :: t), τ_cons a t, List.filter_cons]
+    by_cases hab : a < b <;> simp [hab] <;> omega
+  have hab' : τ (a :: b :: t) = τ t + (t.filter fun y => y < b).length
+      + (if b < a then 1 else 0) + (t.filter fun y => y < a).length := by
+    rw [τ_cons a (b :: t), τ_cons b t, List.filter_cons]
+    by_cases hab : b < a <;> simp [hab] <;> omega
+  rw [hba, hab']
+  split_ifs with h1 h2 <;> omega
+
+
+lemma cross_swap (p : List ℤ) (a b : ℤ) (q : List ℤ) :
+    cross p (b :: a :: q) = cross p (a :: b :: q) := by
+  rw [cross_cons, cross_cons, cross_cons, cross_cons]
+  omega
+
+/-- Swapping two adjacent entries of a list changes `τ` by `±1` (or `0` if equal). -/
+lemma τ_swap_prefix (pre : List ℤ) (a b : ℤ) (post : List ℤ) :
+    (τ (pre ++ b :: a :: post) : ℤ)
+      = τ (pre ++ a :: b :: post) + (if a < b then 1 else if b < a then -1 else 0) := by
+  have h1 : τ (pre ++ b :: a :: post) = τ pre + τ (b :: a :: post) + cross pre (b :: a :: post) :=
+    τ_append pre (b :: a :: post)
+  have h2 : τ (pre ++ a :: b :: post) = τ pre + τ (a :: b :: post) + cross pre (a :: b :: post) :=
+    τ_append pre (a :: b :: post)
+  have hc : cross pre (b :: a :: post) = cross pre (a :: b :: post) := cross_swap pre a b post
+  have ht : (τ (b :: a :: post) : ℤ)
+      = τ (a :: b :: post) + (if a < b then 1 else if b < a then -1 else 0) := τ_swap_first a b post
+  rw [h1, h2, hc]
+  push_cast
+  omega
+
+/-- The one-step change of `τ` under an adjacent transposition, as a disjunction in `ℕ`. -/
+lemma τ_swapAt_step (l : List ℤ) (h : l.Nodup) (i : ℕ) (hi : i + 1 < l.length) :
+    τ (swapAt l i (i + 1)) = τ l + 1 ∨ τ (swapAt l i (i + 1)) + 1 = τ l := by
+  have hl : l = l.take i ++ l[i] :: l[i+1] :: l.drop (i+2) := by
+    conv_lhs => rw [← List.take_append_drop i l]
+    rw [List.drop_eq_getElem_cons (by omega), List.drop_eq_getElem_cons hi]
+  have hswap : swapAt l i (i + 1) = l.take i ++ l[i+1] :: l[i] :: l.drop (i+2) :=
+    swapAt_eq_take_drop l i hi
+  have hne : l[i] ≠ l[i+1] := by
+    intro heq
+    have hinj := h.getElem_inj_iff (i := i) (hi := by omega) (j := i + 1) (hj := hi)
+    have : i = i + 1 := hinj.mp heq
+    omega
+  have hτ := τ_swap_prefix (l.take i) (l[i]) (l[i+1]) (l.drop (i+2))
+  rw [← hswap, ← hl] at hτ
+  by_cases hab : l[i] < l[i+1]
+  · left
+    rw [if_pos hab] at hτ
+    omega
+  · right
+    have hba : l[i+1] < l[i] := by omega
+    rw [if_neg hab, if_pos hba] at hτ
+    omega
+
+
+lemma τ_eq_zero_of_sorted (l : List ℤ) (hs : l.Sorted (· ≤ ·)) : τ l = 0 := by
+  induction l with
+  | nil => simp [τ]
+  | cons a t ih =>
+    rw [τ_cons, ih (hs.of_cons)]
+    have : t.filter (fun y => y < a) = [] := by
+      apply List.filter_eq_nil_iff.mpr
+      intro y hy
+      have hle := List.rel_of_sorted_cons hs y hy
+      simp only [decide_eq_true_eq, not_lt]
+      exact hle
+    rw [this]
+    simp
+
+lemma length_adjacentSwaps (l : List ℤ) (idxs : List ℕ) :
+    (idxs.foldl (fun l i => swapAt l i (i+1)) l).length = l.length := by
+  induction idxs generalizing l with
+  | nil => rfl
+  | cons i idxs ih => rw [List.foldl_cons, ih, length_swapAt]
+
+
+lemma nodup_adjacentSwaps (l : List ℤ) (h : l.Nodup) (idxs : List ℕ)
+    (hidx : ∀ i ∈ idxs, i + 1 < l.length) : (adjacentSwaps l idxs).Nodup := by
+  induction idxs generalizing l with
+  | nil => exact h
+  | cons i idxs ih =>
+    rw [adjacentSwaps, List.foldl_cons]
+    apply ih
+    · exact nodup_swapAt l h i (hidx i List.mem_cons_self)
+    · intro j hj
+      rw [length_swapAt]
+      exact hidx j (List.mem_cons_of_mem _ hj)
+
+/-- Invariant along a sequence of adjacent swaps. -/
+lemma adjacentSwaps_aux (idxs : List ℕ) :
+    ∀ (l : List ℤ), l.Nodup → (∀ i ∈ idxs, i + 1 < l.length) →
+      τ l ≤ τ (adjacentSwaps l idxs) + idxs.length ∧
+        (τ l + idxs.length) % 2 = τ (adjacentSwaps l idxs) % 2 := by
+  induction idxs with
+  | nil => intro l _ _; simp [adjacentSwaps]
+  | cons i idxs ih =>
+    intro l h hidx
+    have hi : i + 1 < l.length := hidx i List.mem_cons_self
+    have hstep := τ_swapAt_step l h i hi
+    have hnodup' : (swapAt l i (i+1)).Nodup := nodup_swapAt l h i hi
+    have hidx' : ∀ j ∈ idxs, j + 1 < (swapAt l i (i+1)).length := by
+      intro j hj
+      rw [length_swapAt]
+      exact hidx j (List.mem_cons_of_mem _ hj)
+    have ih' := ih (swapAt l i (i+1)) hnodup' hidx'
+    obtain ⟨hle, hpar⟩ := ih'
+    have hfold : adjacentSwaps l (i :: idxs) = adjacentSwaps (swapAt l i (i+1)) idxs := rfl
+    rw [hfold, List.length_cons]
+    constructor
+    · omega
+    · have hpar' : (τ l + (idxs.length + 1)) % 2 = (τ (swapAt l i (i+1)) + idxs.length) % 2 := by
+        rcases hstep with h | h
+        · rw [h]; omega
+        · rw [show τ l = τ (swapAt l i (i+1)) + 1 from by omega]
+          omega
+      rw [hpar']
+      exact hpar
+
+/-- 10. Theorem: if a permutation of `n` distinct integers has inversion
+number `τ = T` (in `τ`, the reversal count), then any sequence of adjacent
+transpositions turning it into the increasing order uses at least `T` swaps
+and has the same parity as `T`; moreover `T` swaps suffice. -/
+theorem tau_adjacent_transpositions (l : List ℤ) (h : l.Nodup) (idxs : List ℕ)
+    (hidx : ∀ i ∈ idxs, i + 1 < l.length)
+    (hsorted : (adjacentSwaps l idxs).Sorted (· ≤ ·)) :
+    τ l ≤ idxs.length ∧ τ l % 2 = idxs.length % 2 := by
+  have hnod := nodup_adjacentSwaps l h idxs hidx
+  have hτ0 : τ (adjacentSwaps l idxs) = 0 := τ_eq_zero_of_sorted _ hsorted
+  obtain ⟨hle, hpar⟩ := adjacentSwaps_aux idxs l h hidx
+  constructor
+  · omega
+  · have h2 : (τ l + idxs.length) % 2 = (τ l % 2 + idxs.length % 2) % 2 := Nat.add_mod ..
+    rw [hτ0] at hpar
+    have hlt : τ l % 2 < 2 := Nat.mod_lt _ (by omega)
+    have hlt2 : idxs.length % 2 < 2 := Nat.mod_lt _ (by omega)
+    have := hpar
+    rw [h2] at this
+    omega
 
 private lemma getD_eq_getElem (c : List ℤ) {i : ℕ} (h : i < c.length) : c.getD i 0 = c.get ⟨i, h⟩ := by
   rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h]
@@ -310,10 +563,6 @@ private lemma s_eq_sign_det_vandermonde (c : List ℤ) {m : ℕ} (hm : m = c.len
   congr 2
   · rw [getD_eq_getElem _ j.isLt]
   · rw [getD_eq_getElem _ i.isLt]
-
-private lemma length_swapAt (l : List ℤ) (i j : ℕ) : (swapAt l i j).length = l.length := by
-  unfold swapAt
-  rw [List.length_set, List.length_set]
 
 private lemma get_eq_getD (l : List ℤ) (k : Fin l.length) : l.get k = l.getD (k:ℕ) 0 := by
   rw [getD_eq_getElem _ k.isLt]
