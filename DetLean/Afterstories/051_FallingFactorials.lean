@@ -3005,14 +3005,167 @@ theorem newton_expansion (x0 : ℚ) (n : ℕ) (f : ℚ[X]) (hf : f.natDegree ≤
       ∀ i ≤ n, b i = c i) :=
   ⟨newton_exists_aux x0 n f hf, newton_expansion_coeff_unique x0 n⟩
 
-/-- 44. Theorem: if `f = ∑ bᵢ binom (x - x0) i` has degree `≤ n` and `f(x0 + i0 + i)` is an
-integer for `i = 0, …, n`, then `f(x0 + m)` is an integer for every integer `m`. -/
+lemma choosePoly_eval_any (x0 : ℚ) (k : ℕ) (x : ℚ) :
+    (choosePoly x0 k).eval x = binom (x - x0) (k : ℤ) := by
+  have hcomp : choosePoly x0 k = (choosePoly 0 k).comp (X - C x0) := by
+    rw [choosePoly, choosePoly, div_C, div_C, mul_comp, C_comp]
+    congr 1
+    rw [Polynomial.prod_comp]
+    apply Finset.prod_congr rfl
+    intro j hj
+    rw [sub_comp, X_comp, C_comp, map_add]
+    ring
+  rw [hcomp, eval_comp, eval_sub, eval_X, eval_C]
+  rcases Nat.eq_zero_or_pos k with hk | hk
+  · subst hk
+    rw [choosePoly_zero, eval_one]
+    rw [show ((0:ℕ):ℤ) = 0 by rfl, binom, if_pos rfl]
+  · rw [binom, if_neg (by omega : ((k:ℕ):ℤ) ≠ 0),
+      if_pos (by exact_mod_cast hk : (0:ℤ) < (k:ℤ))]
+    rw [choosePoly, div_C, eval_mul, eval_C, eval_prod]
+    have h1 : (∏ i ∈ Finset.range k, (x - x0 - (0 + (i : ℚ)))) = fa (x - x0) (k : ℤ) 1 := by
+      rw [lfa_eq_prod]
+      exact Finset.prod_congr rfl fun i _ => by rw [zero_add]
+    have h2 : (∏ j ∈ Finset.range k, eval (x - x0) (X - C (0 + (j : ℚ))))
+        = ∏ i ∈ Finset.range k, (x - x0 - (0 + (i : ℚ))) := by
+      apply Finset.prod_congr rfl
+      intro j hj
+      rw [eval_sub, eval_X, eval_C]
+    rw [h2]
+    rw [h1, show (((k:ℕ):ℤ) : ℚ) = (k:ℚ) by push_cast; ring, lfa_self]
+    rw [div_eq_mul_inv]
+
+lemma binom_intCast (t : ℤ) (k : ℕ) : ∃ z : ℤ, binom (t : ℚ) (k : ℤ) = (z : ℚ) := by
+  rcases lt_or_ge t 0 with ht | ht
+  · have h := (binom_properties (-(t:ℚ)) 0 (k:ℤ)).2.2.2.2.2.1
+    rw [neg_neg] at h
+    rw [h]
+    have harg : (-(t:ℚ) + (k:ℤ) - 1 : ℚ) = (((-t + (k:ℤ) - 1).toNat : ℕ) : ℚ) := by
+      rw [← show ((-t + (k:ℤ) - 1 : ℤ) : ℚ) = (-(t:ℚ) + (k:ℤ) - 1) by push_cast; ring]
+      rw [show (((-t + (k:ℤ) - 1).toNat : ℕ) : ℚ) = ((-t + (k:ℤ) - 1 : ℤ) : ℚ) from by
+        exact_mod_cast (Int.toNat_of_nonneg (by omega : (0:ℤ) ≤ -t + (k:ℤ) - 1))]
+    rw [harg, show ((-1:ℚ) ^ (k:ℤ)) = (-1)^k by rw [zpow_natCast], binom_nat_eq_choose]
+    refine ⟨(-1:ℤ)^k * ((-t + (k:ℤ) - 1).toNat.choose k : ℤ), ?_⟩
+    push_cast
+    ring
+  · have hcast : (t : ℚ) = ((t.toNat : ℕ) : ℚ) := by
+      exact_mod_cast (Int.toNat_of_nonneg ht).symm
+    rw [hcast, binom_nat_eq_choose]
+    exact ⟨(t.toNat.choose k : ℤ), by push_cast; ring⟩
+
+private lemma exists_int_sum {ι : Type*} (s : Finset ι) (g : ι → ℚ)
+    (h : ∀ i ∈ s, ∃ z : ℤ, g i = (z : ℚ)) : ∃ z : ℤ, ∑ i ∈ s, g i = (z : ℚ) := by
+  classical
+  induction s using Finset.induction with
+  | empty => exact ⟨0, by simp⟩
+  | insert a s ha ih =>
+    rw [Finset.sum_insert ha]
+    obtain ⟨za, hza⟩ := h a (Finset.mem_insert_self a s)
+    obtain ⟨zs, hzs⟩ := ih (fun i hi => h i (Finset.mem_insert_of_mem hi))
+    exact ⟨za + zs, by rw [hza, hzs]; push_cast; ring⟩
+
 theorem newton_integer_valued (x0 : ℚ) (i0 : ℤ) (n : ℕ) (b : ℕ → ℚ) (f : ℚ[X])
     (hf : f = ∑ i ∈ Finset.range (n + 1), C (b i) * choosePoly x0 i)
     (hdeg : f.natDegree ≤ n)
     (hint : ∀ i ≤ n, ∃ z : ℤ, f.eval (x0 + (i0 : ℚ) + (i : ℚ)) = z) :
     ∀ m : ℤ, ∃ z : ℤ, f.eval (x0 + (m : ℚ)) = z := by
-  sorry
+  classical
+  set F : ℚ[X] := ∑ i ∈ Finset.range (n + 1), C (b i) * choosePoly 0 i with hF
+  have hfF : f = F.comp (X - C x0) := by
+    rw [hf, hF, Polynomial.sum_comp]
+    apply Finset.sum_congr rfl
+    intro i hi
+    rw [mul_comp, C_comp]
+    congr 1
+    rw [choosePoly, choosePoly, div_C, div_C, mul_comp, C_comp]
+    congr 1
+    rw [Polynomial.prod_comp]
+    apply Finset.prod_congr rfl
+    intro j hj
+    rw [sub_comp, X_comp, C_comp, map_add]
+    ring
+  have hFdeg : F.natDegree ≤ n := by
+    rw [hF]
+    refine le_trans (natDegree_sum_le _ _) ?_
+    rw [Finset.fold_max_le]
+    constructor
+    · exact Nat.zero_le n
+    · intro i hi
+      rw [Function.comp_apply]
+      refine le_trans (natDegree_C_mul_le _ _) ?_
+      rw [choosePoly_natDegree]
+      exact Nat.lt_succ_iff.mp (Finset.mem_range.mp hi)
+  have hFeval : ∀ y : ℚ, f.eval y = F.eval (y - x0) := by
+    intro y
+    rw [hfF, eval_comp, eval_sub, eval_X, eval_C]
+  have hvint : ∀ i ≤ n, ∃ z : ℤ, F.eval ((i0 : ℚ) + (i : ℚ)) = (z : ℚ) := by
+    intro i hi
+    obtain ⟨z, hz⟩ := hint i hi
+    refine ⟨z, ?_⟩
+    rw [← hz, hFeval]
+    congr 1
+    ring
+  obtain ⟨c, hc⟩ := newton_exists_aux i0 n F hFdeg
+  have hcint : ∀ k ≤ n, ∃ z : ℤ, c k = (z : ℚ) := by
+    intro k
+    induction k using Nat.strong_induction_on with
+    | _ k ih =>
+      intro hk
+      have hvk := hvint k hk
+      have hval : F.eval ((i0 : ℚ) + (k : ℚ)) = ∑ j ∈ Finset.range (n + 1), c j * (Nat.choose k j : ℚ) := by
+        rw [hc, eval_finset_sum]
+        apply Finset.sum_congr rfl
+        intro j hj
+        rw [eval_mul, eval_C, choosePoly_eval]
+      rw [hval] at hvk
+      have hsplit : (∑ j ∈ Finset.range (n + 1), c j * (Nat.choose k j : ℚ))
+          = c k + ∑ j ∈ Finset.range k, c j * (Nat.choose k j : ℚ) := by
+        rw [show (∑ j ∈ Finset.range (n + 1), c j * (Nat.choose k j : ℚ))
+            = ∑ j ∈ Finset.range (k + 1), c j * (Nat.choose k j : ℚ) from by
+          exact (Finset.sum_subset (Finset.range_subset.mpr (Nat.succ_le_succ hk)) (by
+            intro j hj hjk
+            rw [Finset.mem_range] at hj hjk
+            rw [Nat.choose_eq_zero_of_lt (by omega), Nat.cast_zero, mul_zero])).symm]
+        rw [Finset.sum_range_succ, Nat.choose_self, Nat.cast_one, mul_one, add_comm]
+      rw [hsplit] at hvk
+      obtain ⟨zs, hzs⟩ := exists_int_sum (Finset.range k) (fun j => c j * (Nat.choose k j : ℚ))
+        (fun j hj => by
+          rw [Finset.mem_range] at hj
+          obtain ⟨zj, hzj⟩ := ih j hj (by omega)
+          refine ⟨zj * (Nat.choose k j : ℤ), ?_⟩
+          show c j * (Nat.choose k j : ℚ) = ((zj * (Nat.choose k j : ℤ) : ℤ) : ℚ)
+          rw [hzj]
+          push_cast
+          ring)
+      rw [hzs] at hvk
+      obtain ⟨zv, hzv⟩ := hvk
+      refine ⟨zv - zs, ?_⟩
+      have hck : c k = (zv : ℚ) - (zs : ℚ) := by linarith [hzv]
+      calc c k = (zv : ℚ) - (zs : ℚ) := hck
+        _ = ((zv - zs : ℤ) : ℚ) := by push_cast; ring
+  intro m
+  have heval : f.eval (x0 + (m : ℚ)) = ∑ j ∈ Finset.range (n + 1), c j * binom ((m : ℚ) - i0) (j : ℤ) := by
+    rw [hFeval, hc, eval_finset_sum]
+    apply Finset.sum_congr rfl
+    intro j hj
+    rw [eval_mul, eval_C, choosePoly_eval_any]
+    congr 2
+    push_cast
+    ring
+  rw [heval]
+  apply exists_int_sum
+  intro j hj
+  rw [Finset.mem_range] at hj
+  obtain ⟨zc, hzc⟩ := hcint j (by omega)
+  have harg : ((m : ℚ) - i0) = ((m - i0 : ℤ) : ℚ) := by push_cast; ring
+  rw [harg]
+  obtain ⟨zb, hzb⟩ := binom_intCast (m - i0) j
+  refine ⟨zc * zb, ?_⟩
+  rw [hzc, hzb]
+  push_cast
+  ring
+
+
 
 
 /-- 46. Definition: the difference `Δf(x) = f(x+1) - f(x)` and the `k`-th difference
