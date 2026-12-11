@@ -5241,5 +5241,207 @@ end PfDetSq
 
 end Det
 
+
+namespace Det
+
+open Finset Equiv Matrix
+
+/-- The product over the arcs of `σ` reindexes along `e`, picking up the orientation
+sign of the flipped arcs. -/
+lemma prod_conj {n : ℕ} (A : Matrix (Fin n) (Fin n) ℤ) (hA : IsAntisymmetric n A)
+    (e : Equiv.Perm (Fin n)) (σ : Equiv.Perm (Fin n)) (hσ : ∀ i, σ (σ i) = i)
+    (hfp : ∀ i, σ i ≠ i) :
+    ∏ i ∈ Finset.univ.filter (fun i => i < σ i), A (e i) (e (σ i)) =
+      (-1 : ℤ) ^ flipNum e σ *
+        ∏ x ∈ Finset.univ.filter (fun x => x < (e * σ * e⁻¹) x), A x ((e * σ * e⁻¹) x) := by
+  set τ := e * σ * e⁻¹ with hτ
+  have hτapply : ∀ y, τ (e y) = e (σ y) := by
+    intro y
+    rw [hτ]
+    show e (σ (e⁻¹ (e y))) = e (σ y)
+    rw [show e⁻¹ (e y) = y from Equiv.symm_apply_apply e y]
+  have hτinv : ∀ i, τ (τ i) = i := by
+    intro i
+    show (e * σ * e⁻¹) ((e * σ * e⁻¹) i) = i
+    simp only [Equiv.Perm.coe_mul, Function.comp_apply]
+    rw [show e⁻¹ (e (σ (e⁻¹ i))) = σ (e⁻¹ i) from Equiv.symm_apply_apply e _]
+    rw [hσ]
+    exact Equiv.apply_symm_apply e i
+  have hτfp : ∀ i, τ i ≠ i := by
+    intro i hi
+    rw [hτ] at hi
+    apply hfp (e⁻¹ i)
+    have h4 : (e * σ * e⁻¹) i = e (σ (e⁻¹ i)) := rfl
+    rw [h4] at hi
+    exact e.injective (hi.trans (Equiv.apply_symm_apply e i).symm)
+  set S1 : Finset (Fin n) := Finset.univ.filter (fun x => e⁻¹ x < σ (e⁻¹ x)) with hS1
+  set P : Finset (Fin n) := Finset.univ.filter (fun x => x < τ x) with hP
+  set N : Finset (Fin n) := S1.filter (fun x => τ x < x) with hN
+  -- step 1: reindex the source arcs by `e`
+  have hbij : ∏ i ∈ Finset.univ.filter (fun i => i < σ i), A (e i) (e (σ i)) =
+      ∏ x ∈ S1, A x (τ x) := by
+    refine Finset.prod_bij' (fun i _ => e i) (fun x _ => e⁻¹ x) ?_ ?_ ?_ ?_ ?_
+    · intro i hi
+      rw [Finset.mem_filter] at hi
+      rw [hS1, Finset.mem_filter]
+      refine ⟨Finset.mem_univ _, ?_⟩
+      rw [show e⁻¹ (e i) = i from Equiv.symm_apply_apply e i]
+      exact hi.2
+    · intro x hx
+      rw [hS1, Finset.mem_filter] at hx
+      rw [Finset.mem_filter]
+      exact ⟨Finset.mem_univ _, hx.2⟩
+    · intro i hi
+      exact Equiv.symm_apply_apply e i
+    · intro x hx
+      exact Equiv.apply_symm_apply e x
+    · intro i hi
+      rw [hτapply]
+  -- the two pieces of `S1`
+  have hS1P : S1.filter (fun x => x < τ x) = P.filter (fun x => x ∈ S1) := by
+    ext x
+    simp only [Finset.mem_filter, hP, Finset.mem_univ, true_and]
+    tauto
+  have hdisj : Disjoint (S1.filter (fun x => x < τ x)) N := by
+    rw [Finset.disjoint_left]
+    intro x h1 h2
+    rw [Finset.mem_filter] at h1 h2
+    exact absurd h1.2 (not_lt.mpr h2.2.le)
+  have hunion : S1.filter (fun x => x < τ x) ∪ N = S1 := by
+    rw [hN]
+    ext x
+    simp only [Finset.mem_union, Finset.mem_filter]
+    constructor
+    · rintro (⟨h, _⟩ | ⟨h, _⟩) <;> exact h
+    · intro h
+      rcases lt_trichotomy x (τ x) with h' | h' | h'
+      · exact Or.inl ⟨h, h'⟩
+      · exact absurd h'.symm (hτfp x)
+      · exact Or.inr ⟨h, h'⟩
+  set Nτ : Finset (Fin n) := N.image τ with hNτ
+  have hinjN : ∀ a ∈ N, ∀ b ∈ N, τ a = τ b → a = b := by
+    intro a _ b _ h
+    rw [← hτinv a, ← hτinv b, h]
+  have hNinv : Nτ = P.filter (fun x => x ∉ S1) := by
+    rw [hNτ]
+    ext y
+    constructor
+    · intro hy
+      rw [Finset.mem_image] at hy
+      obtain ⟨x, hx, rfl⟩ := hy
+      rw [hN, Finset.mem_filter] at hx
+      obtain ⟨hxS, hxlt⟩ := hx
+      rw [Finset.mem_filter]
+      refine ⟨?_, ?_⟩
+      · rw [hP, Finset.mem_filter]
+        exact ⟨Finset.mem_univ _, by rw [hτinv]; exact hxlt⟩
+      · intro h
+        rw [hS1, Finset.mem_filter] at h hxS
+        obtain ⟨-, hlt⟩ := h
+        obtain ⟨-, hltS⟩ := hxS
+        have h1 : e⁻¹ (τ x) = σ (e⁻¹ x) := by rw [hτ]; simp
+        rw [h1, hσ] at hlt
+        exact absurd hlt (not_lt.mpr (le_of_lt hltS))
+    · intro hy
+      rw [Finset.mem_filter] at hy
+      obtain ⟨hyP, hyS⟩ := hy
+      have hy1 : y < τ y := by
+        have h := hyP
+        rw [hP, Finset.mem_filter] at h
+        exact h.2
+      rw [Finset.mem_image]
+      refine ⟨τ y, ?_, hτinv y⟩
+      rw [hN, Finset.mem_filter]
+      refine ⟨?_, ?_⟩
+      · -- τ y ∈ S1
+        rw [hS1, Finset.mem_filter]
+        refine ⟨Finset.mem_univ _, ?_⟩
+        have h1 : e⁻¹ (τ y) = σ (e⁻¹ y) := by
+          rw [hτ]
+          simp
+        rw [h1, hσ]
+        have hnot : ¬ (e⁻¹ y < σ (e⁻¹ y)) := by
+          intro h
+          exact hyS (by rw [hS1, Finset.mem_filter]; exact ⟨Finset.mem_univ _, h⟩)
+        have hne : σ (e⁻¹ y) ≠ e⁻¹ y := fun h => hfp (e⁻¹ y) h
+        exact lt_of_le_of_ne (not_lt.mp hnot) hne
+      · rw [hτinv]
+        exact hy1
+  have hunionP : S1.filter (fun x => x < τ x) ∪ Nτ = P := by
+    rw [hNinv, hS1P]
+    exact Finset.filter_union_filter_neg_eq (fun x => x ∈ S1) P
+  have hdisjP : Disjoint (S1.filter (fun x => x < τ x)) Nτ := by
+    rw [hNinv, Finset.disjoint_left]
+    intro x h1 h2
+    rw [Finset.mem_filter] at h1 h2
+    exact h2.2 h1.1
+  -- the sign flip on `N`
+  have hNprod : ∏ x ∈ N, A x (τ x) = (-1 : ℤ) ^ N.card * ∏ y ∈ Nτ, A y (τ y) := by
+    rw [hNτ, Finset.prod_image hinjN]
+    have hterm : ∀ x ∈ N, A x (τ x) = (-1 : ℤ) * A (τ x) (τ (τ x)) := by
+      intro x hx
+      rw [hτinv]
+      have h := hA.2 x (τ x)
+      linarith
+    rw [Finset.prod_congr rfl hterm, Finset.prod_mul_distrib, Finset.prod_const]
+  -- the two pieces of the conjugated product
+  have hprodP : ∏ y ∈ P, A y (τ y) =
+      (∏ x ∈ S1.filter (fun x => x < τ x), A x (τ x)) * ∏ y ∈ Nτ, A y (τ y) := by
+    rw [← hunionP, Finset.prod_union hdisjP]
+  have hunionProd : ∏ x ∈ S1, A x (τ x) =
+      (∏ x ∈ S1.filter (fun x => x < τ x), A x (τ x)) * ∏ x ∈ N, A x (τ x) := by
+    have h := Finset.prod_union (f := fun x => A x (τ x)) hdisj
+    rw [hunion] at h
+    exact h
+  -- `N` is the flipped set of arcs, so it has `flipNum` elements
+  have hNFe : N = (Finset.univ.filter (fun i => i < σ i ∧ e (σ i) < e i)).image e := by
+    ext x
+    constructor
+    · intro hx
+      rw [hN, Finset.mem_filter] at hx
+      obtain ⟨hxS, hxlt⟩ := hx
+      rw [hS1, Finset.mem_filter] at hxS
+      obtain ⟨-, hxS⟩ := hxS
+      rw [Finset.mem_image]
+      refine ⟨e⁻¹ x, ?_, Equiv.apply_symm_apply e x⟩
+      rw [Finset.mem_filter]
+      refine ⟨Finset.mem_univ _, ?_, ?_⟩
+      · exact hxS
+      · have h1 : τ x = e (σ (e⁻¹ x)) := by rw [hτ]; simp
+        rw [← h1]
+        rw [show e (e⁻¹ x) = x from Equiv.apply_symm_apply e x]
+        exact hxlt
+    · intro hx
+      rw [Finset.mem_image] at hx
+      obtain ⟨i, hi, rfl⟩ := hx
+      rw [Finset.mem_filter] at hi
+      obtain ⟨-, hi1, hi2⟩ := hi
+      rw [hN, Finset.mem_filter]
+      refine ⟨?_, ?_⟩
+      · rw [hS1, Finset.mem_filter]
+        exact ⟨Finset.mem_univ _, by simpa using hi1⟩
+      · rw [hτapply]
+        exact hi2
+  have hflip : flipNum e σ = N.card := by
+    rw [flipNum, hNFe, Finset.card_image_of_injective _ e.injective]
+  show ∏ i ∈ Finset.univ.filter (fun i => i < σ i), A (e i) (e (σ i)) =
+      (-1 : ℤ) ^ flipNum e σ *
+        ∏ x ∈ Finset.univ.filter (fun x => x < (e * σ * e⁻¹) x), A x ((e * σ * e⁻¹) x)
+  calc ∏ i ∈ Finset.univ.filter (fun i => i < σ i), A (e i) (e (σ i))
+      = ∏ x ∈ S1, A x (τ x) := hbij
+    _ = (∏ x ∈ S1.filter (fun x => x < τ x), A x (τ x)) * ∏ x ∈ N, A x (τ x) :=
+        hunionProd
+    _ = (∏ x ∈ S1.filter (fun x => x < τ x), A x (τ x)) *
+          ((-1 : ℤ) ^ N.card * ∏ y ∈ Nτ, A y (τ y)) := by rw [hNprod]
+    _ = (-1 : ℤ) ^ N.card * ((∏ x ∈ S1.filter (fun x => x < τ x), A x (τ x)) *
+          ∏ y ∈ Nτ, A y (τ y)) := by ring
+    _ = (-1 : ℤ) ^ N.card * ∏ y ∈ P, A y (τ y) := by rw [hprodP]
+    _ = (-1 : ℤ) ^ flipNum e σ * ∏ x ∈ P, A x (τ x) := by rw [hflip]
+    _ = (-1 : ℤ) ^ flipNum e σ *
+          ∏ x ∈ Finset.univ.filter (fun x => x < (e * σ * e⁻¹) x), A x ((e * σ * e⁻¹) x) := by
+        rw [hτ, hP]
+
+end Det
+
 end Pfsign
 end Det
