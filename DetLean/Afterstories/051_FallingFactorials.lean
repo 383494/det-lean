@@ -2750,7 +2750,42 @@ theorem diffK_formula (f : ℚ[X]) (k : ℕ) :
 `f(x) = f(0) binom x 0 + Δf(0) binom x 1 + … + Δ^n f(0) binom x n`. -/
 theorem newton_formula (n : ℕ) (f : ℚ[X]) (hf : f.natDegree ≤ n) :
     f = ∑ i ∈ Finset.range (n + 1), C ((diffK i f).eval 0) * choosePoly 0 i := by
-  sorry
+  obtain ⟨b, hb⟩ := (newton_expansion 0 n f hf).1
+  have hb' : ∀ i ≤ n, b i = (diffK i f).eval 0 := by
+    intro i hin
+    have hdiff : ∀ t : ℕ, diffK t f = ∑ j ∈ Finset.range (n + 1), C (b j) * diffK t (choosePoly 0 j) := by
+      intro t
+      rw [hb, diffK_sum']
+      apply Finset.sum_congr rfl
+      intro j hj
+      exact diffK_C_mul t (b j) (choosePoly 0 j)
+    have hev : (diffK i f).eval 0
+        = ∑ j ∈ Finset.range (n + 1), ((C (b j) * diffK i (choosePoly 0 j)).eval 0) := by
+      rw [hdiff i, eval_finset_sum]
+    rw [hev, Finset.sum_eq_single i]
+    · rw [diffK_choosePoly, if_pos le_rfl, Nat.sub_self]
+      simp [choosePoly_eq']
+    · intro j hj hji
+      rw [Finset.mem_range] at hj
+      rw [eval_mul, eval_C]
+      by_cases hji' : i ≤ j
+      · rw [diffK_choosePoly, if_pos hji']
+        rw [choosePoly_eq', eval_mul, eval_C, eval_prod,
+          Finset.prod_eq_zero (i := 0) (Finset.mem_range.mpr (by omega)) (by simp)]
+        ring
+      · rw [diffK_choosePoly, if_neg hji']
+        simp
+    · intro hi
+      rw [Finset.mem_range] at hi
+      exact absurd hin (by omega)
+  rw [hb]
+  apply Finset.sum_congr rfl
+  intro i hi
+  rw [Finset.mem_range] at hi
+  have hterm : C (b i) * choosePoly 0 i
+      = C ((diffK i (∑ i ∈ Finset.range (n + 1), C (b i) * choosePoly 0 i)).eval 0) * choosePoly 0 i := by
+    rw [← hb, hb' i (by omega)]
+  exact hterm
 
 /-- 52. Example: `∑_{i<m} (a-i)(b-i) = a b binom m 1 + (1-a-b) binom m 2 + 2 binom m 3`;
 for `a = b = n` and `m = n+1` this gives `∑ (n-i)^2 = n(n+1)(2n+1)/6`. -/
