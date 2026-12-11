@@ -7232,3 +7232,45 @@ lemma canonicalEntry_eq_of_blocks (b : ℕ → ℤ) (B : Matrix (Fin n) (Fin n) 
     · rw [if_neg hij, if_neg h]
 
 end PfCanon3
+
+namespace Det
+namespace PfCanon3
+
+variable {n : ℕ}
+
+/-- The complementary index map of the first two indices: `Fin m → Fin (m+2)`
+avoiding `0` and `1`. -/
+def tailEmb (m : ℕ) : Fin m → Fin (m + 2) :=
+  fun a => ⟨(a : ℕ) + 2, by have := a.isLt; omega⟩
+
+lemma tailEmb_val (m : ℕ) (a : Fin m) : (tailEmb m a : ℕ) = (a : ℕ) + 2 := rfl
+
+lemma tailEmb_strictMono (m : ℕ) : StrictMono (tailEmb m) :=
+  fun a b h => by
+    show (a : ℕ) + 2 < (b : ℕ) + 2
+    omega
+
+lemma tailEmb_mem (m : ℕ) (a : Fin m) :
+    tailEmb m a ∈ (Finset.univ \ {(0 : Fin (m + 2)), 1} : Finset (Fin (m + 2))) := by
+  rw [Finset.mem_sdiff, Finset.mem_insert, Finset.mem_singleton]
+  refine ⟨Finset.mem_univ _, ?_⟩
+  rintro (h | h)
+  · have := congrArg Fin.val h
+    simp only [tailEmb_val, Fin.val_zero] at this
+    omega
+  · have := congrArg Fin.val h
+    simp only [tailEmb_val, Fin.val_one] at this
+    omega
+
+/-- The enumeration of the complement of `{0,1}` is the shift by two. -/
+lemma orderEmb_tail (m : ℕ) :
+    (fun a : Fin m => (Finset.univ \ {(0 : Fin (m + 2)), 1}).orderEmbOfFin (by
+      rw [Finset.card_sdiff (Finset.subset_univ _), Finset.card_univ, Fintype.card_fin]
+      have h : ({0, 1} : Finset (Fin (m + 2))).card = 2 := by
+        rw [Finset.card_pair]
+        intro h
+        exact absurd (congrArg Fin.val h) (by simp)
+      omega) a) = tailEmb m :=
+  (Finset.orderEmbOfFin_unique _ (fun a => tailEmb_mem m a) (tailEmb_strictMono m)).symm
+
+end PfCanon3
