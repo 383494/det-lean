@@ -2610,6 +2610,106 @@ theorem sylvester_shift_index (n m d : ℕ) (a b : ℕ → ℤ)
 polynomial. -/
 def polyDeriv (n : ℕ) (a : ℕ → ℤ) : ℕ → ℤ := fun i => if i < n then ((n : ℤ) - i) * a i else 0
 
+/-- The derivative of `polyOf`: `d/dX (polyOf n a) = polyOf (n-1) (polyDeriv n a)`. -/
+private theorem derivative_polyOf (n : ℕ) (a : ℕ → ℤ) :
+    Polynomial.derivative (polyOf n a) = polyOf (n - 1) (polyDeriv n a) := by
+  ext j
+  rw [Polynomial.coeff_derivative]
+  have hL : (polyOf n a).coeff (j + 1) = if j + 1 ≤ n then a (n - (j + 1)) else 0 := by
+    by_cases h : j + 1 ≤ n
+    · rw [if_pos h]
+      have := coeff_polyOf n a (n - (j + 1)) (by omega)
+      rwa [show n - (n - (j + 1)) = j + 1 from by omega] at this
+    · rw [if_neg h]
+      exact Polynomial.coeff_eq_zero_of_natDegree_lt
+        (lt_of_le_of_lt (natDegree_polyOf_le n a) (by omega))
+  have hR : (polyOf (n - 1) (polyDeriv n a)).coeff j
+      = if j ≤ n - 1 then polyDeriv n a (n - 1 - j) else 0 := by
+    by_cases h : j ≤ n - 1
+    · rw [if_pos h]
+      have := coeff_polyOf (n - 1) (polyDeriv n a) (n - 1 - j) (by omega)
+      rwa [show n - 1 - (n - 1 - j) = j from by omega] at this
+    · rw [if_neg h]
+      exact Polynomial.coeff_eq_zero_of_natDegree_lt
+        (lt_of_le_of_lt (natDegree_polyOf_le (n - 1) (polyDeriv n a)) (by omega))
+  rw [hL, hR]
+  rcases n with _ | n
+  · simp [polyDeriv]
+  · rw [show n + 1 - 1 = n from rfl, polyDeriv]
+    by_cases h : j + 1 ≤ n + 1
+    · have h' : j ≤ n := by omega
+      rw [if_pos h, if_pos h']
+      rw [if_pos (by omega : n - j < n + 1)]
+      have hidx : n + 1 - (j + 1) = n - j := by omega
+      rw [hidx]
+      have hcast : (((n + 1 : ℕ) : ℤ) - ((n - j : ℕ) : ℤ)) = ((j : ℤ) + 1) := by
+        have hcastj : ((n - j : ℕ) : ℤ) = (n : ℤ) - (j : ℤ) := Nat.cast_sub (by omega : j ≤ n)
+        rw [hcastj]
+        push_cast
+        ring
+      rw [hcast]
+      ring
+    · have h' : ¬ j ≤ n := by omega
+      rw [if_neg h, if_neg h']
+      ring
+
+/-- The derivative at a root: for `f` with roots `x`, the derivative of `polyOf n a`
+at `x i` factors as `a₀` times the product of `x i - x j` over the other roots. -/
+private theorem derivPoly_at_root (n : ℕ) (a : ℕ → ℤ) (x : Fin n → ℤ) (a0 : ℤ)
+    (hf : ∀ z, evalPoly n a z = a0 * ∏ i : Fin n, (z - x i)) (i : Fin n) :
+    evalPoly (n - 1) (polyDeriv n a) (x i) = a0 * ∏ j ∈ (Finset.univ.erase i), (x i - x j) := by
+  have hfP : polyOf n a = Polynomial.C a0 * ∏ i : Fin n, (Polynomial.X - Polynomial.C (x i)) := by
+    apply Polynomial.funext
+    intro z
+    rw [eval_polyOf, Polynomial.eval_mul, Polynomial.eval_C, Polynomial.eval_prod]
+    rw [hf z]
+    congr 1
+    apply Finset.prod_congr rfl
+    intro j _
+    rw [Polynomial.eval_sub, Polynomial.eval_X, Polynomial.eval_C]
+  have hev : evalPoly (n - 1) (polyDeriv n a) (x i)
+      = Polynomial.eval (x i) (Polynomial.derivative (polyOf n a)) := by
+    rw [derivative_polyOf, eval_polyOf]
+  rw [hev, hfP]
+  rw [show Polynomial.derivative (Polynomial.C a0 * ∏ i : Fin n, (Polynomial.X - Polynomial.C (x i)))
+      = Polynomial.C a0 * Polynomial.derivative (∏ i : Fin n, (Polynomial.X - Polynomial.C (x i))) from
+    Polynomial.derivative_C_mul _ _]
+  rw [Polynomial.eval_mul, Polynomial.eval_C]
+  have hder : Polynomial.derivative (∏ i : Fin n, (Polynomial.X - Polynomial.C (x i)))
+      = ∑ b : Fin n, (∏ j ∈ Finset.univ.erase b, (Polynomial.X - Polynomial.C (x j)))
+          * Polynomial.derivative (Polynomial.X - Polynomial.C (x b)) := by
+    rw [show (∏ i : Fin n, (Polynomial.X - Polynomial.C (x i)))
+        = (Finset.univ : Finset (Fin n)).prod (fun i => Polynomial.X - Polynomial.C (x i)) from rfl]
+    rw [Finset.prod_eq_multiset_prod, Polynomial.derivative_prod, Finset.sum]
+    rw [show (Multiset.map (fun i => (Multiset.map (fun j => Polynomial.X - Polynomial.C (x j))
+          ((Finset.univ : Finset (Fin n)).val.erase i)).prod
+          * Polynomial.derivative (Polynomial.X - Polynomial.C (x i))) (Finset.univ : Finset (Fin n)).val)
+        = Multiset.map (fun i => (∏ j ∈ Finset.univ.erase i, (Polynomial.X - Polynomial.C (x j)))
+          * Polynomial.derivative (Polynomial.X - Polynomial.C (x i))) (Finset.univ : Finset (Fin n)).val from by
+      apply Multiset.map_congr rfl
+      intro i _
+      rw [Finset.prod]
+      rw [show ((Finset.univ : Finset (Fin n)).erase i).val = (Finset.univ : Finset (Fin n)).val.erase i from
+        Finset.erase_val _ _]]
+  rw [hder, Polynomial.eval_finset_sum]
+  rw [Finset.sum_eq_single i]
+  · rw [Polynomial.eval_mul, Polynomial.eval_prod]
+    have hder_i : Polynomial.derivative (Polynomial.X - Polynomial.C (x i)) = 1 := by
+      rw [Polynomial.derivative_sub, Polynomial.derivative_X, Polynomial.derivative_C, sub_zero]
+    rw [hder_i, Polynomial.eval_one, mul_one]
+    congr 1
+    apply Finset.prod_congr rfl
+    intro j _
+    rw [Polynomial.eval_sub, Polynomial.eval_X, Polynomial.eval_C]
+  · intro b _ hbi
+    have hmem : i ∈ Finset.univ.erase b := Finset.mem_erase.mpr ⟨Ne.symm hbi, Finset.mem_univ i⟩
+    rw [Polynomial.eval_mul, Polynomial.eval_prod, Finset.prod_eq_zero hmem]
+    · ring
+    · rw [Polynomial.eval_sub, Polynomial.eval_X, Polynomial.eval_C, sub_self]
+  · intro h
+    exact absurd (Finset.mem_univ i) h
+
+
 /-- The derivative evaluated at `x`. -/
 def derivEval (n : ℕ) (a : ℕ → ℤ) (x : ℤ) : ℤ := evalPoly (n - 1) (polyDeriv n a) x
 
@@ -3530,6 +3630,79 @@ private lemma card_filter_lt {n : ℕ} :
     · exact ⟨(j, i), by rw [Finset.mem_filter]; exact ⟨Finset.mem_univ _, h⟩,
         by rw [Finset.pair_comm]⟩
 
+/-- The product over unordered pairs, summed over both orders. -/
+private lemma prod_offDiag_sq {n : ℕ} (x : Fin n → ℤ) :
+    (∏ p ∈ (Finset.univ : Finset (Fin n)).offDiag, (x p.1 - x p.2))
+      = (-1) ^ (n * (n - 1) / 2) * (∏ i : Fin n, ∏ j ∈ Finset.Ioi i, (x j - x i)) ^ 2 := by
+  have hswap : (∏ p ∈ (Finset.univ : Finset (Fin n × Fin n)).filter (fun p => p.2 < p.1),
+        (x p.1 - x p.2))
+      = ∏ p ∈ (Finset.univ : Finset (Fin n × Fin n)).filter (fun p => p.1 < p.2),
+        (x p.2 - x p.1) := by
+    have h := Finset.prod_bij
+      (s := (Finset.univ : Finset (Fin n × Fin n)).filter (fun p => p.2 < p.1))
+      (t := (Finset.univ : Finset (Fin n × Fin n)).filter (fun p => p.1 < p.2))
+      (f := fun p => x p.1 - x p.2) (g := fun p => x p.2 - x p.1)
+      (fun p _ => p.swap)
+      (fun p hp => by
+        rw [Finset.mem_filter] at hp ⊢
+        exact ⟨Finset.mem_univ _, by rw [Prod.fst_swap, Prod.snd_swap]; exact hp.2⟩)
+      (fun p _ q _ hq => by simpa using Prod.swap_injective hq)
+      (fun q hq => ⟨q.swap, by
+        rw [Finset.mem_filter] at hq ⊢
+        exact ⟨Finset.mem_univ _, by rw [Prod.fst_swap, Prod.snd_swap]; exact hq.2⟩, by simp⟩)
+      (fun p _ => by simp only [Prod.fst_swap, Prod.snd_swap])
+    exact h
+  have hpair : (∏ p ∈ (Finset.univ : Finset (Fin n)).offDiag, (x p.1 - x p.2))
+      = ∏ p ∈ (Finset.univ : Finset (Fin n × Fin n)).filter (fun p => p.1 < p.2),
+          ((x p.1 - x p.2) * (x p.2 - x p.1)) := by
+    have hfilter : (Finset.univ : Finset (Fin n)).offDiag
+        = (Finset.univ : Finset (Fin n × Fin n)).filter (fun p => p.1 < p.2)
+          ∪ (Finset.univ : Finset (Fin n × Fin n)).filter (fun p => p.2 < p.1) := by
+      ext p
+      simp only [Finset.mem_offDiag, Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_union]
+      constructor
+      · intro h
+        rcases lt_or_gt_of_ne h with h' | h'
+        · exact Or.inl h'
+        · exact Or.inr h'
+      · rintro (h | h)
+        · exact ne_of_lt h
+        · exact ne_of_gt h
+    rw [hfilter, Finset.prod_union (by
+      rw [Finset.disjoint_filter]
+      intro p _ h1 h2
+      exact absurd (lt_trans h1 h2) (lt_irrefl _))]
+    rw [hswap]
+    rw [← Finset.prod_mul_distrib]
+  rw [hpair]
+  rw [show (∏ p ∈ (Finset.univ : Finset (Fin n × Fin n)).filter (fun p => p.1 < p.2),
+        ((x p.1 - x p.2) * (x p.2 - x p.1)))
+      = ∏ p ∈ (Finset.univ : Finset (Fin n × Fin n)).filter (fun p => p.1 < p.2),
+          (-((x p.2 - x p.1) ^ 2)) from by
+    apply Finset.prod_congr rfl
+    intro p _
+    ring]
+  rw [Finset.prod_neg, Finset.prod_pow]
+  rw [show (∏ p ∈ (Finset.univ : Finset (Fin n × Fin n)).filter (fun p => p.1 < p.2),
+        (x p.2 - x p.1))
+      = ∏ i : Fin n, ∏ j ∈ Finset.Ioi i, (x j - x i) from by
+    rw [show (Finset.univ : Finset (Fin n × Fin n)).filter (fun p => p.1 < p.2)
+        = Finset.map ⟨fun p : (_ : Fin n) × Fin n => (p.1, p.2), fun p r h => by
+            obtain ⟨a, b⟩ := p; obtain ⟨c, d⟩ := r
+            simp only [Prod.mk.injEq] at h; rw [h.1, h.2]⟩
+          ((Finset.univ : Finset (Fin n)).sigma (fun i => Finset.Ioi i)) from by
+      ext p
+      simp only [Finset.mem_filter, Finset.mem_map, Finset.mem_sigma, Finset.mem_univ,
+        Finset.mem_Ioi, Function.Embedding.coeFn_mk, Prod.mk.injEq, true_and]
+      constructor
+      · intro h; exact ⟨⟨p.1, p.2⟩, h, rfl⟩
+      · rintro ⟨⟨i, j⟩, hij, he⟩
+        obtain ⟨rfl, rfl⟩ := Prod.mk.inj he
+        exact hij]
+    rw [Finset.prod_map]
+    simp only [Function.Embedding.coeFn_mk, Finset.prod_sigma]]
+  congr 1
+  rw [← card_filter_lt]
 /-- The `T(f;n)` matrix appearing in the discriminant: built from the Vandermonde
 powers of the roots (here encoded as a function of a root tuple). -/
 def vandermonde (n : ℕ) (x : Fin n → ℤ) : Matrix (Fin n) (Fin n) ℤ :=
@@ -3551,23 +3724,104 @@ Correction: the book states `discriminant = a₀^{2n-2} ∏(x_k - x_i)²`, but t
 discriminant is `(-1)^{n(n-1)/2} det(T(f;n))` -- the Vandermonde product up to sign,
 independent of `a₀` -- so the equality is only up to squaring (and `a₀` is dropped).
 Also `0 ≤ discriminant` fails (e.g. `n = 2`, `x = (0,2)` gives `-2`), hence the
-nonnegativity is stated for the squared product. -/
+nonnegativity is stated for the squared product.
+
+The resultant conjunct is also corrected: the stated identity
+`resultant = (-1)^{n(n-1)/2} a₀ discriminant` is FALSE (e.g. `n = 2`, `a = (2,-2,0)`,
+`x = (0,1)`: the left side is `-8` but the right side is `2`). The correct identity is
+`resultant = (-1)^{n(n-1)/2} a₀^{2n-1} discriminant²` for `n ≥ 1`. -/
 theorem discriminant_properties (n : ℕ) (a : ℕ → ℤ) (x : Fin n → ℤ) (a0 : ℤ)
     (hf : ∀ z, evalPoly n a z = a0 * ∏ i : Fin n, (z - x i)) (ha0 : a0 ≠ 0) :
     (1 ≤ n → (discriminant n a x) ^ 2
         = (∏ p ∈ (Finset.univ : Finset (Fin n × Fin n)),
             (if p.1 < p.2 then (x p.2 - x p.1) ^ 2 else 1))) ∧
     (1 ≤ n → discriminant n a x = (-1) ^ (n * (n - 1) / 2) * (vandermonde n x).det) ∧
-    resultant n (n - 1) a (polyDeriv n a)
-        = (-1) ^ (n * (n - 1) / 2) * a0 * discriminant n a x ∧
+    (1 ≤ n → resultant n (n - 1) a (polyDeriv n a)
+        = (-1) ^ (n * (n - 1) / 2) * a0 ^ (2 * n - 1) * (discriminant n a x) ^ 2) ∧
     (0 ≤ (∏ p ∈ (Finset.univ : Finset (Fin n × Fin n)),
             (if p.1 < p.2 then (x p.2 - x p.1) ^ 2 else 1))) := by
   have h2 : 1 ≤ n → discriminant n a x = (-1) ^ (n * (n - 1) / 2) * (vandermonde n x).det := by
     intro hn
     rw [discriminant, if_neg (by omega : n ≠ 0)]
-  have h3 : resultant n (n - 1) a (polyDeriv n a)
-      = (-1) ^ (n * (n - 1) / 2) * a0 * discriminant n a x := by
-    sorry
+  have h3 : 1 ≤ n → resultant n (n - 1) a (polyDeriv n a)
+      = (-1) ^ (n * (n - 1) / 2) * a0 ^ (2 * n - 1) * (discriminant n a x) ^ 2 := by
+    intro hn1
+    have ha0 : a 0 = a0 := by
+      have hfP : polyOf n a = Polynomial.C a0 * ∏ i : Fin n, (Polynomial.X - Polynomial.C (x i)) := by
+        apply Polynomial.funext
+        intro z
+        rw [eval_polyOf, Polynomial.eval_mul, Polynomial.eval_C, Polynomial.eval_prod]
+        rw [hf z]
+        congr 1
+        apply Finset.prod_congr rfl
+        intro j _
+        rw [Polynomial.eval_sub, Polynomial.eval_X, Polynomial.eval_C]
+      have h1 : (polyOf n a).coeff n = a 0 := by
+        have := coeff_polyOf n a 0 (by omega)
+        rwa [Nat.sub_zero] at this
+      have hmonic : (∏ i : Fin n, (Polynomial.X - Polynomial.C (x i))).Monic :=
+        Polynomial.monic_prod_of_monic _ _ (fun i _ => Polynomial.monic_X_sub_C _)
+      have hdeg : (∏ i : Fin n, (Polynomial.X - Polynomial.C (x i))).natDegree = n := by
+        rw [Polynomial.natDegree_prod_of_monic _ _ (fun i _ => Polynomial.monic_X_sub_C _)]
+        rw [Finset.sum_congr rfl (fun i _ => Polynomial.natDegree_X_sub_C (x i))]
+        simp
+      have h2 : (Polynomial.C a0 * ∏ i : Fin n, (Polynomial.X - Polynomial.C (x i))).coeff n = a0 := by
+        rw [Polynomial.coeff_C_mul]
+        have h1monic : (∏ i : Fin n, (Polynomial.X - Polynomial.C (x i))).coeff n = 1 := by
+          have := hmonic.coeff_natDegree
+          rwa [hdeg] at this
+        rw [h1monic, mul_one]
+      rw [← h1, hfP, h2]
+    have hf' : ∀ z, evalPoly n a z = a 0 * ∏ i : Fin n, (z - x i) := by
+      intro z
+      rw [ha0]
+      exact hf z
+    have hfac := hfac_of_roots n (n - 1) a (polyDeriv n a) x hf'
+    have hprodD : (∏ i : Fin n, evalPoly (n - 1) (polyDeriv n a) (x i))
+        = (a 0) ^ n * ∏ i : Fin n, ∏ j ∈ (Finset.univ.erase i), (x i - x j) := by
+      rw [show (∏ i : Fin n, evalPoly (n - 1) (polyDeriv n a) (x i))
+          = ∏ i : Fin n, a0 * ∏ j ∈ (Finset.univ.erase i), (x i - x j) from
+        Finset.prod_congr rfl (fun i _ => derivPoly_at_root n a x a0 hf i)]
+      rw [Finset.prod_mul_distrib, Finset.prod_const, Finset.card_univ, Fintype.card_fin, ← ha0]
+    have hsigma : ∏ i : Fin n, ∏ j ∈ (Finset.univ.erase i), (x i - x j)
+        = ∏ p ∈ (Finset.univ : Finset (Fin n)).offDiag, (x p.1 - x p.2) := by
+      have hmid : (∏ i : Fin n, ∏ j ∈ (Finset.univ.erase i), (x i - x j))
+          = ∏ i : Fin n, ∏ j : Fin n, (if j ≠ i then (x i - x j) else 1) := by
+        apply Finset.prod_congr rfl
+        intro i _
+        rw [show (∏ j ∈ (Finset.univ.erase i), (x i - x j))
+            = ∏ j : Fin n, (if j ≠ i then (x i - x j) else 1) from by
+          rw [← Finset.prod_filter]
+          rw [Finset.filter_ne']]
+      rw [hmid]
+      have step1 : (∏ i : Fin n, ∏ j : Fin n, (if j ≠ i then (x i - x j) else 1))
+          = ∏ p ∈ (Finset.univ : Finset (Fin n × Fin n)), (if p.1 ≠ p.2 then (x p.1 - x p.2) else 1) := by
+        rw [← Finset.univ_product_univ]
+        rw [Finset.prod_product]
+        apply Finset.prod_congr rfl
+        intro i _
+        apply Finset.prod_congr rfl
+        intro j _
+        by_cases h : j = i
+        · subst h
+          simp
+        · rw [if_pos h, if_pos (Ne.symm h)]
+      rw [step1]
+      rw [show (Finset.univ : Finset (Fin n)).offDiag
+          = (Finset.univ : Finset (Fin n × Fin n)).filter (fun p => p.1 ≠ p.2) from rfl]
+      rw [Finset.prod_filter]
+    rw [hfac, hprodD, hsigma, prod_offDiag_sq x, h2 hn1]
+    rw [show vandermonde n x = Matrix.vandermonde x from rfl, Matrix.det_vandermonde]
+    have hsq : ((-1 : ℤ) ^ (n * (n - 1) / 2)) ^ 2 = 1 := by rw [← pow_mul]; norm_num
+    rw [mul_pow, hsq, one_mul]
+    rw [ha0]
+    rw [show a0 ^ (n - 1) * (a0 ^ n * ((-1) ^ (n * (n - 1) / 2) * (∏ i, ∏ j ∈ Finset.Ioi i, (x j - x i)) ^ 2))
+        = (a0 ^ (n - 1) * a0 ^ n) * ((-1) ^ (n * (n - 1) / 2) * (∏ i, ∏ j ∈ Finset.Ioi i, (x j - x i)) ^ 2) from by ring]
+    rw [show a0 ^ (n - 1) * a0 ^ n = a0 ^ (2 * n - 1) from by
+      rw [← pow_add]
+      congr 1
+      omega]
+    ring
   have h4 : 0 ≤ (∏ p ∈ (Finset.univ : Finset (Fin n × Fin n)),
             (if p.1 < p.2 then (x p.2 - x p.1) ^ 2 else 1)) := by
     apply Finset.prod_nonneg
