@@ -8843,3 +8843,130 @@ lemma o1_ne_z0 (hn : 2 ≤ n) : o1 hn ≠ z0 hn := by
   omega
 
 end PfCanonInd
+
+namespace Det
+namespace PfCanonInd
+
+variable {n : ℕ}
+
+/-- The standard basis vector selection matrix `V` with `V p 0 = V q 1 = 1`. -/
+def selMat (p q : Fin n) (hpq : p ≠ q) : Matrix (Fin n) (Fin n) ℤ :=
+  Matrix.of fun i j =>
+    if j = ⟨0, by have := p.isLt; omega⟩ then (if i = p then 1 else 0)
+    else if j = ⟨1, by have := p.isLt; omega⟩ then (if i = q then 1 else 0) else 0
+
+/-- The transpose of a selection matrix is a selection of rows. -/
+lemma selMat_transpose_apply (p q : Fin n) (hpq : p ≠ q) (i j : Fin n) :
+    (selMat p q hpq)ᵀ i j = (selMat p q hpq) j i := rfl
+
+/-- The first column of `A * V`. -/
+lemma selMat_mul_apply₀ (A : Matrix (Fin n) (Fin n) ℤ) (p q : Fin n) (hpq : p ≠ q)
+    (x : Fin n) : (A * selMat p q hpq) x ⟨0, by have := p.isLt; omega⟩ = A x p := by
+  rw [Matrix.mul_apply]
+  rw [Finset.sum_eq_single p]
+  · simp [selMat]
+  · intro a _ ha
+    have h0 : (⟨0, by have := p.isLt; omega⟩ : Fin n) ≠ ⟨1, by have := p.isLt; omega⟩ := by
+      simp
+    simp [selMat, ha, h0]
+  · intro h
+    exact absurd (Finset.mem_univ p) h
+
+/-- The second column of `A * V`. -/
+lemma selMat_mul_apply₁ (A : Matrix (Fin n) (Fin n) ℤ) (p q : Fin n) (hpq : p ≠ q)
+    (x : Fin n) : (A * selMat p q hpq) x ⟨1, by have := p.isLt; omega⟩ = A x q := by
+  rw [Matrix.mul_apply]
+  rw [Finset.sum_eq_single q]
+  · simp [selMat]
+  · intro a _ ha
+    have h0 : (⟨1, by have := p.isLt; omega⟩ : Fin n) ≠ ⟨0, by have := p.isLt; omega⟩ := by
+      simp
+    simp [selMat, ha, h0]
+  · intro h
+    exact absurd (Finset.mem_univ q) h
+
+/-- The first row of `Vᵀ * A`. -/
+lemma transpose_selMat_mul_apply₀ (A : Matrix (Fin n) (Fin n) ℤ) (p q : Fin n) (hpq : p ≠ q)
+    (y : Fin n) : ((selMat p q hpq)ᵀ * A) ⟨0, by have := p.isLt; omega⟩ y = A p y := by
+  rw [Matrix.mul_apply]
+  rw [Finset.sum_eq_single p]
+  · simp [selMat]
+  · intro a _ ha
+    have h0 : (⟨0, by have := p.isLt; omega⟩ : Fin n) ≠ ⟨1, by have := p.isLt; omega⟩ := by
+      simp
+    simp [selMat, ha, h0]
+  · intro h
+    exact absurd (Finset.mem_univ p) h
+
+/-- The second row of `Vᵀ * A`. -/
+lemma transpose_selMat_mul_apply₁ (A : Matrix (Fin n) (Fin n) ℤ) (p q : Fin n) (hpq : p ≠ q)
+    (y : Fin n) : ((selMat p q hpq)ᵀ * A) ⟨1, by have := p.isLt; omega⟩ y = A q y := by
+  rw [Matrix.mul_apply]
+  rw [Finset.sum_eq_single q]
+  · simp [selMat]
+  · intro a _ ha
+    have h0 : (⟨1, by have := p.isLt; omega⟩ : Fin n) ≠ ⟨0, by have := p.isLt; omega⟩ := by
+      simp
+    simp [selMat, ha, h0]
+  · intro h
+    exact absurd (Finset.mem_univ q) h
+
+/-- The transpose of the selection matrix selects the rows `p`, `q`. -/
+lemma transpose_selMat_apply (p q : Fin n) (hpq : p ≠ q) (i j : Fin n) :
+    (selMat p q hpq)ᵀ i j = selMat p q hpq j i := rfl
+
+/-- `V` has zero entries outside the first two columns. -/
+lemma selMat_apply_of_ne (p q : Fin n) (hpq : p ≠ q) (i j : Fin n)
+    (hj0 : j ≠ ⟨0, by have := p.isLt; omega⟩) (hj1 : j ≠ ⟨1, by have := p.isLt; omega⟩) :
+    selMat p q hpq i j = 0 := by
+  simp [selMat, hj0, hj1]
+
+/-- The first column of `V` is the indicator of `p`. -/
+lemma selMat_apply_col0 (p q : Fin n) (hpq : p ≠ q) (i : Fin n) :
+    selMat p q hpq i ⟨0, by have := p.isLt; omega⟩ = if i = p then 1 else 0 := by
+  simp [selMat]
+
+/-- The second column of `V` is the indicator of `q`. -/
+lemma selMat_apply_col1 (p q : Fin n) (hpq : p ≠ q) (i : Fin n) :
+    selMat p q hpq i ⟨1, by have := p.isLt; omega⟩ = if i = q then 1 else 0 := by
+  have h : (⟨1, by have := p.isLt; omega⟩ : Fin n) ≠ ⟨0, by have := p.isLt; omega⟩ := by
+    simp
+  simp [selMat, h]
+
+/-- The key sum identity: `A * V` at `(x,y)` is `A x p * V p y + A x q * V q y` for
+the selection matrix `V`. -/
+lemma selMat_mul_eq_pair (A : Matrix (Fin n) (Fin n) ℤ) (p q : Fin n) (hpq : p ≠ q)
+    (x y : Fin n) :
+    (A * selMat p q hpq) x y =
+      A x p * selMat p q hpq p y + A x q * selMat p q hpq q y := by
+  rw [Matrix.mul_apply]
+  have hsp : ∑ a ∈ ({p} : Finset (Fin n)), A x a * selMat p q hpq a y =
+      A x p * selMat p q hpq p y := by
+    rw [Finset.sum_singleton]
+  have hspq : ∑ a ∈ ({p, q} : Finset (Fin n)), A x a * selMat p q hpq a y =
+      A x p * selMat p q hpq p y + A x q * selMat p q hpq q y := by
+    rw [Finset.sum_pair hpq]
+  have hzero : ∀ a : Fin n, a ≠ p → a ≠ q → selMat p q hpq a y = 0 := by
+    intro a hap haq
+    unfold selMat
+    rw [Matrix.of_apply]
+    by_cases hy0 : y = ⟨0, by have := p.isLt; omega⟩
+    · rw [if_pos hy0]; simp [hap]
+    · rw [if_neg hy0]
+      by_cases hy1 : y = ⟨1, by have := p.isLt; omega⟩
+      · rw [if_pos hy1]; simp [haq]
+      · rw [if_neg hy1]
+  have h0 : ∀ a ∈ (Finset.univ : Finset (Fin n)) \ {p, q}, A x a * selMat p q hpq a y = 0 := by
+    intro a ha
+    rw [Finset.mem_sdiff, Finset.mem_insert, Finset.mem_singleton] at ha
+    obtain ⟨-, hap⟩ := ha
+    rw [hzero a (fun h => hap (Or.inl h)) (fun h => hap (Or.inr h)), mul_zero]
+  have hdiff : ∑ a ∈ (Finset.univ : Finset (Fin n)) \ {p, q},
+      A x a * selMat p q hpq a y = 0 := Finset.sum_eq_zero h0
+  have hsplit := Finset.sum_sdiff (f := fun a => A x a * selMat p q hpq a y)
+    (show ({p, q} : Finset (Fin n)) ⊆ Finset.univ from Finset.subset_univ _)
+  rw [hdiff, zero_add] at hsplit
+  rw [← hsplit]
+  exact hspq
+
+end PfCanonInd
