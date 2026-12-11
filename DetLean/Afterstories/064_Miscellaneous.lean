@@ -2173,7 +2173,20 @@ theorem Delta_one (b c : ℤ) : Delta 1 (fun k => if k = 0 then b else c) = 1 :=
 def polyMul (p q : ℕ → ℤ) : ℕ → ℤ := fun k => ∑ i ∈ Finset.range (k + 1), p i * q (k - i)
 
 /-- 21. Example: multiplicativity of the resultant in the first argument,
-`det S(f₁f₂, g; p+q, r) = det S(f₁,g;p,r) · det S(f₂,g;q,r)`. -/
+`det S(f₁f₂, g; p+q, r) = det S(f₁,g;p,r) · det S(f₂,g;q,r)`.
+
+Still open. The straightforward induction on `r` (with the support lemma
+`evalPoly (p+q) (polyMul a b) x = evalPoly p a x * evalPoly q b x`) reaches the
+step where `c` is truncated at `r+1` while the recursion `resultant_recursive`
+needs it truncated at `r`: `R_{r+1}(A, c)` genuinely depends on `c (r+1)`.
+Splitting `c = ct + c (r+1) · X^{r+1}` does not close it either: `c` enters the
+Sylvester block as a Toeplitz vector, so the split is a `2^{r+1}`-term expansion,
+and `R_{r+1}(A, c) = a₀^{r+1} ∏ ct (xᵢ) + c (r+1) xᵢ^{r+1}` is not determined by
+`R_r(A, ct)`. A complete proof needs a different route, e.g. a block
+triangularization of `S(ab, c)` into `diag(S(a,c), S(b,c))` up to unimodular
+factors (cf. `sylvester_mul_blockFactor`, `resultant_invariant` in the resultants
+file). Partial work compiles in scratch: the support lemma, `polyMul_trunc`,
+`horner_zero`, `coeffOf_eq_of_agree` and `resultant_eq_of_agree`. -/
 theorem resultant_mul (p q r : ℕ) (a b c : ℕ → ℤ) (hnm : 1 ≤ r)
     (ha : ∀ k, p < k → a k = 0) (hb : ∀ k, q < k → b k = 0) (hc : ∀ k, r < k → c k = 0) :
     resultant (p + q) r (polyMul a b) c = resultant p r a c * resultant q r b c := by
