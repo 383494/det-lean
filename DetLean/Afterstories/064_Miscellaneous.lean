@@ -111,13 +111,112 @@ theorem minorSum_mul_comm (m n k : ℕ) (hmn : n ≤ m) (hk : k ≤ n)
           det k (A.submatrix (rows.1.orderEmbOfFin rows.2) (I.1.orderEmbOfFin I.2)) from
     Finset.sum_congr rfl (fun _ _ => mul_comm _ _)]
 
+-- rational Weinstein-Aronszajn for nonzero scalar
+private lemma rat_wa_ne (m n : ℕ) (hmn : n ≤ m) (A : Matrix (Fin m) (Fin n) ℚ)
+    (B : Matrix (Fin n) (Fin m) ℚ) (x : ℚ) (hx : x ≠ 0) :
+    (x • (1 : Matrix (Fin m) (Fin m) ℚ) + A * B).det
+      = x ^ (m - n) * (x • (1 : Matrix (Fin n) (Fin n) ℚ) + B * A).det := by
+  have h1 : (x • (1 : Matrix (Fin m) (Fin m) ℚ) + A * B)
+      = x • ((1 : Matrix (Fin m) (Fin m) ℚ) + (x⁻¹ • A) * B) := by
+    rw [smul_add]
+    congr 1
+    calc A * B = (x * x⁻¹) • (A * B) := by rw [mul_inv_cancel₀ hx, one_smul]
+      _ = x • (x⁻¹ • (A * B)) := by rw [smul_smul]
+      _ = x • ((x⁻¹ • A) * B) := by rw [Matrix.smul_mul]
+  have h2 : (x • (1 : Matrix (Fin n) (Fin n) ℚ) + B * A)
+      = x • ((1 : Matrix (Fin n) (Fin n) ℚ) + B * (x⁻¹ • A)) := by
+    rw [smul_add]
+    congr 1
+    calc B * A = (x * x⁻¹) • (B * A) := by rw [mul_inv_cancel₀ hx, one_smul]
+      _ = x • (x⁻¹ • (B * A)) := by rw [smul_smul]
+      _ = x • (B * (x⁻¹ • A)) := by rw [Matrix.mul_smul]
+  rw [h1, h2, Matrix.det_smul, Matrix.det_smul, Matrix.det_one_add_mul_comm,
+    Fintype.card_fin, Fintype.card_fin]
+  have : x ^ m = x ^ (m - n) * x ^ n := by
+    rw [← pow_add, Nat.sub_add_cancel hmn]
+  rw [this, mul_assoc]
+
+-- rational zero case
+private lemma rat_wa_zero (m n : ℕ) (hmn : n ≤ m) (A : Matrix (Fin m) (Fin n) ℚ)
+    (B : Matrix (Fin n) (Fin m) ℚ) :
+    ((0 : ℚ) • (1 : Matrix (Fin m) (Fin m) ℚ) + A * B).det
+      = (0 : ℚ) ^ (m - n) * ((0 : ℚ) • (1 : Matrix (Fin n) (Fin n) ℚ) + B * A).det := by
+  simp only [zero_smul, zero_add]
+  rcases Nat.eq_zero_or_pos (m - n) with h0 | h0
+  · have he : m = n := by omega
+    subst he
+    rw [h0, pow_zero, one_mul]
+    exact Matrix.det_mul_comm A B
+  · rw [zero_pow h0.ne', zero_mul]
+    have hrank : (A * B).rank < m := by
+      have hr : (A * B).rank ≤ n :=
+        le_trans (Matrix.rank_mul_le_left A B) (Matrix.rank_le_width A)
+      omega
+    by_contra hne
+    have hunit : IsUnit (A * B).det := isUnit_iff_ne_zero.mpr hne
+    have hfull : (A * B).rank = m := by
+      have h1 := Matrix.rank_mul_eq_right_of_isUnit_det (A * B) (1 : Matrix (Fin m) (Fin m) ℚ) hunit
+      rw [mul_one] at h1
+      rw [h1]
+      simp
+    omega
+
+private lemma rat_wa (m n : ℕ) (hmn : n ≤ m) (A : Matrix (Fin m) (Fin n) ℚ)
+    (B : Matrix (Fin n) (Fin m) ℚ) (x : ℚ) :
+    (x • (1 : Matrix (Fin m) (Fin m) ℚ) + A * B).det
+      = x ^ (m - n) * (x • (1 : Matrix (Fin n) (Fin n) ℚ) + B * A).det := by
+  by_cases hx : x = 0
+  · subst hx
+    exact rat_wa_zero m n hmn A B
+  · exact rat_wa_ne m n hmn A B x hx
+
 /-- 4. Example: for the same `A`, `B` and a number `x`,
 `det (x I_m + AB) = x^{m-n} det (x I_n + BA)`. -/
 theorem det_scalar_add_mul (m n : ℕ) (hmn : n ≤ m) (A : Matrix (Fin m) (Fin n) ℤ)
     (B : Matrix (Fin n) (Fin m) ℤ) (x : ℤ) :
     det m (x • (1 : Matrix (Fin m) (Fin m) ℤ) + A * B)
       = x ^ (m - n) * det n (x • (1 : Matrix (Fin n) (Fin n) ℤ) + B * A) := by
-  sorry
+  have key := rat_wa m n hmn (A.map (Int.castRingHom ℚ)) (B.map (Int.castRingHom ℚ)) (x : ℚ)
+  have hmap : (x • (1 : Matrix (Fin m) (Fin m) ℤ) + A * B).map (Int.castRingHom ℚ)
+      = (x : ℚ) • (1 : Matrix (Fin m) (Fin m) ℚ)
+        + A.map (Int.castRingHom ℚ) * B.map (Int.castRingHom ℚ) := by
+    ext i j
+    simp only [Matrix.map_apply, Matrix.add_apply, Matrix.mul_apply, Matrix.smul_apply,
+      Matrix.one_apply, map_add, map_mul, map_sum, map_one]
+    by_cases h : i = j <;> simp [h, smul_eq_mul]
+  have hm : ((det m (x • (1 : Matrix (Fin m) (Fin m) ℤ) + A * B) : ℤ) : ℚ)
+      = ((x : ℚ) • (1 : Matrix (Fin m) (Fin m) ℚ)
+          + A.map (Int.castRingHom ℚ) * B.map (Int.castRingHom ℚ)).det := by
+    rw [show det m _ = (x • (1 : Matrix (Fin m) (Fin m) ℤ) + A * B).det from det_eq_mathlib m _]
+    rw [show ((x • (1 : Matrix (Fin m) (Fin m) ℤ) + A * B).det : ℚ)
+        = ((x • (1 : Matrix (Fin m) (Fin m) ℤ) + A * B).map fun x => (x : ℚ)).det from
+      Int.cast_det _]
+    rw [show (x • (1 : Matrix (Fin m) (Fin m) ℤ) + A * B).map (fun x => (x : ℚ))
+      = (x : ℚ) • (1 : Matrix (Fin m) (Fin m) ℚ)
+        + A.map (Int.castRingHom ℚ) * B.map (Int.castRingHom ℚ) from hmap]
+  have hmap' : (x • (1 : Matrix (Fin n) (Fin n) ℤ) + B * A).map (Int.castRingHom ℚ)
+      = (x : ℚ) • (1 : Matrix (Fin n) (Fin n) ℚ)
+        + B.map (Int.castRingHom ℚ) * A.map (Int.castRingHom ℚ) := by
+    ext i j
+    simp only [Matrix.map_apply, Matrix.add_apply, Matrix.mul_apply, Matrix.smul_apply,
+      Matrix.one_apply, map_add, map_mul, map_sum, map_one]
+    by_cases h : i = j <;> simp [h, smul_eq_mul]
+  have hn : ((det n (x • (1 : Matrix (Fin n) (Fin n) ℤ) + B * A) : ℤ) : ℚ)
+      = ((x : ℚ) • (1 : Matrix (Fin n) (Fin n) ℚ)
+          + B.map (Int.castRingHom ℚ) * A.map (Int.castRingHom ℚ)).det := by
+    rw [show det n _ = (x • (1 : Matrix (Fin n) (Fin n) ℤ) + B * A).det from det_eq_mathlib n _]
+    rw [show ((x • (1 : Matrix (Fin n) (Fin n) ℤ) + B * A).det : ℚ)
+        = ((x • (1 : Matrix (Fin n) (Fin n) ℤ) + B * A).map fun x => (x : ℚ)).det from
+      Int.cast_det _]
+    rw [show (x • (1 : Matrix (Fin n) (Fin n) ℤ) + B * A).map (fun x => (x : ℚ))
+      = (x : ℚ) • (1 : Matrix (Fin n) (Fin n) ℚ)
+        + B.map (Int.castRingHom ℚ) * A.map (Int.castRingHom ℚ) from hmap']
+  have hcast : ((det m (x • (1 : Matrix (Fin m) (Fin m) ℤ) + A * B) : ℤ) : ℚ)
+      = ((x ^ (m - n) * det n (x • (1 : Matrix (Fin n) (Fin n) ℤ) + B * A) : ℤ) : ℚ) := by
+    push_cast
+    rw [hm, hn]
+    exact key
+  exact_mod_cast hcast
 
 /-- 5. Example: for `C` with `[C]_{i,j} = 1 + aᵢbᵢ` when `i = j` and `aᵢbⱼ` otherwise,
 `det C = 1 + b₁a₁ + ⋯ + bₘaₘ`. -/
