@@ -5964,3 +5964,44 @@ theorem pfaffian_symplecticEmbedding (m : ℕ) (A : Matrix (Fin m) (Fin m) ℤ) 
     rw [← pow_mul]
     exact Even.neg_one_pow ⟨_, by ring⟩
   rw [mul_pow, hs, one_mul, pow_two]
+
+namespace Det
+namespace PfProd
+
+variable {m t : ℕ}
+
+/-- A finset of `Fin (m+t)` maps back to a finset of `Fin m ⊕ Fin t`, and its product
+reindexes along `finSumFinEquiv`. -/
+lemma prod_comp_sumEquiv (A : Matrix (Fin (m + t)) (Fin (m + t)) ℤ)
+    (σ : Equiv.Perm (Fin (m + t))) :
+    (∏ i ∈ Finset.univ.filter (fun i : Fin (m + t) => i < σ i), A i (σ i)) =
+      ∏ x ∈ (Finset.univ.filter (fun i : Fin (m + t) => i < σ i)).map
+        finSumFinEquiv.symm.toEmbedding,
+        A (finSumFinEquiv x) (σ (finSumFinEquiv x)) := by
+  have h := Finset.prod_map (s := Finset.univ.filter (fun i : Fin (m + t) => i < σ i))
+    (e := finSumFinEquiv.symm.toEmbedding)
+    (f := fun x : Fin m ⊕ Fin t => A (finSumFinEquiv x) (σ (finSumFinEquiv x)))
+  rw [h]
+  refine Finset.prod_congr rfl (fun x _ => ?_)
+  have hx : finSumFinEquiv (finSumFinEquiv.symm x) = x := Equiv.apply_symm_apply _ _
+  have hx' : finSumFinEquiv (finSumFinEquiv.symm.toEmbedding x) = x := hx
+  simp only [hx']
+
+/-- The filtered set reindexes: `x ∈ mapped ↔ finSumFinEquiv x < σ (finSumFinEquiv x)`. -/
+lemma mem_map_filter {σ : Equiv.Perm (Fin (m + t))} {x : Fin m ⊕ Fin t} :
+    x ∈ (Finset.univ.filter (fun i : Fin (m + t) => i < σ i)).map
+        finSumFinEquiv.symm.toEmbedding ↔
+      finSumFinEquiv x < σ (finSumFinEquiv x) := by
+  rw [Finset.mem_map]
+  constructor
+  · rintro ⟨y, hy, rfl⟩
+    rw [Finset.mem_filter] at hy
+    have h : finSumFinEquiv (finSumFinEquiv.symm y) = y := Equiv.apply_symm_apply _ _
+    have h' : finSumFinEquiv (finSumFinEquiv.symm.toEmbedding y) = y := h
+    rw [h']
+    exact hy.2
+  · intro h
+    refine ⟨finSumFinEquiv x, Finset.mem_filter.mpr ⟨Finset.mem_univ _, h⟩, ?_⟩
+    exact (Equiv.symm_apply_apply finSumFinEquiv x).symm ▸ rfl
+
+end PfProd
