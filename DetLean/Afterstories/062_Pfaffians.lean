@@ -5525,6 +5525,21 @@ lemma canonicalEntry_block (m : ℕ) (b : ℕ → ℤ) (j : ℕ) (hj : 2 * j + 1
     rw [if_neg (by simp), if_pos (by omega : (2 * j + 1) / 2 = (2 * j) / 2)]
     rw [if_neg (by omega : ¬ (2 * j + 1) % 2 = 0)]
     rw [show (2 * j + 1) / 2 = j from by omega]
+namespace Det
+
+namespace PfFin
+
+/-- `finSumFinEquiv` on the left summand is `Fin.castAdd`. -/
+lemma finSumFinEquiv_inl {m t : ℕ} (a : Fin m) :
+    finSumFinEquiv (Sum.inl a) = Fin.castAdd t a := rfl
+
+/-- `finSumFinEquiv` on the right summand is `Fin.natAdd`. -/
+lemma finSumFinEquiv_inr {m t : ℕ} (b : Fin t) :
+    finSumFinEquiv (Sum.inr b) = Fin.natAdd m b := rfl
+
+end PfFin
+
+end Det
 
 end PfCanon
 
