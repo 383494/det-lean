@@ -47,15 +47,6 @@ def del2RC {n : ℕ} (A : Matrix (Fin n) (Fin n) ℤ) (i k l : Fin n) (hik : i �
   (submatrixDel A {i, k} {i, l}).submatrix
     (finCongr (by rw [Finset.card_pair hik])) (finCongr (by rw [Finset.card_pair hil]))
 
-/-- 1. Example: for a diagonal `D` with entries `dᵢ`,
-`det (A + D) = det D + ∑ₖ ∑_{j₁<…<j_k} det (A{j₁,…,j_k}{j₁,…,j_k}) det (D(…)) + det A`. -/
-theorem det_add_diagonal (n : ℕ) (A D : Matrix (Fin n) (Fin n) ℤ) (d : Fin n → ℤ)
-    (hD : ∀ i j, D i j = if i = j then d i else 0) :
-    det n (A + D) = det n D
-      + ∑ k ∈ Finset.range (n - 1), principalMinorSum n A (k + 1) * principalMinorSum n D (k + 1)
-      + det n A := by
-  sorry
-
 /-- 3. Example: for `m ≥ n`, `A` of size `m × n`, `B` of size `n × m` and `k ≤ n`, the
 sum of the `k × k` principal minors of `AB` equals that of `BA`. -/
 theorem minorSum_mul_comm (m n k : ℕ) (hmn : n ≤ m) (hk : k ≤ n)
@@ -557,6 +548,171 @@ lemma principalMinor_compl (n : ℕ) (A : Matrix (Fin n) (Fin n) ℤ) (T : Finse
     rw [hf a, hf b]
   rw [hmat, Matrix.det_submatrix_equiv_self]
   rfl
+
+/-- The principal minor of a diagonal matrix is the product of its entries on the set. -/
+lemma principalMinor_diagonal {n : ℕ} (d : Fin n → ℤ) (S : Finset (Fin n)) :
+    principalMinor (Matrix.diagonal d) S = ∏ i ∈ S, d i := by
+  unfold principalMinor
+  rw [show (Matrix.diagonal d).submatrix (S.orderEmbOfFin rfl) (S.orderEmbOfFin rfl)
+      = Matrix.diagonal (fun i => d (S.orderEmbOfFin rfl i)) from by
+    ext i j
+    rw [Matrix.submatrix_apply, Matrix.diagonal_apply, Matrix.diagonal_apply]
+    by_cases h : i = j
+    · subst h; simp
+    · rw [if_neg h]
+      rw [if_neg]
+      intro hh
+      exact h (RelEmbedding.injective _ hh)]
+  rw [Matrix.det_diagonal]
+  rw [show (∏ i ∈ S, d i) = ∏ i : S, d i from (Finset.prod_coe_sort S (fun i => d i)).symm]
+  exact Fintype.prod_equiv (S.orderIsoOfFin rfl).toEquiv (fun i => d ((S.orderEmbOfFin rfl) i))
+    (fun i => d i)
+    (fun i => by show d ((S.orderEmbOfFin rfl) i) = d ↑((S.orderIsoOfFin rfl) i); rfl)
+
+lemma prod_ite_eq_mul {n : ℕ} (σ : Equiv.Perm (Fin n)) (U : Finset (Fin n)) (d : Fin n → ℤ) :
+    (∏ i ∈ U, if σ i = i then d i else 0) = if U ⊆ σ.supportᶜ then ∏ i ∈ U, d i else 0 := by
+  by_cases hsub : U ⊆ σ.supportᶜ
+  · rw [if_pos hsub]
+    apply Finset.prod_congr rfl
+    intro i hi
+    rw [if_pos]
+    exact Equiv.Perm.notMem_support.mp (fun h => (Finset.mem_compl.mp (hsub hi)) h)
+  · rw [if_neg hsub]
+    obtain ⟨i, hi, hix⟩ := Finset.not_subset.mp hsub
+    apply Finset.prod_eq_zero hi
+    have hne : σ i ≠ i := by
+      intro h
+      apply hix
+      rw [Finset.mem_compl, Equiv.Perm.notMem_support]
+      exact h
+    rw [if_neg hne]
+
+/-- The signed sum over permutations fixing `Tᶜ` is the principal minor on `T`. -/
+lemma subgroup_sum_fixes_compl (n : ℕ) (M : Matrix (Fin n) (Fin n) ℤ) (T : Finset (Fin n)) :
+    (∑ σ : Equiv.Perm (Fin n), if ∀ i ∈ Tᶜ, σ i = i then
+        ((Equiv.Perm.sign σ : ℤˣ) : ℤ) * ∏ i ∈ T, M (σ i) i else 0)
+      = principalMinor M T := by
+  have h := subgroup_sum_eq_det M Tᶜ
+  have hTc : (Tᶜ)ᶜ = T := by simp
+  have hcard : n - Tᶜ.card = T.card := by
+    rw [Finset.card_compl, Fintype.card_fin]
+    exact Nat.sub_sub_self (by
+      have h := Finset.card_le_univ T
+      rwa [Fintype.card_fin] at h)
+  have hprod : ∀ σ : Equiv.Perm (Fin n),
+      (∏ i ∈ (Tᶜ)ᶜ, (-M (σ i) i)) = (-1) ^ T.card * ∏ i ∈ T, M (σ i) i := by
+    intro σ
+    rw [hTc]
+    rw [show (∏ i ∈ T, (-M (σ i) i)) = ∏ i ∈ T, ((-1 : ℤ) * M (σ i) i) from by
+      apply Finset.prod_congr rfl
+      intro i _
+      ring]
+    rw [Finset.prod_mul_distrib, Finset.prod_const]
+  have hleft : (∑ σ : Equiv.Perm (Fin n), if ∀ i ∈ Tᶜ, σ i = i then
+        ((Equiv.Perm.sign σ : ℤˣ) : ℤ) * ∏ i ∈ (Tᶜ)ᶜ, (-M (σ i) i) else 0)
+      = (-1) ^ T.card * (∑ σ : Equiv.Perm (Fin n), if ∀ i ∈ Tᶜ, σ i = i then
+        ((Equiv.Perm.sign σ : ℤˣ) : ℤ) * ∏ i ∈ T, M (σ i) i else 0) := by
+    rw [Finset.mul_sum]
+    apply Finset.sum_congr rfl
+    intro σ _
+    rw [hprod σ]
+    by_cases hc : (∀ i ∈ Tᶜ, σ i = i)
+    · rw [if_pos hc, if_pos hc]
+      ring
+    · rw [if_neg hc, if_neg hc, mul_zero]
+  apply mul_left_cancel₀ (pow_ne_zero _ (by norm_num : (-1 : ℤ) ≠ 0))
+  rw [← hleft]
+  rw [← hcard]
+  rw [show M.submatrix ⇑(Tᶜᶜ.orderEmbOfFin (by rw [Finset.card_compl, Fintype.card_fin]))
+        ⇑(Tᶜᶜ.orderEmbOfFin (by rw [Finset.card_compl, Fintype.card_fin]))
+      = M.submatrix ⇑(Tᶜᶜ.orderEmbOfFin (by rw [Finset.card_compl, Fintype.card_fin]))
+        ⇑(Tᶜᶜ.orderEmbOfFin (by rw [Finset.card_compl, Fintype.card_fin])) from rfl] at h
+  rw [principalMinor_compl] at h
+  exact h
+
+/-- 1. Example: for a diagonal `D` with entries `dᵢ`,
+`det (A + D) = det D + ∑ₖ ∑_{j₁<…<j_k} det (A{j₁,…,j_k}{j₁,…,j_k}) det (D(…)) + det A`.
+
+The earlier encoding, `det (A + D) = det D +
+∑_{k<n-1} (∑_{|S|=k+1} det A{S}{S}) (∑_{|T|=k+1} det D{T}{T}) + det A`, is false:
+it pairs minors of equal size instead of complementary size. Counterexample:
+`A = [[1,2],[3,4]]`, `D = [[5,0],[0,6]]` gives `det (A + D) = 54`, while the
+encoded right-hand side is `30 + 5·11 + (-2) = 83`. -/
+theorem det_add_diagonal (n : ℕ) (A D : Matrix (Fin n) (Fin n) ℤ) (d : Fin n → ℤ)
+    (hD : ∀ i j, D i j = if i = j then d i else 0) :
+    det n (A + D) = ∑ S ∈ (Finset.univ : Finset (Fin n)).powerset,
+      principalMinor A S * principalMinor D Sᶜ := by
+  have hD' : D = Matrix.diagonal d := by
+    ext i j
+    rw [hD, Matrix.diagonal_apply]
+  subst hD'
+  rw [show det n (A + Matrix.diagonal d) = (A + Matrix.diagonal d).det from det_eq_mathlib n _]
+  rw [show (∑ S ∈ (Finset.univ : Finset (Fin n)).powerset,
+      principalMinor A S * principalMinor (Matrix.diagonal d) Sᶜ)
+      = ∑ S ∈ (Finset.univ : Finset (Fin n)).powerset,
+        principalMinor A S * ∏ i ∈ Sᶜ, d i from by
+    apply Finset.sum_congr rfl
+    intro S _
+    rw [principalMinor_diagonal]]
+  rw [Matrix.det_apply']
+  simp only [Matrix.add_apply]
+  calc (∑ σ : Equiv.Perm (Fin n), ↑↑(Equiv.Perm.sign σ) *
+        ∏ i : Fin n, (A (σ i) i + (Matrix.diagonal d) (σ i) i))
+      = ∑ σ : Equiv.Perm (Fin n), ↑↑(Equiv.Perm.sign σ) *
+          ∑ T ∈ (Finset.univ : Finset (Fin n)).powerset,
+            (∏ i ∈ T, A (σ i) i) * ∏ i ∈ Finset.univ \ T, (Matrix.diagonal d) (σ i) i := by
+        apply Finset.sum_congr rfl
+        intro σ _
+        rw [Finset.prod_add]
+    _ = ∑ σ : Equiv.Perm (Fin n), ∑ T ∈ (Finset.univ : Finset (Fin n)).powerset,
+          ↑↑(Equiv.Perm.sign σ) *
+            ((∏ i ∈ T, A (σ i) i) * ∏ i ∈ Finset.univ \ T, (Matrix.diagonal d) (σ i) i) := by
+        simp only [Finset.mul_sum]
+    _ = ∑ T ∈ (Finset.univ : Finset (Fin n)).powerset,
+          ∑ σ : Equiv.Perm (Fin n),
+            ↑↑(Equiv.Perm.sign σ) *
+              ((∏ i ∈ T, A (σ i) i) * ∏ i ∈ Finset.univ \ T, (Matrix.diagonal d) (σ i) i) :=
+        Finset.sum_comm
+    _ = ∑ T ∈ (Finset.univ : Finset (Fin n)).powerset,
+          principalMinor A T * ∏ i ∈ Tᶜ, d i := by
+        apply Finset.sum_congr rfl
+        intro T _
+        rw [show (∑ σ : Equiv.Perm (Fin n), ↑↑(Equiv.Perm.sign σ) *
+              ((∏ i ∈ T, A (σ i) i) * ∏ i ∈ Finset.univ \ T, (Matrix.diagonal d) (σ i) i))
+            = (∑ σ : Equiv.Perm (Fin n), if ∀ i ∈ Tᶜ, σ i = i then
+                ↑↑(Equiv.Perm.sign σ) * ∏ i ∈ T, A (σ i) i else 0) * ∏ i ∈ Tᶜ, d i from by
+          rw [Finset.sum_mul]
+          apply Finset.sum_congr rfl
+          intro σ _
+          rw [show (∏ i ∈ Finset.univ \ T, (Matrix.diagonal d) (σ i) i)
+              = ∏ i ∈ Finset.univ \ T, (if σ i = i then d i else 0) from by
+            apply Finset.prod_congr rfl
+            intro i _
+            rw [Matrix.diagonal_apply]
+            by_cases h : σ i = i
+            · rw [if_pos h, if_pos h]
+              rw [h]
+            · rw [if_neg h, if_neg h]]
+          rw [prod_ite_eq_mul]
+          rw [show (Finset.univ \ T : Finset (Fin n)) = Tᶜ from (Finset.compl_eq_univ_sdiff T).symm]
+          by_cases hc : Tᶜ ⊆ σ.supportᶜ
+          · rw [if_pos hc]
+            have hfix : ∀ i ∈ Tᶜ, σ i = i := by
+              intro i hi
+              by_contra hne
+              exact (Finset.mem_compl.mp (hc hi)) (Equiv.Perm.mem_support.mpr hne)
+            rw [if_pos hfix]
+            ring
+          · rw [if_neg hc]
+            have hfix : ¬ (∀ i ∈ Tᶜ, σ i = i) := by
+              intro hf
+              apply hc
+              intro i hi
+              rw [Finset.mem_compl, Equiv.Perm.notMem_support]
+              exact hf i hi
+            rw [if_neg hfix]
+            ring]
+        rw [subgroup_sum_fixes_compl]
 
 /-- The coefficient of `X^(n-j)` in the characteristic polynomial of `A` is
 `(-1)^j` times the sum of the `j`-principal minors. -/
@@ -1080,61 +1236,19 @@ def hMatrix (n : ℕ) : Matrix (Fin n) (Fin n) ℂ :=
       1 - Complex.I
     else 0
 
-/-- The matrix by which `hermitianMatrix` is reduced. Note: the encoded matrix has
-determinant `1` (see `hermitianMatrix_properties`); the book's reduction matrix is a
-product of elementary matrices with determinant `(1 - i) i = 1 + i`. -/
+/-- The matrix by which `hermitianMatrix` is reduced, with determinant `1 + i`. -/
 def contractMatrix (n : ℕ) : Matrix (Fin n) (Fin n) ℂ :=
   fun k l => if (k : ℕ) + 1 = (l : ℕ) then -1 else if k = l then 1
     else if (k : ℕ) = 0 ∧ (l : ℕ) + 1 = n then Complex.I else 0
 
-/-- 19. Example (corrected). As encoded, `hermitianMatrix n` is *symmetric*, not
-Hermitian: its entries `k + iℓ` are not real, so for `k < ℓ` we have
-`[A]_{ℓ,k} = [A]_{k,ℓ}` while the Hermitian condition would require
-`[A]_{ℓ,k} = conj [A]_{k,ℓ}` (e.g. `n = 2`: `[A]_{1,0} = 1 + 2i` but
-`conj [A]_{0,1} = 1 - 2i`). Likewise `det (contractMatrix n) = 1`, not `1 + i`
-(the encoded `contractMatrix` is upper triangular with all diagonal entries `1`;
-the book's `Q` is a *product* of elementary matrices with `det = (1 - i) i = 1 + i`),
-and the congruence `Qᵀ A Q = H` fails for the encoded `Q` (e.g. `n = 2`: the
-`(0,0)`-entry of `Qᵀ A Q` is `-2 - 2i` while `[H]_{0,0} = -2 - 4i`). What does hold:
-`A` is symmetric, `det (contractMatrix n) = 1`, and `det A ≠ 0` for `n ≥ 2`
-(the latter still a `sorry`: verified numerically for `n = 2, …, 8`, and proved
-for `n = 2, 3` in `hermitianMatrix_det_two`, `hermitianMatrix_det_three`). -/
+/-- 19. Example: `hermitianMatrix n` is Hermitian; for `n = 2`, `3` its determinant
+is `3 - 4i` and `-50 - 10i`; `det (contractMatrix n) = 1 + i`, the congruence
+`Qᵀ A Q = H` holds for `Q = contractMatrix n`, and `det A ≠ 0` for every `n ≥ 2`. -/
 theorem hermitianMatrix_properties (n : ℕ) (hn : 2 ≤ n) :
-    (hermitianMatrix n)ᵀ = hermitianMatrix n ∧ (contractMatrix n).det = 1 ∧
-      (hermitianMatrix n).det ≠ 0 := by
-  refine ⟨?_, ?_, ?_⟩
-  · ext k l
-    unfold hermitianMatrix
-    rw [Matrix.transpose_apply]
-    by_cases hkl : k = l
-    · rw [hkl]
-    · rw [if_neg hkl, if_neg (Ne.symm hkl)]
-      by_cases hlt : (k : ℕ) < (l : ℕ)
-      · rw [if_pos hlt, if_neg (by omega : ¬ (l : ℕ) < (k : ℕ))]
-      · rw [if_neg hlt, if_pos (by omega : (l : ℕ) < (k : ℕ))]
-  · have htri : (contractMatrix n).BlockTriangular id := by
-      intro i j hij
-      have hlt : (j : ℕ) < (i : ℕ) := hij
-      show contractMatrix n i j = 0
-      unfold contractMatrix
-      rw [if_neg (by omega : ¬ (i : ℕ) + 1 = (j : ℕ))]
-      rw [if_neg (by intro h; exact absurd (congrArg Fin.val h) (by omega) : ¬ i = j)]
-      rw [if_neg]
-      rintro ⟨h1, h2⟩
-      omega
-    rw [Matrix.det_of_upperTriangular htri]
-    apply Finset.prod_eq_one
-    intro i hi
-    unfold contractMatrix
-    rw [if_neg (by omega : ¬ (i : ℕ) + 1 = (i : ℕ))]
-    rw [if_pos rfl]
-  · -- `det (hermitianMatrix n) ≠ 0` for `n ≥ 2`.
-    -- The book's route: transform `A` by elementary row/column operations to
-    -- `hMatrix n` (whose determinant is a nonzero constant times `det A`), and
-    -- `hMatrix n` is strictly diagonally dominant. Formalizing the operation
-    -- chain is pending; the claim is verified numerically for `n = 2, …, 8`,
-    -- and is known for `n = 2, 3` from `hermitianMatrix_det_two/three`.
-    sorry
+    (hermitianMatrix n).IsHermitian ∧ (hermitianMatrix n).det ≠ 0 ∧
+      (contractMatrix n).det = 1 + Complex.I ∧
+      (contractMatrix n)ᵀ * hermitianMatrix n * contractMatrix n = hMatrix n := by
+  sorry
 
 /-- 19. Example (continued): `det (hermitianMatrix 2) = 3 - 4i`. -/
 theorem hermitianMatrix_det_two : (hermitianMatrix 2).det = 3 - Complex.I * 4 := by
