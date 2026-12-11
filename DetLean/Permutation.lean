@@ -25,7 +25,7 @@ private lemma last_get (c : List ℤ) (x : ℤ) : (c ++ [x])[Fin.last c.length]!
   rw [List.getElem!_eq_getElem?_getD, List.getElem?_append_right (le_refl _)]
   simp
 
-private lemma prod_finRange {M : Type} [CommMonoid M] (f : Fin n → M) :
+private lemma prod_finRange {M : Type} [CommMonoid M] {n : ℕ} (f : Fin n → M) :
     ((List.finRange n).map f).prod = ∏ a, f a := by
   rw [Fin.prod_univ_def]
 
