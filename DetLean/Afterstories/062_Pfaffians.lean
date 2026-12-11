@@ -4310,6 +4310,10 @@ private lemma hrest {n : ℕ} (σ : Equiv.Perm (Fin n))
     Finset.card_image_of_injective _ (fun a b h => hinj (Prod.mk.inj h).1),
     hTeq, Finset.card_union_of_disjoint hTdisj]
 
+/-- The number of arcs of `σ` whose orientation is reversed by `e`. -/
+def flipNum {n : ℕ} (e : Equiv.Perm (Fin n)) (σ : Equiv.Perm (Fin n)) : ℕ :=
+  (Finset.univ.filter (fun i => i < σ i ∧ e (σ i) < e i)).card
+
 /-- The inversion number of `e`, as a set of pairs. -/
 def invNum {n : ℕ} (e : Equiv.Perm (Fin n)) : ℕ :=
   (Finset.univ.filter (fun p : Fin n × Fin n => p.1 < p.2 ∧ e p.2 < e p.1)).card
