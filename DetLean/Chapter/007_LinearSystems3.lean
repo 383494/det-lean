@@ -1,4 +1,5 @@
 import DetLean.Chapter.«006_LinearSystems2»
+import DetLean.Afterstories.«041_PropertiesOfDeterminants»
 
 /-!
 # Linear systems, the general theory
@@ -958,7 +959,54 @@ theorem example_four_by_six :
   dsimp only
   refine ⟨?_, ?_, ?_, ?_⟩
   · decide +kernel
-  · decide +kernel +revert
+  · intro i' j'
+    set A : Matrix (Fin 4) (Fin 6) ℤ :=
+      !![1, 0, 0, 1, 2, 3; 0, 1, 0, 4, 5, 6; 0, 0, 1, 7, 8, 9; 1, 1, 1, 12, 15, 18] with hA
+    have hdet : det 4 (submatrixSel 4 4 A i' j') = (submatrixSel 4 4 A i' j').det := det_eq_mathlib 4 _
+    rw [hdet]
+    by_cases hj : Function.Injective j'
+    · by_cases hinj : Function.Injective i'
+      · have hsurj : Function.Surjective i' := Finite.injective_iff_surjective.mp hinj
+        have hrel : ∀ t : Fin 6, A 3 t = A 0 t + A 1 t + A 2 t := by
+          intro t
+          fin_cases t <;> simp [A] <;> norm_num
+        have hdep : ¬ LinearIndependent ℤ (submatrixSel 4 4 A i' j').row := by
+          rw [Fintype.linearIndependent_iff]
+          push_neg
+          refine ⟨fun p => if i' p = (⟨3, by omega⟩ : Fin 4) then 1 else -1, ?_, ?_⟩
+          · funext q
+            simp only [Finset.sum_apply, Pi.smul_apply, smul_eq_mul]
+            calc ∑ p : Fin 4, (if i' p = (⟨3, by omega⟩ : Fin 4) then 1 else -1)
+                  * (submatrixSel 4 4 A i' j') p q
+                = ∑ t : Fin 4, (if t = (⟨3, by omega⟩ : Fin 4) then 1 else -1)
+                  * A t (j' q) := by
+                  rw [← Equiv.sum_comp (Equiv.ofBijective i' ⟨hinj, hsurj⟩)
+                    (fun t => (if t = (⟨3, by omega⟩ : Fin 4) then 1 else -1) * A t (j' q))]
+                  apply Finset.sum_congr rfl
+                  intro p _
+                  rfl
+              _ = (if (0 : Fin 4) = (⟨3, by omega⟩ : Fin 4) then 1 else -1) * A 0 (j' q)
+                    + (if (1 : Fin 4) = (⟨3, by omega⟩ : Fin 4) then 1 else -1) * A 1 (j' q)
+                    + (if (2 : Fin 4) = (⟨3, by omega⟩ : Fin 4) then 1 else -1) * A 2 (j' q)
+                    + (if (⟨3, by omega⟩ : Fin 4) = (⟨3, by omega⟩ : Fin 4) then 1 else -1)
+                      * A 3 (j' q) := Fin.sum_univ_four _
+              _ = 0 := by
+                  rw [if_neg (by simp : ¬ ((0 : Fin 4) = (⟨3, by omega⟩ : Fin 4))),
+                    if_neg (by simp : ¬ ((1 : Fin 4) = (⟨3, by omega⟩ : Fin 4))),
+                    if_neg (by simp : ¬ ((2 : Fin 4) = (⟨3, by omega⟩ : Fin 4))), if_pos rfl]
+                  rw [show A 3 (j' q) = A 0 (j' q) + A 1 (j' q) + A 2 (j' q) from hrel (j' q)]
+                  ring
+          · obtain ⟨p, hp⟩ := hsurj (⟨3, by omega⟩ : Fin 4)
+            exact ⟨p, by simp only [hp, if_pos rfl]; norm_num⟩
+        exact Matrix.det_eq_zero_of_not_linearIndependent_rows hdep
+      · obtain ⟨p1, p2, hp, hne⟩ := Function.not_injective_iff.mp hinj
+        exact Matrix.det_zero_of_row_eq hne (funext fun c => by
+          show A (i' p1) (j' c) = A (i' p2) (j' c)
+          rw [hp])
+    · obtain ⟨p1, p2, hp, hne⟩ := Function.not_injective_iff.mp hj
+      exact Matrix.det_zero_of_column_eq hne (fun i => by
+        show A (i' i) (j' p1) = A (i' i) (j' p2)
+        rw [hp])
   · intro p
     refine ⟨fun s => if (p : ℕ) = 3 then 1 else if s = p then 1 else 0, ?_⟩
     intro q
@@ -997,22 +1045,30 @@ theorem solvable_of_no_augmented_minor (m n r : ℕ) (A : Matrix (Fin m) (Fin n)
     omega
   have hBspan : (fun p : Fin m => (B.map (fun x => (x : ℚ))) p 0) ∈
       (Submodule.span ℚ (Set.range (A.map fun x => (x : ℚ)).col) : Submodule ℚ (Fin m → ℚ)) := by
-    have hcol := Submodule.subset_span (Set.mem_range_self (Fin.last n) :
-      ((augmentedColumn A B).map (fun x => (x : ℚ))).col (Fin.last n) ∈
-        Set.range ((augmentedColumn A B).map (fun x => (x : ℚ))).col)
-    rw [aug_colG_last] at hcol
-    have hle : Submodule.span ℚ (Set.range (A.map fun x => (x : ℚ)).col) ≤
+    have hcol : (fun p : Fin m => (B.map (fun x => (x : ℚ))) p 0) ∈
+        (Submodule.span ℚ (Set.range ((augmentedColumn A B).map (fun x => (x : ℚ))).col) :
+          Submodule ℚ (Fin m → ℚ)) := by
+      have h : ((augmentedColumn A B).map (fun x => (x : ℚ))).col (Fin.last n) ∈
+          Set.range ((augmentedColumn A B).map (fun x => (x : ℚ))).col :=
+        Set.mem_range_self _
+      rw [aug_colG_last] at h
+      have h' : (fun p : Fin m => (B.map (fun x => (x : ℚ))) p 0) ∈
+          Set.range ((augmentedColumn A B).map (fun x => (x : ℚ))).col := h
+      exact Submodule.subset_span h' 
+    have hle : (Submodule.span ℚ (Set.range (A.map fun x => (x : ℚ)).col) :
+        Submodule ℚ (Fin m → ℚ)) ≤
         Submodule.span ℚ (Set.range ((augmentedColumn A B).map (fun x => (x : ℚ))).col) := by
       apply Submodule.span_mono
       rintro v ⟨jj, rfl⟩
       exact ⟨Fin.castSucc jj, by rw [aug_colG_left]⟩
-    have hfin : Submodule.finrank ℚ
+    have hfin : Module.finrank ℚ
         (Submodule.span ℚ (Set.range ((augmentedColumn A B).map (fun x => (x : ℚ))).col)) =
-        Submodule.finrank ℚ (Submodule.span ℚ (Set.range (A.map fun x => (x : ℚ)).col)) := by
+        Module.finrank ℚ (Submodule.span ℚ (Set.range (A.map fun x => (x : ℚ)).col)) := by
       rw [← Matrix.rank_eq_finrank_span_cols, ← Matrix.rank_eq_finrank_span_cols, hrank]
-    have heq : Submodule.span ℚ (Set.range (A.map fun x => (x : ℚ)).col) =
+    have heq : (Submodule.span ℚ (Set.range (A.map fun x => (x : ℚ)).col) :
+        Submodule ℚ (Fin m → ℚ)) =
         Submodule.span ℚ (Set.range ((augmentedColumn A B).map (fun x => (x : ℚ))).col) :=
-      Submodule.eq_of_le_of_finrank_eq hle hfin
+      Submodule.eq_of_le_of_finrank_eq hle hfin.symm
     rw [heq]
     exact hcol
   obtain ⟨v, hv⟩ := (Submodule.mem_span_range_iff_exists_fun ℚ).mp hBspan
@@ -1020,14 +1076,14 @@ theorem solvable_of_no_augmented_minor (m n r : ℕ) (A : Matrix (Fin m) (Fin n)
   ext p q
   have h1 := congrFun hv p
   simp only [Matrix.col_apply, Finset.sum_apply, smul_eq_mul] at h1
-  fin_cases q
+  have hq : q = 0 := Subsingleton.elim q 0
+  rw [hq]
   simp only [Matrix.mul_apply, Fin.sum_univ_one]
-  have h2 : (∑ c, (v c • (A.map fun x => (x : ℚ)).col c) p) = ∑ j, (A.map fun x => (x : ℚ)) p j * v j := by
-    simp only [Matrix.col_apply, Finset.sum_apply, smul_eq_mul]
-    refine Finset.sum_congr rfl (fun j _ => ?_)
-    ring
-  rw [← h2]
-  exact h1.symm
+  have h2 : (∑ c, (v c • (A.map fun x => (x : ℚ)).col c) p) = ∑ j, v j * (A.map fun x => (x : ℚ)) p j := by
+    simp only [Matrix.col_apply, Finset.sum_apply, Pi.smul_apply, smul_eq_mul]
+  have h3 : (∑ j, A.map (fun x => ↑x) p j * v j) = ∑ j, v j * A.map (fun x => ↑x) p j :=
+    Finset.sum_congr rfl (fun j _ => mul_comm _ _)
+  exact h3.trans h1
 
 /-! ## 7.15 The qualitative theory -/
 
@@ -1066,6 +1122,230 @@ theorem qualitative_theory (m n : ℕ) (A : Matrix (Fin m) (Fin n) ℤ)
     have h2 := le_rank_of_hasNonzeroMinor (augmentedColumn A B) hG
     have h3 := maxMinorSize_eq_rank A
     omega
+
+private lemma parametric_solution_aux {n r : ℕ} (hrn : r ≤ n) (U : Matrix (Fin r) (Fin n) ℚ)
+    (V : Matrix (Fin r) (Fin 1) ℚ) (j : Fin n → Fin n) (hj : Function.Injective j)
+    (hT : (U.submatrix id (fun t => j (Fin.castLE hrn t))).det ≠ 0) :
+    let T : Matrix (Fin r) (Fin r) ℚ := U.submatrix id (fun t => j (Fin.castLE hrn t))
+    let E : Fin n ≃ Fin n := Equiv.ofBijective j hj.bijective_of_finite
+    let x : (Fin n → ℚ) → Matrix (Fin n) (Fin 1) ℚ := fun (c : Fin n → ℚ) (k : Fin n) (_ : Fin 1) =>
+      if h : ((E.symm k : Fin n) : ℕ) < r then
+        (T.updateCol ⟨E.symm k, h⟩ (fun s => V s 0)).det / T.det +
+          ∑ ℓ : {ℓ : Fin n // r ≤ (ℓ : ℕ)}, c (E ℓ.1) *
+            (-(T.updateCol ⟨E.symm k, h⟩ (fun s => U s (E ℓ.1))).det / T.det)
+      else c k
+    (∀ c : Fin n → ℚ, U * x c = V) ∧
+      (∀ D : Matrix (Fin n) (Fin 1) ℚ, U * D = V → ∃ c : Fin n → ℚ, D = x c) := by
+  intro T E x
+  let p : Fin n → Prop := fun k => ((E.symm k : Fin n) : ℕ) < r
+  have hTE : ∀ (a : Fin r) (t : Fin r), T a t = U a (E (Fin.castLE hrn t)) := fun a t => rfl
+  -- Cramer over the invertible T
+  have hcramer : ∀ y : Fin r → ℚ, T *ᵥ (fun s => (T.updateCol s y).det / T.det) = y := by
+    intro y
+    have h1 : (fun s => (T.updateCol s y).det / T.det) = T.det⁻¹ • (T.cramer y) := by
+      funext s
+      rw [Pi.smul_apply, smul_eq_mul, ← Matrix.cramer_apply]
+      ring
+    rw [h1, mulVec_smul, mulVec_cramer, smul_smul, inv_mul_cancel₀ hT, one_smul]
+  have hcramer_apply : ∀ (y : Fin r → ℚ) (a : Fin r), ∑ s : Fin r, T a s * ((T.updateCol s y).det / T.det) = y a := by
+    intro y a
+    have h := congrFun (hcramer y) a
+    simpa [Matrix.mulVec, dotProduct] using h
+  -- x on a pivot column
+  have hxpiv : ∀ (c : Fin n → ℚ) (t : Fin r),
+      x c (E (Fin.castLE hrn t)) 0
+        = (T.updateCol t (fun s => V s 0)).det / T.det
+          + ∑ ℓ : {ℓ : Fin n // r ≤ (ℓ : ℕ)}, c (E ℓ.1) *
+            (-(T.updateCol t (fun s => U s (E ℓ.1))).det / T.det) := by
+    intro c t
+    have hpE : E.symm (E (Fin.castLE hrn t)) = Fin.castLE hrn t := Equiv.symm_apply_apply E _
+    have hcond : ((E.symm (E (Fin.castLE hrn t)) : Fin n) : ℕ) < r := by rw [hpE]; exact t.isLt
+    have hidx : (⟨E.symm (E (Fin.castLE hrn t)), hcond⟩ : Fin r) = t := by
+      apply Fin.ext
+      rw [Fin.val_mk, hpE, Fin.coe_castLE]
+    show (if h : ((E.symm (E (Fin.castLE hrn t)) : Fin n) : ℕ) < r then
+        (T.updateCol ⟨E.symm (E (Fin.castLE hrn t)), h⟩ (fun s => V s 0)).det / T.det +
+          ∑ ℓ : {ℓ : Fin n // r ≤ (ℓ : ℕ)}, c (E ℓ.1) *
+            (-(T.updateCol ⟨E.symm (E (Fin.castLE hrn t)), h⟩ (fun s => U s (E ℓ.1))).det / T.det)
+      else c (E (Fin.castLE hrn t))) = _
+    rw [dif_pos hcond, hidx]
+  -- x on a pivot column, in the form indexed by k
+  have hxpivk : ∀ (c : Fin n → ℚ) (k : Fin n) (hk : p k),
+      x c k 0
+        = (T.updateCol ⟨E.symm k, hk⟩ (fun s => V s 0)).det / T.det
+          + ∑ ℓ : {ℓ : Fin n // r ≤ (ℓ : ℕ)}, c (E ℓ.1) *
+            (-(T.updateCol ⟨E.symm k, hk⟩ (fun s => U s (E ℓ.1))).det / T.det) := by
+    intro c k hk
+    exact dif_pos hk
+  -- x on a free column
+  have hxfree : ∀ (c : Fin n → ℚ) (k : Fin n), ¬ p k → x c k 0 = c k := by
+    intro c k hk
+    exact dif_neg hk
+  have hnf : ∀ ℓ : {ℓ : Fin n // r ≤ (ℓ : ℕ)}, ¬ p (E ℓ.1) := by
+    intro ℓ h
+    have h' : ((E.symm (E ℓ.1) : Fin n) : ℕ) < r := h
+    rw [Equiv.symm_apply_apply] at h'
+    exact absurd h' (not_lt.mpr ℓ.2)
+  -- reindex the pivot columns
+  have hsum_piv : ∀ f : Fin n → ℚ,
+      ∑ k ∈ Finset.univ.filter p, f k = ∑ t : Fin r, f (E (Fin.castLE hrn t)) := by
+    intro f
+    have hfilter : Finset.univ.filter p = (Finset.univ : Finset (Fin r)).image (fun t => E (Fin.castLE hrn t)) := by
+      ext k
+      rw [Finset.mem_filter, Finset.mem_image]
+      constructor
+      · intro ⟨_, hk⟩
+        refine ⟨⟨E.symm k, hk⟩, Finset.mem_univ _, ?_⟩
+        rw [show (Fin.castLE hrn ⟨E.symm k, hk⟩ : Fin n) = E.symm k from Fin.ext (by rw [Fin.coe_castLE])]
+        exact Equiv.apply_symm_apply E k
+      · rintro ⟨t, _, rfl⟩
+        refine ⟨Finset.mem_univ _, ?_⟩
+        show ((E.symm (E (Fin.castLE hrn t)) : Fin n) : ℕ) < r
+        rw [Equiv.symm_apply_apply]
+        exact t.isLt
+    rw [hfilter, Finset.sum_image]
+    intro t1 _ t2 _ h
+    exact Fin.castLE_injective hrn (E.injective h)
+  -- reindex the free columns
+  have hsum_free : ∀ f : Fin n → ℚ,
+      ∑ k ∈ Finset.univ.filter (fun k => ¬ p k), f k
+        = ∑ ℓ : {ℓ : Fin n // r ≤ (ℓ : ℕ)}, f (E ℓ.1) := by
+    intro f
+    have hfilter : Finset.univ.filter (fun k => ¬ p k)
+        = (Finset.univ : Finset {ℓ : Fin n // r ≤ (ℓ : ℕ)}).image (fun ℓ => E ℓ.1) := by
+      ext k
+      rw [Finset.mem_filter, Finset.mem_image]
+      constructor
+      · intro ⟨_, hk⟩
+        exact ⟨⟨E.symm k, not_lt.mp hk⟩, Finset.mem_univ _, Equiv.apply_symm_apply E k⟩
+      · rintro ⟨ℓ, _, rfl⟩
+        refine ⟨Finset.mem_univ _, ?_⟩
+        show ¬ ((E.symm (E ℓ.1) : Fin n) : ℕ) < r
+        rw [Equiv.symm_apply_apply]
+        exact not_lt.mpr ℓ.2
+    rw [hfilter, Finset.sum_image]
+    intro ℓ1 _ ℓ2 _ h
+    exact Subtype.ext (E.injective h)
+  -- the pivot part of the forward identity
+  have hPiv : ∀ (c : Fin n → ℚ) (a : Fin r),
+      ∑ t : Fin r, T a t * x c (E (Fin.castLE hrn t)) 0
+        = V a 0 - ∑ ℓ : {ℓ : Fin n // r ≤ (ℓ : ℕ)}, U a (E ℓ.1) * c (E ℓ.1) := by
+    intro c a
+    have h1 : ∀ t : Fin r, T a t * x c (E (Fin.castLE hrn t)) 0
+        = T a t * ((T.updateCol t (fun s => V s 0)).det / T.det)
+          + ∑ ℓ : {ℓ : Fin n // r ≤ (ℓ : ℕ)}, T a t *
+              (c (E ℓ.1) * (-(T.updateCol t (fun s => U s (E ℓ.1))).det / T.det)) := by
+      intro t
+      rw [hxpiv, mul_add, Finset.mul_sum]
+    rw [Finset.sum_congr rfl (fun t _ => h1 t), Finset.sum_add_distrib]
+    have hV : ∑ t : Fin r, T a t * ((T.updateCol t (fun s => V s 0)).det / T.det) = V a 0 :=
+      hcramer_apply (fun s => V s 0) a
+    have hU : ∑ t : Fin r, ∑ ℓ : {ℓ : Fin n // r ≤ (ℓ : ℕ)}, T a t *
+          (c (E ℓ.1) * (-(T.updateCol t (fun s => U s (E ℓ.1))).det / T.det))
+        = -∑ ℓ : {ℓ : Fin n // r ≤ (ℓ : ℕ)}, U a (E ℓ.1) * c (E ℓ.1) := by
+      have hinner : ∀ ℓ : {ℓ : Fin n // r ≤ (ℓ : ℕ)},
+          ∑ t : Fin r, T a t * (c (E ℓ.1) * (-(T.updateCol t (fun s => U s (E ℓ.1))).det / T.det))
+            = -(U a (E ℓ.1) * c (E ℓ.1)) := by
+        intro ℓ
+        have h := hcramer_apply (fun s => U s (E ℓ.1)) a
+        calc ∑ t : Fin r, T a t * (c (E ℓ.1) * (-(T.updateCol t (fun s => U s (E ℓ.1))).det / T.det))
+            = c (E ℓ.1) * ∑ t : Fin r, -(T a t * ((T.updateCol t (fun s => U s (E ℓ.1))).det / T.det)) := by
+              rw [Finset.mul_sum]
+              apply Finset.sum_congr rfl
+              intro t _
+              ring
+          _ = c (E ℓ.1) * (-U a (E ℓ.1)) := by
+              rw [Finset.sum_neg_distrib, h]
+          _ = -(U a (E ℓ.1) * c (E ℓ.1)) := by ring
+      rw [Finset.sum_comm]
+      rw [show ∑ ℓ : {ℓ : Fin n // r ≤ (ℓ : ℕ)}, ∑ t : Fin r, T a t *
+            (c (E ℓ.1) * (-(T.updateCol t (fun s => U s (E ℓ.1))).det / T.det))
+          = ∑ ℓ : {ℓ : Fin n // r ≤ (ℓ : ℕ)}, -(U a (E ℓ.1) * c (E ℓ.1)) from
+        Finset.sum_congr rfl (fun ℓ _ => hinner ℓ)]
+      rw [Finset.sum_neg_distrib]
+    rw [hV, hU]
+    ring
+  constructor
+  · intro c
+    ext a b
+    have hb : b = 0 := Subsingleton.elim b 0
+    rw [hb, Matrix.mul_apply]
+    have hsplit := Finset.sum_filter_add_sum_filter_not (Finset.univ : Finset (Fin n)) p
+      (fun k => U a k * x c k 0)
+    rw [hsum_piv (fun k => U a k * x c k 0), hsum_free (fun k => U a k * x c k 0)] at hsplit
+    have hf : ∑ ℓ : {ℓ : Fin n // r ≤ (ℓ : ℕ)}, U a (E ℓ.1) * x c (E ℓ.1) 0
+        = ∑ ℓ : {ℓ : Fin n // r ≤ (ℓ : ℕ)}, U a (E ℓ.1) * c (E ℓ.1) := by
+      apply Finset.sum_congr rfl
+      intro ℓ _
+      rw [hxfree c (E ℓ.1) (hnf ℓ)]
+    rw [hf] at hsplit
+    have hUsum : ∑ t : Fin r, U a (E (Fin.castLE hrn t)) * x c (E (Fin.castLE hrn t)) 0
+        = ∑ t : Fin r, T a t * x c (E (Fin.castLE hrn t)) 0 := by
+      apply Finset.sum_congr rfl
+      intro t _
+      rw [hTE]
+    rw [← hsplit, hUsum, hPiv c a]
+    ring
+  · intro D hD
+    refine ⟨fun k => D k 0, ?_⟩
+    -- D on the pivot columns solves T *ᵥ z = V - U_free * D_free
+    have hDsys : ∀ a : Fin r, ∑ t : Fin r, T a t * D (E (Fin.castLE hrn t)) 0
+        = V a 0 - ∑ ℓ : {ℓ : Fin n // r ≤ (ℓ : ℕ)}, U a (E ℓ.1) * D (E ℓ.1) 0 := by
+      intro a
+      have hsplit := Finset.sum_filter_add_sum_filter_not (Finset.univ : Finset (Fin n)) p
+        (fun k => U a k * D k 0)
+      rw [hsum_piv (fun k => U a k * D k 0), hsum_free (fun k => U a k * D k 0)] at hsplit
+      have hsum_eq : ∑ k : Fin n, U a k * D k 0 = V a 0 := by
+        rw [show (∑ k : Fin n, U a k * D k 0) = (U * D) a 0 from by
+          simp [Matrix.mul_apply, Fin.sum_univ_one]]
+        exact congrFun (congrFun hD a) 0
+      have hAB : ∑ t : Fin r, T a t * D (E (Fin.castLE hrn t)) 0
+          + ∑ ℓ : {ℓ : Fin n // r ≤ (ℓ : ℕ)}, U a (E ℓ.1) * D (E ℓ.1) 0 = V a 0 := by
+        rw [← hsum_eq, ← hsplit]
+        exact congrArg₂ (· + ·) (Finset.sum_congr rfl (fun t _ => by rw [hTE])) rfl
+      linarith
+    -- x on the pivot columns solves the same system
+    have hXsys : ∀ a : Fin r, ∑ t : Fin r, T a t * x (fun k => D k 0) (E (Fin.castLE hrn t)) 0
+        = V a 0 - ∑ ℓ : {ℓ : Fin n // r ≤ (ℓ : ℕ)}, U a (E ℓ.1) * D (E ℓ.1) 0 :=
+      fun a => hPiv (fun k => D k 0) a
+    -- hence the pivot parts agree
+    have hkey : ∀ t : Fin r,
+        D (E (Fin.castLE hrn t)) 0 = x (fun k => D k 0) (E (Fin.castLE hrn t)) 0 := by
+      have hz : (fun t : Fin r => D (E (Fin.castLE hrn t)) 0
+          - x (fun k => D k 0) (E (Fin.castLE hrn t)) 0) = 0 := by
+        have hmv : T *ᵥ (fun t : Fin r => D (E (Fin.castLE hrn t)) 0
+              - x (fun k => D k 0) (E (Fin.castLE hrn t)) 0) = 0 := by
+          funext a
+          rw [show (T *ᵥ (fun t : Fin r => D (E (Fin.castLE hrn t)) 0
+              - x (fun k => D k 0) (E (Fin.castLE hrn t)) 0)) a
+              = ∑ t : Fin r, T a t * (D (E (Fin.castLE hrn t)) 0
+                - x (fun k => D k 0) (E (Fin.castLE hrn t)) 0) from by
+            simp [Matrix.mulVec, dotProduct]]
+          rw [show (∑ t : Fin r, T a t * (D (E (Fin.castLE hrn t)) 0
+              - x (fun k => D k 0) (E (Fin.castLE hrn t)) 0))
+              = ∑ t : Fin r, T a t * D (E (Fin.castLE hrn t)) 0
+                - ∑ t : Fin r, T a t * x (fun k => D k 0) (E (Fin.castLE hrn t)) 0 from by
+            rw [← Finset.sum_sub_distrib]
+            apply Finset.sum_congr rfl
+            intro t _
+            ring]
+          rw [hDsys a, hXsys a, sub_self]
+          rfl
+        exact Matrix.eq_zero_of_mulVec_eq_zero hT hmv
+      intro t
+      have h := congrFun hz t
+      exact sub_eq_zero.mp (by simpa using h)
+    ext k b
+    have hb : b = 0 := Subsingleton.elim b 0
+    rw [hb]
+    by_cases hk : p k
+    · have hEk : E (Fin.castLE hrn ⟨E.symm k, hk⟩) = k := by
+        rw [show (Fin.castLE hrn ⟨E.symm k, hk⟩ : Fin n) = E.symm k from Fin.ext (by rw [Fin.coe_castLE])]
+        exact Equiv.apply_symm_apply E k
+      have hkk := hkey ⟨E.symm k, hk⟩
+      rw [hEk] at hkk
+      exact hkk
+    · rw [hxfree (fun k => D k 0) k hk]
 
 /-! ## 7.16–7.17 Parametric solution form -/
 
