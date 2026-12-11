@@ -6670,3 +6670,21 @@ noncomputable def interleave (m : ℕ) : Fin m ⊕ Fin m ≃ Fin (m + m) :=
 lemma interleave_apply (m : ℕ) (x : Fin m ⊕ Fin m) : interleave m x = interleaveFun m x := rfl
 
 end PfCanon2
+
+namespace Det
+namespace PfCanon2
+
+variable {n : ℕ}
+
+/-- The canonical form of odd order restricted to the first `n` indices is the canonical
+form of even order (dropping the last row and column, which vanish). -/
+lemma canonicalEntry_odd_castSucc (m : ℕ) (b : ℕ → ℤ) (i j : Fin (2 * m)) :
+    canonicalEntry (2 * m + 1) b ⟨(i : ℕ), by omega⟩ ⟨(j : ℕ), by omega⟩ =
+      canonicalEntry (2 * m) b i j := by
+  unfold canonicalEntry
+  simp only [Fin.mk_eq_mk]
+  by_cases h : i = j
+  · rw [if_pos h, if_pos (congrArg Fin.val h)]
+  · rw [if_neg h, if_neg (fun hc => h (Fin.ext hc))]
+
+end PfCanon2
