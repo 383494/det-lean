@@ -8717,3 +8717,18 @@ lemma transpose_selMat_mul_apply₁ (A : Matrix (Fin n) (Fin n) ℤ) (p q : Fin 
     exact absurd (Finset.mem_univ q) h
 
 end PfCanonInd
+
+namespace Det
+namespace PfCanonInd
+
+variable {n : ℕ}
+
+/-- The first `2×2` block of a canonical form is antisymmetric. -/
+lemma firstBlock_antisym (c : ℤ) : IsAntisymmetric 2 (!![0, c; -c, 0]) := by
+  constructor
+  · intro i
+    fin_cases i <;> simp
+  · intro i j
+    fin_cases i <;> fin_cases j <;> simp
+
+end PfCanonInd
