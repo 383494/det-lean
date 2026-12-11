@@ -7956,3 +7956,145 @@ lemma canonicalEntry_block_split (b : ℕ → ℤ) :
     exact canonicalEntry_tail2 b a c
 
 end PfCanonInd
+
+namespace Det
+open Finset
+
+variable {n : ℕ}
+
+/-- The arcs of a fixed-point-free involution as ordered pairs `(a, σ a)`, `a < σ a`. -/
+def pcArcs (σ : Equiv.Perm (Fin n)) : Finset (Fin n × Fin n) :=
+  (Finset.univ : Finset (Fin n × Fin n)).filter (fun p => p.1 < p.2 ∧ p.2 = σ p.1)
+
+lemma pcArcs_mem (σ : Equiv.Perm (Fin n)) (p : Fin n × Fin n) :
+    p ∈ pcArcs σ ↔ p.1 < p.2 ∧ p.2 = σ p.1 := by
+  simp [pcArcs]
+
+/-- The arc list: a list of the arcs, increasing in the lower endpoint. -/
+noncomputable def pcArcList (σ : Equiv.Perm (Fin n)) : List (Fin n × Fin n) :=
+  (((pcArcs σ).toList).mergeSort (fun p q => p.1 ≤ q.1))
+
+lemma pcArcList_perm (σ : Equiv.Perm (Fin n)) : (pcArcList σ).Perm (pcArcs σ).toList :=
+  List.mergeSort_perm _ _
+
+lemma pcArcList_nodup (σ : Equiv.Perm (Fin n)) : (pcArcList σ).Nodup :=
+  (pcArcList_perm σ).nodup_iff.mpr (Finset.nodup_toList _)
+
+lemma pcArcList_mem (σ : Equiv.Perm (Fin n)) (p : Fin n × Fin n) :
+    p ∈ pcArcList σ ↔ p.1 < p.2 ∧ p.2 = σ p.1 := by
+  rw [pcArcList, List.mem_mergeSort, Finset.mem_toList]
+  exact pcArcs_mem σ p
+
+/-- The arc word: the arcs by increasing lower endpoint, each written `[a, σ a]`. -/
+noncomputable def pcArcWord (σ : Equiv.Perm (Fin n)) : List (Fin n) :=
+  List.flatMap (fun p => [p.1, p.2]) (pcArcList σ)
+
+/-- The number of arcs is half the number of points. -/
+lemma pc_arcs_card (σ : Equiv.Perm (Fin n)) (hσ : ∀ i, σ (σ i) = i) (hfp: ∀ i, σ i ≠ i) :
+    2 * (pcArcs σ).card = n := by
+  have h1 : (pcArcs σ).card = (Finset.univ.filter (fun i => i < σ i)).card := by
+    have : (Finset.univ : Finset (Fin n × Fin n)).filter (fun p => p.1 < p.2 ∧ p.2 = σ p.1) =
+        pcArcs σ := rfl
+    rw [← this]
+    refine Finset.card_bij (fun (p : Fin n × Fin n) _ => p.1) ?_ ?_ ?_
+    · intro p hp
+      rw [Finset.mem_filter] at hp ⊢
+      exact ⟨Finset.mem_univ _, hp.2.2 ▸ hp.2.1⟩
+    · intro a ha b hb hab
+      rw [Finset.mem_filter] at ha hb
+      have h1 : a.1 = b.1 := hab
+      have h2 : a.2 = σ a.1 := ha.2.2
+      have h3 : b.2 = σ b.1 := hb.2.2
+      exact Prod.ext h1 (by rw [h2, h3, h1])
+    · intro i hi
+      rw [Finset.mem_filter] at hi
+      exact ⟨(i, σ i), by rw [Finset.mem_filter]; exact ⟨Finset.mem_univ _, hi.2, rfl⟩, rfl⟩
+  have hinj : ∀ x y, σ x = σ y → x = y := fun x y h => by
+    have := congrArg σ h
+    rwa [hσ, hσ] at this
+  have hbij : (Finset.univ.filter (fun i => σ i < i)).map σ.toEmbedding ⊆
+      (Finset.univ.filter (fun i => i < σ i)) := by
+    intro c hc
+    rw [Finset.mem_map] at hc
+    obtain ⟨d, hd, rfl⟩ := hc
+    rw [Finset.mem_filter] at hd ⊢
+    refine ⟨Finset.mem_univ _, ?_⟩
+    show (Equiv.toEmbedding σ) d < σ ((Equiv.toEmbedding σ) d)
+    rw [Equiv.coe_toEmbedding, hσ]
+    exact hd.2
+  have hbij2 : (Finset.univ.filter (fun i => i < σ i)) ⊆
+      (Finset.univ.filter (fun i => σ i < i)).map σ.toEmbedding := by
+    intro c hc
+    rw [Finset.mem_filter] at hc
+    rw [Finset.mem_map]
+    refine ⟨σ c, ?_, hσ c⟩
+    rw [Finset.mem_filter]
+    exact ⟨Finset.mem_univ _, by rw [hσ]; exact hc.2⟩
+  have heq : (Finset.univ.filter (fun i => i < σ i)) =
+      (Finset.univ.filter (fun i => σ i < i)).map σ.toEmbedding := Finset.Subset.antisymm hbij2 hbij
+  have hmap : (Finset.univ.filter (fun i => i < σ i)) =
+      (Finset.univ.filter (fun i => σ i < i)).map σ.toEmbedding := heq
+  clear heq hbij hbij2
+  have hpart : Finset.univ = (Finset.univ.filter (fun i => i < σ i)) ∪
+      (Finset.univ.filter (fun i => σ i < i)) := by
+    apply Eq.symm
+    apply Finset.eq_univ_of_forall
+    intro x
+    rw [Finset.mem_union, Finset.mem_filter, Finset.mem_filter]
+    rcases lt_trichotomy x (σ x) with h' | h' | h'
+    · exact Or.inl ⟨Finset.mem_univ _, h'⟩
+    · exact absurd h'.symm (hfp x)
+    · exact Or.inr ⟨Finset.mem_univ _, h'⟩
+  have hdisj2 : Disjoint (Finset.univ.filter (fun i => i < σ i))
+      (Finset.univ.filter (fun i => σ i < i)) := by
+    rw [Finset.disjoint_left]
+    intro x hx hy
+    rw [Finset.mem_filter] at hx hy
+    exact absurd hx.2 (not_lt.mpr hy.2.le)
+  have hcard := congrArg Finset.card hpart
+  rw [Finset.card_union_of_disjoint hdisj2] at hcard
+  rw [Finset.card_univ, Fintype.card_fin] at hcard
+  have hmapcard : (Finset.univ.filter (fun i => σ i < i)).card =
+      (Finset.univ.filter (fun i => i < σ i)).card := by
+    rw [← Finset.card_map σ.toEmbedding, ← hmap]
+  omega
+
+/-- Every point of `Fin n` occurs in the arc word. -/
+lemma pcArcWord_mem (σ : Equiv.Perm (Fin n)) (hσ : ∀ i, σ (σ i) = i) (hfp : ∀ i, σ i ≠ i)
+    (x : Fin n) : x ∈ pcArcWord σ := by
+  rw [pcArcWord, List.mem_flatMap]
+  rcases lt_or_gt_of_ne (hfp x) with h | h
+  · refine ⟨(σ x, x), by rw [pcArcList_mem]; exact ⟨h, (hσ x).symm⟩, ?_⟩
+    rw [List.mem_cons]
+    exact Or.inr (List.mem_singleton.mpr rfl)
+  · exact ⟨(x, σ x), by rw [pcArcList_mem]; exact ⟨h, rfl⟩, List.mem_cons_self ..⟩
+
+/-- The arc word lists each point exactly once. -/
+lemma pcArcWord_nodup (σ : Equiv.Perm (Fin n)) (hσ : ∀ i, σ (σ i) = i)
+    (hfp : ∀ i, σ i ≠ i) : (pcArcWord σ).Nodup := by
+  have hlen : (pcArcWord σ).length = n := by
+    rw [pcArcWord, List.length_flatMap]
+    simp only [List.map_map]
+    rw [show (fun p : Fin n × Fin n => ([p.1, p.2] : List (Fin n)).length) = fun _ => 2 from rfl]
+    rw [List.map_const', List.sum_replicate, smul_eq_mul, pcArcList, List.length_mergeSort,
+      Finset.length_toList]
+    have h := pc_arcs_card (σ := σ) hσ hfp
+    omega
+  have hcard : (pcArcWord σ).toFinset.card = (pcArcWord σ).length := by
+    rw [hlen]
+    have huniv : (pcArcWord σ).toFinset = Finset.univ := by
+      rw [Finset.eq_univ_iff_forall]
+      intro x
+      rw [List.mem_toFinset]
+      exact pcArcWord_mem σ hσ hfp x
+    rw [huniv, Finset.card_univ, Fintype.card_fin]
+  have hnod : (pcArcWord σ).dedup.Nodup := List.nodup_dedup _
+  have hlen2 : (pcArcWord σ).dedup.length = (pcArcWord σ).length := by
+    rw [← List.card_toFinset]
+    exact hcard
+  have heq : (pcArcWord σ).dedup = pcArcWord σ :=
+    List.Sublist.eq_of_length (List.dedup_sublist _) hlen2
+  rw [← heq]
+  exact hnod
+
+end Det
