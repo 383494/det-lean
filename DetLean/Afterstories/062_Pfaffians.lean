@@ -9070,26 +9070,28 @@ def interInvFun (m : ℕ) : Fin (m + m) → Fin (m + m) :=
     if h : (y : ℕ) < m then ⟨2 * (y : ℕ), by omega⟩
     else ⟨2 * ((y : ℕ) - m) + 1, by have := y.isLt; omega⟩
 
+lemma finSumFinEquiv_inl_val {m : ℕ} (a : Fin m) :
+    ((finSumFinEquiv (Sum.inl a) : Fin (m + m)) : ℕ) = (a : ℕ) := by
+  rw [finSumFinEquiv_apply_left]
+  exact Fin.coe_castAdd m a
+
+lemma finSumFinEquiv_inr_val {m : ℕ} (b : Fin m) :
+    ((finSumFinEquiv (Sum.inr b) : Fin (m + m)) : ℕ) = m + (b : ℕ) := by
+  rw [finSumFinEquiv_apply_right]
+  exact Fin.coe_natAdd m b
+
 lemma interPermFun_val (m : ℕ) (x : Fin (m + m)) :
     (interPermFun m x : ℕ) = if (x : ℕ) % 2 = 0 then (x : ℕ) / 2 else m + (x : ℕ) / 2 := by
-  rw [interPermFun]
+  unfold interPermFun
   by_cases h : (x : ℕ) % 2 = 0
   · rw [if_pos h]
-    have hmap : interMap m x = Sum.inl ⟨(x : ℕ) / 2, by omega⟩ := by
-      rw [interMap, if_pos h]
+    have hmap : interMap m x = Sum.inl ⟨(x : ℕ) / 2, by omega⟩ := by rw [interMap, if_pos h]
     rw [hmap]
-    show ((finSumFinEquiv ((Sum.inl ⟨(x : ℕ) / 2, _⟩) : Fin m ⊕ Fin m) : Fin (m + m)) : ℕ) =
-      (x : ℕ) / 2
-    rw [finSumFinEquiv_apply_left]
-    exact Fin.coe_castAdd m _
+    exact finSumFinEquiv_inl_val _
   · rw [if_neg h]
-    have hmap : interMap m x = Sum.inr ⟨(x : ℕ) / 2, by omega⟩ := by
-      rw [interMap, if_neg h]
+    have hmap : interMap m x = Sum.inr ⟨(x : ℕ) / 2, by omega⟩ := by rw [interMap, if_neg h]
     rw [hmap]
-    show ((finSumFinEquiv ((Sum.inr ⟨(x : ℕ) / 2, _⟩) : Fin m ⊕ Fin m) : Fin (m + m)) : ℕ) =
-      m + (x : ℕ) / 2
-    rw [finSumFinEquiv_apply_right]
-    exact Fin.coe_natAdd m _
+    exact finSumFinEquiv_inr_val _
 
 lemma interInvFun_val (m : ℕ) (y : Fin (m + m)) :
     (interInvFun m y : ℕ) = if (y : ℕ) < m then 2 * (y : ℕ) else 2 * ((y : ℕ) - m) + 1 := by
