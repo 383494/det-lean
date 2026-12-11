@@ -4311,3 +4311,115 @@ private lemma hrest {n : ℕ} (σ : Equiv.Perm (Fin n))
     hTeq, Finset.card_union_of_disjoint hTdisj]
 
 end Det
+
+
+namespace Det
+namespace Pfsign
+
+open Finset Equiv Matrix
+
+/-- The sign of the block swap `Fin m ⊕ Fin m` is `(-1)^m`. -/
+lemma sign_sumComm_int (m : ℕ) :
+    (Equiv.Perm.sign (Equiv.sumComm (Fin m) (Fin m)) : ℤ) = (-1) ^ m := by
+  have h := @Det.Det.Pfsign.sign_fpf_involution (m + m) m (by omega)
+    (finSumFinEquiv.permCongr (Equiv.sumComm (Fin m) (Fin m)))
+    (fun i => by
+      rw [Equiv.permCongr_apply, Equiv.permCongr_apply, Equiv.symm_apply_apply]
+      have h2 : Equiv.sumComm (Fin m) (Fin m)
+          (Equiv.sumComm (Fin m) (Fin m) (finSumFinEquiv.symm i)) = finSumFinEquiv.symm i := by
+        rcases finSumFinEquiv.symm i with a | b <;> rfl
+      rw [h2, Equiv.apply_symm_apply])
+    (fun i hi => by
+      rw [Equiv.permCongr_apply] at hi
+      have h2 := congrArg finSumFinEquiv.symm hi
+      rw [Equiv.symm_apply_apply] at h2
+      rcases hx : finSumFinEquiv.symm i with a | b
+      · simp only [hx, Equiv.sumComm_apply, Sum.swap_inl] at h2
+        exact absurd h2.symm (Sum.inl_ne_inr ·)
+      · simp only [hx, Equiv.sumComm_apply, Sum.swap_inr] at h2
+        exact absurd h2.symm (Sum.inr_ne_inl ·))
+  rwa [Equiv.Perm.sign_permCongr] at h
+
+/-- `det [[0, I], [I, 0]] = (-1)^m`. -/
+lemma det_swap_blocks (m : ℕ) :
+    (Matrix.fromBlocks (0 : Matrix (Fin m) (Fin m) ℤ) (1 : Matrix (Fin m) (Fin m) ℤ)
+      (1 : Matrix (Fin m) (Fin m) ℤ) (0 : Matrix (Fin m) (Fin m) ℤ)).det = (-1) ^ m := by
+  have hmat : Matrix.fromBlocks (0 : Matrix (Fin m) (Fin m) ℤ) (1 : Matrix (Fin m) (Fin m) ℤ)
+      (1 : Matrix (Fin m) (Fin m) ℤ) (0 : Matrix (Fin m) (Fin m) ℤ) =
+      (Matrix.fromBlocks (1 : Matrix (Fin m) (Fin m) ℤ) (0 : Matrix (Fin m) (Fin m) ℤ)
+        (0 : Matrix (Fin m) (Fin m) ℤ) (1 : Matrix (Fin m) (Fin m) ℤ)).submatrix
+        (Equiv.sumComm (Fin m) (Fin m)) id := by
+    ext i j
+    rcases i with a | a <;> rcases j with b | b <;>
+      simp [Matrix.submatrix_apply, Matrix.fromBlocks]
+  rw [hmat, Matrix.det_permute]
+  have hone : (Matrix.fromBlocks (1 : Matrix (Fin m) (Fin m) ℤ) (0 : Matrix (Fin m) (Fin m) ℤ)
+      (0 : Matrix (Fin m) (Fin m) ℤ) (1 : Matrix (Fin m) (Fin m) ℤ)).det = 1 := by
+    rw [Matrix.det_fromBlocks_zero₁₂]
+    simp
+  rw [hone, mul_one, sign_sumComm_int]
+  push_cast
+  ring
+
+/-- `det J = 1` for `J = [[0, I], [-I, 0]]`. -/
+lemma det_J (m : ℕ) :
+    (Matrix.fromBlocks (0 : Matrix (Fin m) (Fin m) ℤ) (1 : Matrix (Fin m) (Fin m) ℤ)
+      (-1) (0 : Matrix (Fin m) (Fin m) ℤ)).det = 1 := by
+  have hfact : Matrix.fromBlocks (0 : Matrix (Fin m) (Fin m) ℤ) (1 : Matrix (Fin m) (Fin m) ℤ)
+      (-1) (0 : Matrix (Fin m) (Fin m) ℤ) =
+      Matrix.fromBlocks (1 : Matrix (Fin m) (Fin m) ℤ) (0 : Matrix (Fin m) (Fin m) ℤ)
+        (0 : Matrix (Fin m) (Fin m) ℤ) (-1) *
+        Matrix.fromBlocks (0 : Matrix (Fin m) (Fin m) ℤ) (1 : Matrix (Fin m) (Fin m) ℤ)
+          (1 : Matrix (Fin m) (Fin m) ℤ) (0 : Matrix (Fin m) (Fin m) ℤ) := by
+    rw [Matrix.fromBlocks_multiply]
+    simp
+  rw [hfact, Matrix.det_mul]
+  have hE : (Matrix.fromBlocks (1 : Matrix (Fin m) (Fin m) ℤ) (0 : Matrix (Fin m) (Fin m) ℤ)
+      (0 : Matrix (Fin m) (Fin m) ℤ) (-1)).det = (-1) ^ m := by
+    rw [Matrix.det_fromBlocks_zero₁₂, Matrix.det_one, one_mul, Matrix.det_neg, Matrix.det_one,
+      Fintype.card_fin]
+    simp
+  have hP : (Matrix.fromBlocks (0 : Matrix (Fin m) (Fin m) ℤ) (1 : Matrix (Fin m) (Fin m) ℤ)
+      (1 : Matrix (Fin m) (Fin m) ℤ) (0 : Matrix (Fin m) (Fin m) ℤ)).det = (-1) ^ m :=
+    det_swap_blocks m
+  rw [hE, hP, ← pow_add]
+  exact Even.neg_one_pow ⟨m, by ring⟩
+
+/-- `det S(A) = det A * det A` for the symplectic embedding `S(A) = [[0, A], [-Aᵀ, 0]]`. -/
+theorem det_symplecticEmbedding {m : ℕ} (A : Matrix (Fin m) (Fin m) ℤ) :
+    Det.det (m + m) (Det.symplecticEmbedding A) = Det.det m A * Det.det m A := by
+  show detRec (m + m) (Det.symplecticEmbedding A) = detRec m A * detRec m A
+  rw [Det.det_eq_mathlib]
+  have h1 : (Det.symplecticEmbedding A).det =
+      (Matrix.fromBlocks (0 : Matrix (Fin m) (Fin m) ℤ) A (-Aᵀ) 0).det := by
+    rw [Det.symplecticEmbedding, Matrix.det_reindex_self]
+  rw [h1]
+  set P : Matrix (Fin m ⊕ Fin m) (Fin m ⊕ Fin m) ℤ := Matrix.fromBlocks 0 1 1 0 with hP
+  have hMP : (Matrix.fromBlocks (0 : Matrix (Fin m) (Fin m) ℤ) A (-Aᵀ) 0) * P =
+      Matrix.fromBlocks A 0 0 (-Aᵀ) := by
+    rw [hP, Matrix.fromBlocks_multiply]
+    simp
+  have hPdet : P.det = (-1) ^ m := by
+    rw [hP]
+    exact det_swap_blocks m
+  have hdet : (Matrix.fromBlocks (0 : Matrix (Fin m) (Fin m) ℤ) A (-Aᵀ) 0).det * P.det =
+      A.det * (-Aᵀ).det := by
+    rw [← Matrix.det_mul, hMP, Matrix.det_fromBlocks_zero₂₁]
+  rw [hPdet] at hdet
+  rw [Matrix.det_neg, Matrix.det_transpose, Fintype.card_fin] at hdet
+  have he : (-1 : ℤ) ^ m * ((-1) ^ m) = 1 := by
+    rw [← pow_add]
+    exact Even.neg_one_pow ⟨m, by ring⟩
+  set s := (-1 : ℤ) ^ m with hs
+  have h2 : A.det * (s * A.det) = s * (A.det * A.det) := by ring
+  rw [h2] at hdet
+  have h3 : (Matrix.fromBlocks (0 : Matrix (Fin m) (Fin m) ℤ) A (-Aᵀ) 0).det =
+      (Matrix.fromBlocks (0 : Matrix (Fin m) (Fin m) ℤ) A (-Aᵀ) 0).det * s * s := by
+    rw [mul_assoc, he, mul_one]
+  rw [h3, hdet]
+  ring_nf
+  rw [show s ^ 2 = 1 by rw [pow_two]; exact he, one_mul]
+  rw [Det.det_eq_mathlib]
+
+end Pfsign
+end Det
