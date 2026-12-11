@@ -5475,6 +5475,60 @@ lemma prod_conj {n : ℕ} (A : Matrix (Fin n) (Fin n) ℤ) (hA : IsAntisymmetric
     _ = (-1 : ℤ) ^ flipNum e σ *
           ∏ x ∈ Finset.univ.filter (fun x => x < (e * σ * e⁻¹) x), A x ((e * σ * e⁻¹) x) := by
         rw [hτ, hP]
+namespace Det
+
+namespace PfCanon
+
+variable {n : ℕ}
+
+lemma canonicalEntry_shift (m : ℕ) (b : ℕ → ℤ) (i j : Fin m) :
+    canonicalEntry (m + 2) b ⟨i + 2, by omega⟩ ⟨j + 2, by omega⟩ =
+      canonicalEntry m (fun k => b (k + 1)) i j := by
+  unfold canonicalEntry
+  have h2i : ((⟨i + 2, by omega⟩ : Fin (m + 2)) : ℕ) = (i : ℕ) + 2 := rfl
+  have h2j : ((⟨j + 2, by omega⟩ : Fin (m + 2)) : ℕ) = (j : ℕ) + 2 := rfl
+  rw [h2i, h2j]
+  have hdiv : ∀ x : ℕ, (x + 2) / 2 = x / 2 + 1 := fun x => by omega
+  have hmod : ∀ x : ℕ, (x + 2) % 2 = x % 2 := fun x => by omega
+  rw [hdiv, hdiv]
+  by_cases hij : i = j
+  · subst hij
+    simp
+  · rw [if_neg (show ¬ (⟨(i:ℕ)+2, _⟩ : Fin (m+2)) = ⟨(j:ℕ)+2, _⟩ from fun h => hij (Fin.ext (by simp at h; omega))),
+      if_neg hij]
+    by_cases h : (i : ℕ) / 2 = (j : ℕ) / 2
+    · rw [if_pos (by omega : (i:ℕ)/2+1 = (j:ℕ)/2+1), if_pos h]
+      by_cases hi : (i : ℕ) % 2 = 0
+      · rw [hmod, if_pos hi]
+      · rw [hmod, if_neg hi]
+    · rw [if_neg (by omega : ¬ ((i:ℕ)/2+1) = ((j:ℕ)/2+1)), if_neg h]
+
+lemma canonicalEntry_block (m : ℕ) (b : ℕ → ℤ) (j : ℕ) (hj : 2 * j + 1 < m) :
+    (∀ h : 2 * j < m,
+      canonicalEntry m b ⟨2 * j, h⟩ ⟨2 * j + 1, hj⟩ = b j) ∧
+    (∀ h : 2 * j < m,
+      canonicalEntry m b ⟨2 * j + 1, hj⟩ ⟨2 * j, h⟩ = -b j) := by
+  constructor
+  · intro h
+    unfold canonicalEntry
+    show (if (⟨2 * j, h⟩ : Fin m) = ⟨2 * j + 1, hj⟩ then 0
+      else if (2 * j) / 2 = (2 * j + 1) / 2 then
+        if (2 * j) % 2 = 0 then b ((2 * j) / 2) else -b ((2 * j) / 2) else 0) = b j
+    rw [if_neg (by simp), if_pos (by omega : (2 * j) / 2 = (2 * j + 1) / 2)]
+    rw [if_pos (by omega : (2 * j) % 2 = 0)]
+    rw [show (2 * j) / 2 = j from by omega]
+  · intro h
+    unfold canonicalEntry
+    show (if (⟨2 * j + 1, hj⟩ : Fin m) = ⟨2 * j, h⟩ then 0
+      else if (2 * j + 1) / 2 = (2 * j) / 2 then
+        if (2 * j + 1) % 2 = 0 then b ((2 * j + 1) / 2) else -b ((2 * j + 1) / 2) else 0) = -b j
+    rw [if_neg (by simp), if_pos (by omega : (2 * j + 1) / 2 = (2 * j) / 2)]
+    rw [if_neg (by omega : ¬ (2 * j + 1) % 2 = 0)]
+    rw [show (2 * j + 1) / 2 = j from by omega]
+
+end PfCanon
+
+end Det
 
 end Det
 
