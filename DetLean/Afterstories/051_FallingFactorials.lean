@@ -2173,11 +2173,139 @@ theorem binom_mul_binom (x : ℚ) (k n : ℤ) :
         ring
 /-- 36. Theorem: the weighted descending diagonal sum
 `∑_{1 ≤ i ≤ m} m/i * binom i (m-i) = ((1+√5)/2)^m + ((1-√5)/2)^m`. -/
+private lemma binom_diag_fib_range (N : ℕ) :
+    (∑ i ∈ Finset.range (N + 1), binom (i : ℚ) ((N : ℤ) - i)) = (Nat.fib (N+1) : ℚ) := by
+  have hterm : ∀ i ∈ Finset.range (N + 1), binom (i : ℚ) ((N : ℤ) - i) = (i.choose (N - i) : ℚ) := by
+    intro i hi
+    rw [Finset.mem_range] at hi
+    rcases le_or_lt i N with him | him
+    · rw [show ((N : ℤ) - (i : ℤ)) = ((N - i : ℕ) : ℤ) by rw [Nat.cast_sub him]]
+      exact binom_nat_eq_choose i (N - i)
+    · exact absurd him (by omega)
+  rw [Finset.sum_congr rfl hterm]
+  have hnat : (∑ i ∈ Finset.range (N + 1), (i.choose (N - i) : ℚ)) = (Nat.fib (N+1) : ℚ) := by
+    rw [← Finset.Nat.sum_antidiagonal_eq_sum_range_succ (fun x y => (x.choose y : ℚ)) N]
+    rw [← Nat.cast_sum, ← Nat.fib_succ_eq_sum_choose]
+  exact hnat
+
+private lemma binom_diag_fib_Icc (m : ℕ) (hm : 0 < m) :
+    (∑ i ∈ Finset.Icc 1 m, binom (i : ℚ) ((m : ℤ) - i)) = (Nat.fib (m+1) : ℚ) := by
+  have himg : Finset.Icc 1 m = (Finset.range m).image (fun x => x+1) := by
+    rw [show Finset.Icc 1 m = Finset.Ico 1 (m+1) by rw [Finset.Ico_add_one_right_eq_Icc]]
+    ext i
+    simp only [Finset.mem_Ico, Finset.mem_image, Finset.mem_range]
+    constructor
+    · intro h
+      exact ⟨i-1, by omega, by omega⟩
+    · rintro ⟨j, hj, rfl⟩
+      omega
+  rw [himg, Finset.sum_image (by intro a _ b _ h; omega)]
+  have hrange : (∑ i ∈ Finset.range (m + 1), binom (i : ℚ) ((m : ℤ) - i))
+      = (Nat.fib (m+1) : ℚ) := binom_diag_fib_range m
+  rw [Finset.sum_range_succ'] at hrange
+  rw [show binom ((0:ℕ) : ℚ) ((m : ℤ) - (0:ℕ)) = 0 by
+    rw [show ((m : ℤ) - ((0:ℕ):ℤ)) = (m : ℤ) by ring,
+      show binom ((0:ℕ) : ℚ) (m : ℤ) = ((0:ℕ).choose m : ℚ) from binom_nat_eq_choose 0 m,
+      Nat.choose_eq_zero_of_lt hm]
+    norm_num] at hrange
+  rw [add_zero] at hrange
+  exact hrange
+
+private lemma weighted_term_eq (m k : ℕ) (hk : 1 ≤ k) (hkm : k ≤ m) :
+    (m : ℚ) / (k : ℚ) * binom (k : ℚ) ((m : ℤ) - k)
+      = 2 * binom (k : ℚ) ((m : ℤ) - k) - binom ((k-1 : ℕ) : ℚ) ((m : ℤ) - k) := by
+  set t : ℕ := m - k with ht
+  have htcast : ((m : ℤ) - (k : ℤ)) = (t : ℤ) := by
+    rw [ht, Nat.cast_sub hkm]
+  have hk1 : (k : ℤ) ≠ 0 := by omega
+  have ht1 : ((t : ℤ) + 1) ≠ 0 := by omega
+  -- binom k (t+1) = k/(t+1) * binom (k-1) t
+  have hA : binom (k : ℚ) ((t : ℤ) + 1) = (k : ℚ) / ((t : ℚ) + 1) * binom ((k-1 : ℕ) : ℚ) (t : ℤ) := by
+    have h := (binom_properties (((k-1 : ℕ) : ℚ)) 0 ((t : ℤ) + 1)).2.1 ht1
+    rw [show (((k-1 : ℕ) : ℚ) + 1) = (k : ℚ) by push_cast; rw [Nat.cast_sub hk]; ring] at h
+    rw [show (((t : ℤ) + 1 : ℤ) : ℚ) = (t : ℚ) + 1 by push_cast; ring] at h
+    rw [show (t : ℤ) + 1 - 1 = (t : ℤ) by ring] at h
+    exact h
+  have hB : binom (k : ℚ) ((t : ℤ) + 1) = binom (k : ℚ) (t : ℤ) * ((k : ℚ) - t) / ((t : ℚ) + 1) := by
+    have h := (binom_properties (k : ℚ) 0 ((t : ℤ) + 1)).1 ht1
+    rw [show (((t : ℤ) + 1 : ℤ) : ℚ) = (t : ℚ) + 1 by push_cast; ring] at h
+    simpa only [add_sub_cancel_right] using h
+  have hkey : binom ((k-1 : ℕ) : ℚ) (t : ℤ) = binom (k : ℚ) (t : ℤ) * ((k : ℚ) - t) / (k : ℚ) := by
+    have h := hA
+    rw [hB] at h
+    field_simp at h ⊢
+    linarith [h]
+  rw [htcast, hkey]
+  have hkm' : (k : ℚ) ≠ 0 := by positivity
+  have hmk : (m : ℚ) = (k : ℚ) + t := by rw [ht]; push_cast; rw [Nat.cast_sub hkm]; ring
+  rw [hmk]
+  field_simp
+  ring
+
+
 theorem fib_weighted_diagonal (m : ℕ) (hm : 0 < m) :
     ((∑ i ∈ Finset.Icc 1 m, (m : ℚ) / (i : ℚ) * binom (i : ℚ) ((m : ℤ) - i) : ℚ) : ℝ)
       = ((1 + Real.sqrt 5) / 2 : ℝ) ^ m + ((1 - Real.sqrt 5) / 2 : ℝ) ^ m := by
-  sorry
-
+  have himg : Finset.Icc 1 m = (Finset.range m).image (fun x => x+1) := by
+    rw [show Finset.Icc 1 m = Finset.Ico 1 (m+1) by rw [Finset.Ico_add_one_right_eq_Icc]]
+    ext i
+    simp only [Finset.mem_Ico, Finset.mem_image, Finset.mem_range]
+    constructor
+    · intro h
+      exact ⟨i-1, by omega, by omega⟩
+    · rintro ⟨j, hj, rfl⟩
+      omega
+  have hsum : (∑ i ∈ Finset.Icc 1 m, (m : ℚ) / (i : ℚ) * binom (i : ℚ) ((m : ℤ) - i))
+      = 2 * (Nat.fib (m+1) : ℚ) - (Nat.fib m : ℚ) := by
+    have h1 : (∑ i ∈ Finset.Icc 1 m, binom (i : ℚ) ((m : ℤ) - i)) = (Nat.fib (m+1) : ℚ) :=
+      binom_diag_fib_Icc m hm
+    have h2 : (∑ i ∈ Finset.Icc 1 m, binom ((i-1 : ℕ) : ℚ) ((m : ℤ) - i)) = (Nat.fib m : ℚ) := by
+      rw [himg, Finset.sum_image (by intro a _ b _ h; omega)]
+      have h := binom_diag_fib_range (m-1)
+      rw [show m - 1 + 1 = m by omega] at h
+      rw [← h]
+      apply Finset.sum_congr rfl
+      intro j hj
+      rw [show (j + 1 - 1 : ℕ) = j by omega]
+      congr 1
+      omega
+    rw [show 2 * (Nat.fib (m+1) : ℚ) - (Nat.fib m : ℚ)
+        = ∑ i ∈ Finset.Icc 1 m, (2 * binom (i : ℚ) ((m : ℤ) - i) - binom ((i-1 : ℕ) : ℚ) ((m : ℤ) - i)) from by
+      rw [Finset.sum_sub_distrib, ← Finset.mul_sum, h1, h2]]
+    apply Finset.sum_congr rfl
+    intro i hi
+    rw [Finset.mem_Icc] at hi
+    exact weighted_term_eq m i hi.1 hi.2
+  have hreal : ((2 * (Nat.fib (m+1) : ℚ) - (Nat.fib m : ℚ) : ℚ) : ℝ)
+      = ((1 + Real.sqrt 5) / 2 : ℝ) ^ m + ((1 - Real.sqrt 5) / 2 : ℝ) ^ m := by
+    push_cast
+    rw [Real.coe_fib_eq (m+1), Real.coe_fib_eq m]
+    have hφ : goldenRatio = ((1 + Real.sqrt 5) / 2 : ℝ) := rfl
+    have hψ : goldenConj = ((1 - Real.sqrt 5) / 2 : ℝ) := rfl
+    rw [← hφ, ← hψ]
+    have hne : Real.sqrt 5 ≠ 0 := by positivity
+    have hkey : 2 * (goldenRatio ^ (m+1) - goldenConj ^ (m+1))
+        - (goldenRatio ^ m - goldenConj ^ m) = (goldenRatio ^ m + goldenConj ^ m) * Real.sqrt 5 := by
+      have h1 : 2 * goldenRatio - 1 = Real.sqrt 5 := by
+        linarith [gold_add_goldConj, gold_sub_goldConj]
+      have h2 : 2 * goldenConj - 1 = -Real.sqrt 5 := by
+        linarith [gold_add_goldConj, gold_sub_goldConj]
+      rw [pow_succ', pow_succ']
+      rw [show 2 * (goldenRatio * goldenRatio ^ m - goldenConj * goldenConj ^ m)
+          - (goldenRatio ^ m - goldenConj ^ m)
+          = (2 * goldenRatio - 1) * goldenRatio ^ m - (2 * goldenConj - 1) * goldenConj ^ m by ring]
+      rw [h1, h2]
+      ring
+    rw [show 2 * ((goldenRatio ^ (m+1) - goldenConj ^ (m+1)) / Real.sqrt 5)
+        - (goldenRatio ^ m - goldenConj ^ m) / Real.sqrt 5
+        = (2 * (goldenRatio ^ (m+1) - goldenConj ^ (m+1))
+          - (goldenRatio ^ m - goldenConj ^ m)) / Real.sqrt 5 by
+      field_simp
+      ring]
+    rw [hkey, mul_div_cancel_right₀ _ hne]
+  rw [show ((∑ i ∈ Finset.Icc 1 m, (m : ℚ) / (i : ℚ) * binom (i : ℚ) ((m : ℤ) - i) : ℚ) : ℝ)
+      = ((2 * (Nat.fib (m+1) : ℚ) - (Nat.fib m : ℚ) : ℚ) : ℝ) from by rw [hsum]]
+  exact hreal
 /-- 37. Theorem: the convolution
 `∑_{k ≤ m} binom m k * fa x (m-k) h * binom k n * fa y (k-n) h
   = binom m n * fa (x+y) (m-n) h`. -/
