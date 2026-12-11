@@ -1419,14 +1419,17 @@ def polyMul (p q : ℕ → ℤ) : ℕ → ℤ := fun k => ∑ i ∈ Finset.range
 
 /-- 21. Example: multiplicativity of the resultant in the first argument,
 `det S(f₁f₂, g; p+q, r) = det S(f₁,g;p,r) · det S(f₂,g;q,r)`. -/
-theorem resultant_mul (p q r : ℕ) (a b c : ℕ → ℤ) :
+theorem resultant_mul (p q r : ℕ) (a b c : ℕ → ℤ) (hnm : 1 ≤ r)
+    (ha : ∀ k, p < k → a k = 0) (hb : ∀ k, q < k → b k = 0) (hc : ∀ k, r < k → c k = 0) :
     resultant (p + q) r (polyMul a b) c = resultant p r a c * resultant q r b c := by
   sorry
 
-/-- 22. Example: for `f`, `g` with nonzero leading coefficients,
+/-- 22. Example: for `f`, `g` with nonzero leading coefficients (the book's
+standing assumption: `m + n ≥ 1`, with the coefficients zero beyond the degrees),
 `det S(fg, D(fg); m+n, m+n-1) = (-1)^{mn} (det S(f,g;n,m))² ·
 det S(f,Df;n,n-1) · det S(g,Dg;m,m-1)`. -/
-theorem resultant_mul_deriv (m n : ℕ) (a b : ℕ → ℤ) :
+theorem resultant_mul_deriv (m n : ℕ) (a b : ℕ → ℤ) (hmn : 1 ≤ m + n)
+    (ha : ∀ k, m < k → a k = 0) (hb : ∀ k, n < k → b k = 0) :
     resultant (m + n) (m + n - 1) (polyMul a b) (polyDeriv (m + n) (polyMul a b))
       = (-1) ^ (m * n) * (resultant n m a b) ^ 2 *
         resultant n (n - 1) a (polyDeriv n a) * resultant m (m - 1) b (polyDeriv m b) := by
