@@ -9631,3 +9631,37 @@ lemma rad_eq_bot (B : LinearMap.BilinForm K V) (hnd : B.Nondegenerate) (hR : B.I
   exact hnd x (fun y => rad_apply_eq_zero B hR hx y)
 
 end PfCanonInd
+
+namespace Det
+namespace PfCanonInd
+
+variable {K V : Type*} [Field K] [AddCommGroup V] [Module K V] [FiniteDimensional K V]
+
+omit [FiniteDimensional K V] in
+/-- Vectors orthogonal to a pair spanning the whole space are zero. -/
+lemma eq_zero_of_orthogonal_pair (B : LinearMap.BilinForm K V) (hnd : B.Nondegenerate)
+    {e f x : V} (h : Submodule.span K {e, f} = ⊤) (he : B x e = 0) (hf : B x f = 0) : x = 0 :=
+  hnd x (fun y => by
+    have hy : y ∈ Submodule.span K {e, f} := h ▸ Submodule.mem_top
+    obtain ⟨a, b, rfl⟩ := Submodule.mem_span_pair.mp hy
+    rw [map_add, map_smul, map_smul, he, hf]
+    simp)
+
+omit [FiniteDimensional K V] in
+/-- The span of a nontrivially pairing pair is disjoint from its orthogonal complement
+and together they span the space (nondegenerate case). -/
+lemma isCompl_span_pair_orthogonal (B : LinearMap.BilinForm K V) (hnd : B.Nondegenerate)
+    (hR : B.IsRefl) {e f : V} (hspan : Submodule.span K {e, f} = ⊤) :
+    IsCompl (Submodule.span K {e, f}) (B.orthogonal (Submodule.span K {e, f})) := by
+  refine ⟨?_, ?_⟩
+  · rw [Submodule.disjoint_def]
+    intro x hx hx'
+    have he : B e x = 0 := LinearMap.BilinForm.isOrtho_def.mp
+      ((LinearMap.BilinForm.mem_orthogonal_iff.mp hx') e (Submodule.subset_span (by simp)))
+    have hf : B f x = 0 := LinearMap.BilinForm.isOrtho_def.mp
+      ((LinearMap.BilinForm.mem_orthogonal_iff.mp hx') f (Submodule.subset_span (by simp)))
+    exact eq_zero_of_orthogonal_pair B hnd hspan (hR e x he) (hR f x hf)
+  · rw [codisjoint_iff, hspan]
+    simp
+
+end PfCanonInd
