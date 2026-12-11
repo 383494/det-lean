@@ -3833,4 +3833,13 @@ lemma submatrix_swap_eq_of_equal_cols {n : ℕ} {A : Matrix (Fin n) (Fin n) ℤ}
 end Pfsign
 
 
+/-! ## Block-diagonal multiplicativity of the pfaffian -/
+
+/-- The pfaffian is multiplicative on block-diagonal matrices. -/
+theorem pfaffian_blockDiagonalSum (n t : ℕ) (A : Matrix (Fin n) (Fin n) ℤ)
+    (D : Matrix (Fin t) (Fin t) ℤ) :
+    pfaffian (n + t) (blockDiagonalSum A D) = pfaffian n A * pfaffian t D := by
+  rw [pfaffian_eq_pfPerm, pfaffian_eq_pfPerm, pfaffian_eq_pfPerm, pfPerm_blockDiagonal]
+
+
 end Det
