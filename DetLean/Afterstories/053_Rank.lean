@@ -862,6 +862,8 @@ private lemma lead_mem_pivots {m n : ℕ} (A : Matrix (Fin m) (Fin n) ℚ)
 matrices are REF and several others are not. -/
 theorem example_ref_matrices :
     IsREF (0 : Matrix (Fin 0) (Fin 0) ℚ) ∧
+    IsREF (!![3, 0, 7, 2] : Matrix (Fin 1) (Fin 4) ℚ) ∧
+    IsREF (!![0, 0, 5, 0, 1] : Matrix (Fin 1) (Fin 5) ℚ) ∧
     IsREF (!![6, 8, 15; 0, 4, 15; 0, 0, 15] : Matrix (Fin 3) (Fin 3) ℚ) ∧
     IsREF (!![37, 0, 73, 0, 1; 0, 39, 54, 93, 0; 0, 0, 0, 86, 20; 0, 0, 0, 0, 0] :
       Matrix (Fin 4) (Fin 5) ℚ) ∧
@@ -871,7 +873,7 @@ theorem example_ref_matrices :
     ¬ IsREF (!![37, 73, 0, 0; 0, 39, 0, 93; 0, 86, 20, 0; 0, 0, 0, 0] :
       Matrix (Fin 4) (Fin 4) ℚ) ∧
     ¬ IsREF (!![0, 0, 0, 6; 0, 0, 2, 0; 0, 8, 0, 0] : Matrix (Fin 3) (Fin 4) ℚ) := by
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> rw [IsREF_decide] <;> decide
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> rw [IsREF_decide] <;> decide
 
 private lemma rowAddReach_swap {m n : ℕ} (A : Matrix (Fin m) (Fin n) ℚ) (p q : Fin m)
     (hpq : p ≠ q) :
@@ -1329,46 +1331,22 @@ theorem example_ref_reach :
         simp
         intro j
         fin_cases j <;> rfl
-  · refine ⟨!![0, 8, 0, 6; 0, 0, 2, 0; 0, 0, 0, -6], ?_, ?_⟩
-    · have h : (!![0, 8, 0, 6; 0, 0, 2, 0; 0, 0, 0, -6] : Matrix (Fin 3) (Fin 4) ℚ) =
-          (((!![0, 0, 0, 6; 0, 0, 2, 0; 0, 8, 0, 0] : Matrix (Fin 3) (Fin 4) ℚ).updateRow 0
-            (fun j => (!![0, 0, 0, 6; 0, 0, 2, 0; 0, 8, 0, 0] : Matrix (Fin 3) (Fin 4) ℚ) 0 j +
-              1 * (!![0, 0, 0, 6; 0, 0, 2, 0; 0, 8, 0, 0] : Matrix (Fin 3) (Fin 4) ℚ) 2 j)).updateRow 2
-            (fun j => ((!![0, 0, 0, 6; 0, 0, 2, 0; 0, 8, 0, 0] : Matrix (Fin 3) (Fin 4) ℚ).updateRow 0
-              (fun j => (!![0, 0, 0, 6; 0, 0, 2, 0; 0, 8, 0, 0] : Matrix (Fin 3) (Fin 4) ℚ) 0 j +
-                1 * (!![0, 0, 0, 6; 0, 0, 2, 0; 0, 8, 0, 0] : Matrix (Fin 3) (Fin 4) ℚ) 2 j)) 2 j +
-              (-1) * ((!![0, 0, 0, 6; 0, 0, 2, 0; 0, 8, 0, 0] : Matrix (Fin 3) (Fin 4) ℚ).updateRow 0
-              (fun j => (!![0, 0, 0, 6; 0, 0, 2, 0; 0, 8, 0, 0] : Matrix (Fin 3) (Fin 4) ℚ) 0 j +
-                1 * (!![0, 0, 0, 6; 0, 0, 2, 0; 0, 8, 0, 0] : Matrix (Fin 3) (Fin 4) ℚ) 2 j)) 0 j)) := by
+  · have hreach : RowAddReach (!![0, 0, 0, 6; 0, 0, 2, 0; 0, 8, 0, 0] : Matrix (Fin 3) (Fin 4) ℚ)
+        (!![0, 8, 0, 0; 0, 0, 2, 0; 0, 0, 0, -6] : Matrix (Fin 3) (Fin 4) ℚ) := by
+      let A : Matrix (Fin 3) (Fin 4) ℚ := !![0, 0, 0, 6; 0, 0, 2, 0; 0, 8, 0, 0]
+      let A1 : Matrix (Fin 3) (Fin 4) ℚ := A.updateRow 0 (fun j => A 0 j + 1 * A 2 j)
+      let A2 : Matrix (Fin 3) (Fin 4) ℚ := A1.updateRow 2 (fun j => A1 2 j + (-1) * A1 0 j)
+      let A3 : Matrix (Fin 3) (Fin 4) ℚ := A2.updateRow 0 (fun j => A2 0 j + 1 * A2 2 j)
+      have h : RowAddReach A A3 :=
+        RowAddReach.step (RowAddReach.step (RowAddReach.step (RowAddReach.refl A) 2 0 1 (by decide))
+          0 2 (-1) (by decide)) 2 0 1 (by decide)
+      have hA : A = (!![0, 0, 0, 6; 0, 0, 2, 0; 0, 8, 0, 0] : Matrix (Fin 3) (Fin 4) ℚ) := rfl
+      have hA3 : A3 = (!![0, 8, 0, 0; 0, 0, 2, 0; 0, 0, 0, -6] : Matrix (Fin 3) (Fin 4) ℚ) := by
         ext i j
-        fin_cases i <;> fin_cases j <;> simp [Matrix.updateRow_apply] <;> norm_num
-      rw [h]
-      exact RowAddReach.step (RowAddReach.step (RowAddReach.refl _) 2 0 1 (by decide)) 0 2 (-1) (by decide)
-    · refine ⟨3, by omega, ?_, ?_, ?_⟩
-      · intro i hi
-        have hi2 : i < 3 := hi
-        interval_cases i
-        · exact pivot_lt_of_lt _ _ (k := (1 : Fin 4)) (by show (8:ℚ) ≠ 0; norm_num) (by
-            intro j hj; fin_cases j <;> simp_all <;> omega)
-        · exact pivot_lt_of_lt _ _ (k := (2 : Fin 4)) (by show (2:ℚ) ≠ 0; norm_num) (by
-            intro j hj; fin_cases j <;> simp_all <;> omega)
-        · exact pivot_lt_of_lt _ _ (k := (3 : Fin 4)) (by show (-6:ℚ) ≠ 0; norm_num) (by
-            intro j hj; fin_cases j <;> simp_all <;> omega)
-      · intro i hi
-        have hi2 : i < 2 := by omega
-        interval_cases i
-        · rw [pivot_eq_of_ne_zero_of_lt _ _ (k := (1 : Fin 4)) (by show (8:ℚ) ≠ 0; norm_num) (by
-            intro j hj; fin_cases j <;> simp_all <;> omega),
-            pivot_eq_of_ne_zero_of_lt _ _ (k := (2 : Fin 4)) (by show (2:ℚ) ≠ 0; norm_num) (by
-            intro j hj; fin_cases j <;> simp_all <;> omega)]
-          exact WithTop.coe_lt_coe.mpr (by decide)
-        · rw [pivot_eq_of_ne_zero_of_lt _ _ (k := (2 : Fin 4)) (by show (2:ℚ) ≠ 0; norm_num) (by
-            intro j hj; fin_cases j <;> simp_all <;> omega),
-            pivot_eq_of_ne_zero_of_lt _ _ (k := (3 : Fin 4)) (by show (-6:ℚ) ≠ 0; norm_num) (by
-            intro j hj; fin_cases j <;> simp_all <;> omega)]
-          exact WithTop.coe_lt_coe.mpr (by decide)
-      · intro i hi hi'
-        omega
+        fin_cases i <;> fin_cases j <;> simp [A3, A2, A1, A, Matrix.updateRow_apply] <;> norm_num
+      rw [hA, hA3] at h
+      exact h
+    exact ⟨_, hreach, by rw [IsREF_decide]; decide⟩
 
 /-- 15. Example: the `5 × 6` matrix `G` is worked into REF by adding rows `2, …, 5`
 to row 1, then subtracting a quarter of row 1 from rows `2, …, 5`. -/
@@ -1488,17 +1466,17 @@ private lemma exists_nonpivot_col {n r : ℕ} (hrn : r < n) (k : Fin r → Fin n
   simp at hcard
   omega
 
-private lemma forward_subst {m n r : ℕ} (hr : r < m) (F : Matrix (Fin m) (Fin (n+1)) ℚ) (k : Fin r → Fin n)
+private lemma forward_subst {m n r : ℕ} (hr : r ≤ m) (F : Matrix (Fin m) (Fin (n+1)) ℚ) (k : Fin r → Fin n)
     (hk : StrictMono k)
-    (hprev : ∀ (i : Fin r) (j : Fin n), (j:ℕ) < (k i : ℕ) → F ⟨i, lt_trans i.isLt hr⟩ (Fin.castSucc j) = 0)
-    (hk1 : ∀ i : Fin r, F ⟨i, lt_trans i.isLt hr⟩ (Fin.castSucc (k i)) ≠ 0) :
+    (hprev : ∀ (i : Fin r) (j : Fin n), (j:ℕ) < (k i : ℕ) → F ⟨i, lt_of_lt_of_le i.isLt hr⟩ (Fin.castSucc j) = 0)
+    (hk1 : ∀ i : Fin r, F ⟨i, lt_of_lt_of_le i.isLt hr⟩ (Fin.castSucc (k i)) ≠ 0) :
     ∃ X : Matrix (Fin n) (Fin 1) ℚ,
       (∀ j : Fin n, (∀ i : Fin r, k i ≠ j) → X j 0 = 0) ∧
-      ∀ i : Fin r, ∑ j, F ⟨i, lt_trans i.isLt hr⟩ (Fin.castSucc j) * X j 0 =
-        F ⟨i, lt_trans i.isLt hr⟩ (Fin.last n) := by
+      ∀ i : Fin r, ∑ j, F ⟨i, lt_of_lt_of_le i.isLt hr⟩ (Fin.castSucc j) * X j 0 =
+        F ⟨i, lt_of_lt_of_le i.isLt hr⟩ (Fin.last n) := by
   classical
-  let rhs : Matrix (Fin r) (Fin 1) ℚ := fun i _ => F ⟨i, lt_trans i.isLt hr⟩ (Fin.last n)
-  set P := F.submatrix (fun i : Fin r => ⟨i, lt_trans i.isLt hr⟩) (fun i : Fin r => Fin.castSucc (k i))
+  let rhs : Matrix (Fin r) (Fin 1) ℚ := fun i _ => F ⟨i, lt_of_lt_of_le i.isLt hr⟩ (Fin.last n)
+  set P := F.submatrix (fun i : Fin r => ⟨i, lt_of_lt_of_le i.isLt hr⟩) (fun i : Fin r => Fin.castSucc (k i))
   have hPdet : P.det ≠ 0 := by
     have htri : Matrix.BlockTriangular P (id : Fin r → Fin r) := by
       intro a b hab
@@ -1520,15 +1498,15 @@ private lemma forward_subst {m n r : ℕ} (hr : r < m) (F : Matrix (Fin m) (Fin 
     exact hj i hi
   refine ⟨X, hXs, ?_⟩
   intro i
-  have hsum : ∑ j, F ⟨i, lt_trans i.isLt hr⟩ (Fin.castSucc j) * X j 0 =
-      ∑ i', F ⟨i, lt_trans i.isLt hr⟩ (Fin.castSucc (k i')) * X (k i') 0 := by
-    have h2 : ∀ j : Fin n, j ∉ Finset.univ.image k → F ⟨i, lt_trans i.isLt hr⟩ (Fin.castSucc j) * X j 0 = 0 := by
+  have hsum : ∑ j, F ⟨i, lt_of_lt_of_le i.isLt hr⟩ (Fin.castSucc j) * X j 0 =
+      ∑ i', F ⟨i, lt_of_lt_of_le i.isLt hr⟩ (Fin.castSucc (k i')) * X (k i') 0 := by
+    have h2 : ∀ j : Fin n, j ∉ Finset.univ.image k → F ⟨i, lt_of_lt_of_le i.isLt hr⟩ (Fin.castSucc j) * X j 0 = 0 := by
       intro j hj
       rw [hXs j (by
         intro i' hi'
         exact hj (Finset.mem_image.mpr ⟨i', Finset.mem_univ i', hi'⟩)), mul_zero]
-    have h3 : ∑ j, F ⟨i, lt_trans i.isLt hr⟩ (Fin.castSucc j) * X j 0 =
-        ∑ j ∈ Finset.univ.image k, F ⟨i, lt_trans i.isLt hr⟩ (Fin.castSucc j) * X j 0 := by
+    have h3 : ∑ j, F ⟨i, lt_of_lt_of_le i.isLt hr⟩ (Fin.castSucc j) * X j 0 =
+        ∑ j ∈ Finset.univ.image k, F ⟨i, lt_of_lt_of_le i.isLt hr⟩ (Fin.castSucc j) * X j 0 := by
       symm
       apply Finset.sum_subset (Finset.subset_univ _)
       intro x _ hx
@@ -1546,24 +1524,24 @@ private lemma forward_subst {m n r : ℕ} (hr : r < m) (F : Matrix (Fin m) (Fin 
       hk.injective (Classical.choose_spec hex')
     exact congrArg (fun i => Y i 0) hidx
   simp only [h4]
-  have h5 : ∑ i', F ⟨i, lt_trans i.isLt hr⟩ (Fin.castSucc (k i')) * Y i' 0 =
+  have h5 : ∑ i', F ⟨i, lt_of_lt_of_le i.isLt hr⟩ (Fin.castSucc (k i')) * Y i' 0 =
       (P * Y) i 0 := by
     simp only [P]
     rw [Matrix.mul_apply]
     rfl
   rw [h5, hY]
 
-private lemma kernel_vec {m n r : ℕ} (hr : r < m) (F : Matrix (Fin m) (Fin (n+1)) ℚ) (k : Fin r → Fin n)
+private lemma kernel_vec {m n r : ℕ} (hr : r ≤ m) (F : Matrix (Fin m) (Fin (n+1)) ℚ) (k : Fin r → Fin n)
     (hk : StrictMono k)
-    (hprev : ∀ (i : Fin r) (j : Fin n), (j:ℕ) < (k i : ℕ) → F ⟨i, lt_trans i.isLt hr⟩ (Fin.castSucc j) = 0)
-    (hk1 : ∀ i : Fin r, F ⟨i, lt_trans i.isLt hr⟩ (Fin.castSucc (k i)) ≠ 0)
+    (hprev : ∀ (i : Fin r) (j : Fin n), (j:ℕ) < (k i : ℕ) → F ⟨i, lt_of_lt_of_le i.isLt hr⟩ (Fin.castSucc j) = 0)
+    (hk1 : ∀ i : Fin r, F ⟨i, lt_of_lt_of_le i.isLt hr⟩ (Fin.castSucc (k i)) ≠ 0)
     (s : Fin n) (hs : ∀ i : Fin r, k i ≠ s) :
     ∃ z : Fin r → ℚ,
-      ∀ i : Fin r, F ⟨i, lt_trans i.isLt hr⟩ (Fin.castSucc s) +
-        ∑ i', F ⟨i, lt_trans i.isLt hr⟩ (Fin.castSucc (k i')) * z i' = 0 := by
+      ∀ i : Fin r, F ⟨i, lt_of_lt_of_le i.isLt hr⟩ (Fin.castSucc s) +
+        ∑ i', F ⟨i, lt_of_lt_of_le i.isLt hr⟩ (Fin.castSucc (k i')) * z i' = 0 := by
   classical
   set P : Matrix (Fin r) (Fin r) ℚ :=
-    F.submatrix (fun i : Fin r => ⟨i, lt_trans i.isLt hr⟩) (fun i : Fin r => Fin.castSucc (k i)) with hP
+    F.submatrix (fun i : Fin r => ⟨i, lt_of_lt_of_le i.isLt hr⟩) (fun i : Fin r => Fin.castSucc (k i)) with hP
   have hPdet : P.det ≠ 0 := by
     have htri : Matrix.BlockTriangular P (id : Fin r → Fin r) := by
       intro a b hab
@@ -1571,7 +1549,7 @@ private lemma kernel_vec {m n r : ℕ} (hr : r < m) (F : Matrix (Fin m) (Fin (n+
     rw [Matrix.det_of_upperTriangular htri]
     exact Finset.prod_ne_zero_iff.mpr (fun a _ => hk1 a)
   have hu : IsUnit P.det := isUnit_iff_ne_zero.mpr hPdet
-  let c : Fin r → ℚ := fun i => F ⟨i, lt_trans i.isLt hr⟩ (Fin.castSucc s)
+  let c : Fin r → ℚ := fun i => F ⟨i, lt_of_lt_of_le i.isLt hr⟩ (Fin.castSucc s)
   let z : Fin r → ℚ := fun i => (P⁻¹ *ᵥ (-c)) i
   refine ⟨z, ?_⟩
   intro i
@@ -1640,20 +1618,35 @@ private lemma uniq_sol {m n r : ℕ} (hr : r ≤ m) (F : Matrix (Fin m) (Fin (n+
   fin_cases jj
   obtain ⟨i, hi⟩ := hsurj j
   rw [Matrix.zero_apply]
-  rw [← hi]
   have := congrFun (congrFun hW' i) ⟨0, by omega⟩
+  rw [← hi]
   simpa [W'] using this
 /-- 17. Theorem: for a system reduced by equation additions to a REF-type form with
 `r` pivots in columns `k₁ < ⋯ < k_r ≤ n`: if `b'_{r+1} ≠ 0` it is unsolvable; if
-`b'_{r+1} = 0` it is solvable, uniquely if `r = n` and non-uniquely if `r < n`. -/
-theorem solvability_of_ref_system (m n r : ℕ) (hr : r < m)
+`b'_{r+1} = 0` it is solvable, uniquely if `r = n` and non-uniquely if `r < n`.
+
+Encoding: `r ≤ m` throughout; when `r = m` the row `r + 1` does not exist, so the
+equation `0 = b'_{r+1}` does not appear -- this is encoded by the branch `r = m`, in
+which the system is always solvable. In the branch `r < m` the row `r + 1` exists and
+the statement is the one above (with `r < n` or `r = n` splitting uniqueness). -/
+theorem solvability_of_ref_system (m n r : ℕ) (hr : r ≤ m)
     (F : Matrix (Fin m) (Fin (n + 1)) ℚ) (k : Fin r → Fin n) (hk : StrictMono k)
     (hF : IsREF F)
-    (hpiv : ∀ i : Fin r, pivot F ⟨i, lt_trans i.isLt hr⟩ = ((k i : ℕ) : WithTop ℕ))
+    (hpiv : ∀ i : Fin r, pivot F ⟨i, lt_of_lt_of_le i.isLt hr⟩ = ((k i : ℕ) : WithTop ℕ))
     (hzero : ∀ (i : ℕ) (hi : r ≤ i) (hj : i < m) (j : Fin n), F ⟨i, hj⟩ (Fin.castSucc j) = 0) :
-    (F ⟨r, hr⟩ (Fin.last n) ≠ 0 →
-        ¬ eqSystem (F.submatrix id Fin.castSucc) (F.submatrix id (fun _ : Fin 1 => Fin.last n))) ∧
-    (F ⟨r, hr⟩ (Fin.last n) = 0 →
+    (∀ hrm : r < m,
+        (F ⟨r, hrm⟩ (Fin.last n) ≠ 0 →
+            ¬ eqSystem (F.submatrix id Fin.castSucc) (F.submatrix id (fun _ : Fin 1 => Fin.last n))) ∧
+        (F ⟨r, hrm⟩ (Fin.last n) = 0 →
+            eqSystem (F.submatrix id Fin.castSucc) (F.submatrix id (fun _ : Fin 1 => Fin.last n)) ∧
+            (r = n → ∀ X Y : Matrix (Fin n) (Fin 1) ℚ,
+              F.submatrix id Fin.castSucc * X = F.submatrix id (fun _ : Fin 1 => Fin.last n) →
+              F.submatrix id Fin.castSucc * Y = F.submatrix id (fun _ : Fin 1 => Fin.last n) →
+                X = Y) ∧
+            (r < n → ∃ X Y : Matrix (Fin n) (Fin 1) ℚ, X ≠ Y ∧
+              F.submatrix id Fin.castSucc * X = F.submatrix id (fun _ : Fin 1 => Fin.last n) ∧
+              F.submatrix id Fin.castSucc * Y = F.submatrix id (fun _ : Fin 1 => Fin.last n)))) ∧
+    (∀ hrm : r = m,
         eqSystem (F.submatrix id Fin.castSucc) (F.submatrix id (fun _ : Fin 1 => Fin.last n)) ∧
         (r = n → ∀ X Y : Matrix (Fin n) (Fin 1) ℚ,
           F.submatrix id Fin.castSucc * X = F.submatrix id (fun _ : Fin 1 => Fin.last n) →
@@ -1664,76 +1657,179 @@ theorem solvability_of_ref_system (m n r : ℕ) (hr : r < m)
           F.submatrix id Fin.castSucc * Y = F.submatrix id (fun _ : Fin 1 => Fin.last n))) := by
   classical
   constructor
-  · intro hb
-    rintro ⟨X, hX⟩
-    have h1 := congrFun (congrFun hX ⟨r, hr⟩) ⟨0, by omega⟩
-    simp only [Matrix.mul_apply, Matrix.submatrix_apply, id] at h1
-    have hhalf : ∑ j : Fin n, F ⟨r, hr⟩ (Fin.castSucc j) * X j ⟨0, by omega⟩ = 0 := by
-      rw [Finset.sum_eq_zero]
-      intro j _
-      rw [hzero r (by omega) hr j, zero_mul]
-    rw [hhalf] at h1
-    exact hb h1.symm
-  · intro hb
-    have hk1 : ∀ i : Fin r, F ⟨i, lt_trans i.isLt hr⟩ (Fin.castSucc (k i)) ≠ 0 :=
-      fun i => pivot_pos F ⟨i, lt_trans i.isLt hr⟩ (Fin.castSucc (k i)) (hpiv i)
+  · intro hrm
+    have hr' : r < m := hrm
+    constructor
+    · intro hb
+      rintro ⟨X, hX⟩
+      have h1 := congrFun (congrFun hX ⟨r, hr'⟩) ⟨0, by omega⟩
+      simp only [Matrix.mul_apply, Matrix.submatrix_apply, id] at h1
+      have hhalf : ∑ j : Fin n,
+          F ⟨r, hr'⟩ (Fin.castSucc j) * X j ⟨0, by omega⟩ = 0 := by
+        rw [Finset.sum_eq_zero]
+        intro j _
+        rw [hzero r (by omega) hr' j, zero_mul]
+      rw [hhalf] at h1
+      exact hb h1.symm
+    · -- (2) r < m and b'_{r+1} = 0
+      intro hb
+      have hk1 : ∀ i : Fin r, F ⟨i, lt_of_lt_of_le i.isLt hr⟩ (Fin.castSucc (k i)) ≠ 0 :=
+        fun i => pivot_pos F ⟨i, lt_of_lt_of_le i.isLt hr⟩ (Fin.castSucc (k i)) (hpiv i)
+      have hprev : ∀ (i : Fin r) (j : Fin n), (j:ℕ) < (k i : ℕ) →
+          F ⟨i, lt_of_lt_of_le i.isLt hr⟩ (Fin.castSucc j) = 0 := by
+        intro i j hj
+        by_contra hcontra
+        have h0 : pivot F ⟨i, lt_of_lt_of_le i.isLt hr⟩ ≤ ((j : Fin n) : WithTop ℕ) := by
+          have hp : ∃ c : Fin (n+1), F ⟨i, lt_of_lt_of_le i.isLt hr⟩ c ≠ 0 := ⟨Fin.castSucc j, hcontra⟩
+          rw [pivot, dif_pos hp]
+          have hmem : Fin.castSucc j ∈ Finset.univ.filter
+              (fun c : Fin (n+1) => F ⟨i, lt_of_lt_of_le i.isLt hr⟩ c ≠ 0) :=
+            Finset.mem_filter.mpr ⟨Finset.mem_univ _, hcontra⟩
+          exact WithTop.coe_le_coe.mpr (Finset.min'_le _ _ hmem)
+        rw [hpiv i] at h0
+        exact absurd (WithTop.coe_le_coe.mp h0) (not_le.mpr hj)
+      obtain ⟨X, hXs, hX⟩ := forward_subst hr F k hk hprev hk1
+      have hX' : ∀ i : Fin r, ∑ j : Fin n, F ⟨i, lt_of_lt_of_le i.isLt hr⟩ (Fin.castSucc j) * X j 0 =
+          F ⟨i, lt_of_lt_of_le i.isLt hr⟩ (Fin.last n) := hX
+      obtain ⟨rt, hrt, h1, h2, h3⟩ := hF
+      have hrowr : ∀ j, F ⟨r, hr'⟩ j = 0 := by
+        intro j
+        rcases Fin.eq_castSucc_or_eq_last j with ⟨j', rfl⟩ | rfl
+        · exact hzero r (le_refl _) hr' j'
+        · exact hb
+      have hpivr_top : pivot F ⟨r, hr'⟩ = ⊤ :=
+        (pivot_eq_top_iff F _).mpr hrowr
+      have hrt_le : rt ≤ r := by
+        by_contra hlt
+        have hlt' : r < rt := not_le.mp hlt
+        have hcontra := h1 r hlt'
+        rw [hpivr_top] at hcontra
+        exact absurd hcontra (lt_irrefl _)
+      have hrowzero : ∀ (i : ℕ) (hi : r ≤ i) (hm : i < m) (j : Fin (n+1)), F ⟨i, hm⟩ j = 0 := by
+        intro i hi hm j
+        have htop := h3 i (le_trans hrt_le hi) hm
+        exact (pivot_eq_top_iff F _).mp htop j
+      have hXsol : F.submatrix id Fin.castSucc * X =
+          F.submatrix id (fun _ : Fin 1 => Fin.last n) := by
+        ext i jj
+        fin_cases jj
+        by_cases hi : (i:ℕ) < r
+        · have hxi := hX' ⟨i, hi⟩
+          simpa [Matrix.mul_apply, Matrix.submatrix_apply] using hxi
+        · have h1' : ∑ j, F i (Fin.castSucc j) * X j 0 = 0 := by
+            rw [Finset.sum_eq_zero]
+            intro j _
+            rw [hrowzero i (by omega) i.isLt (Fin.castSucc j), zero_mul]
+          have h2' : F i (Fin.last n) = 0 := hrowzero i (by omega) i.isLt (Fin.last n)
+          show ∑ j, F i j.castSucc * X j 0 = F i (Fin.last n)
+          rw [h1', h2']
+      refine ⟨⟨X, hXsol⟩, ?_, ?_⟩
+      · intro hrn Y Z hY hZ
+        have hdiff : F.submatrix id Fin.castSucc * (Y - Z) = 0 := by
+          rw [Matrix.mul_sub, hY, hZ, sub_self]
+        have hYZ : Y - Z = 0 := uniq_sol hr F k hk (k_surjective hrn k hk) hprev hk1 _ hdiff
+        rw [sub_eq_zero] at hYZ
+        exact hYZ
+      · intro hrn
+        obtain ⟨s, hs⟩ := exists_nonpivot_col hrn k hk
+        obtain ⟨z, hz⟩ := kernel_vec hr F k hk hprev hk1 s hs
+        let v : Matrix (Fin n) (Fin 1) ℚ := fun j _ =>
+          if j = s then 1 else ∑ i : Fin r, if k i = j then z i else 0
+        have hv0 : v ≠ 0 := by
+          intro hc
+          have := congrFun (congrFun hc s) ⟨0, by omega⟩
+          simp [v] at this
+        have hvker : F.submatrix id Fin.castSucc * v = 0 := by
+          ext i jj
+          fin_cases jj
+          rw [Matrix.zero_apply]
+          show ∑ j, F i (Fin.castSucc j) * v j 0 = 0
+          by_cases hi : (i:ℕ) < r
+          · have hvs : v s 0 = 1 := by simp [v]
+            have hvk : ∀ i' : Fin r, v (k i') 0 = z i' := by
+              intro i'
+              have hnks : k i' ≠ s := hs i'
+              have hsum : (∑ a : Fin r, if k a = k i' then z a else 0) = z i' := by
+                rw [Finset.sum_eq_single i']
+                · rw [if_pos rfl]
+                · intro b _ hb
+                  rw [if_neg (fun hc => hb (hk.injective hc))]
+                · intro hc
+                  exact absurd (Finset.mem_univ i') hc
+              simp only [v, if_neg hnks, hsum]
+            have hother : ∀ j : Fin n, j ≠ s → (∀ i' : Fin r, k i' ≠ j) → v j 0 = 0 := by
+              intro j hjs hjk
+              simp only [v]
+              rw [if_neg hjs]
+              apply Finset.sum_eq_zero
+              intro a _
+              rw [if_neg]
+              intro hc
+              exact hjk a hc
+            have hsum_split : ∑ j, F i (Fin.castSucc j) * v j 0 =
+                F i (Fin.castSucc s) * v s 0 +
+                  ∑ i' : Fin r, F i (Fin.castSucc (k i')) * v (k i') 0 := by
+              rw [← Finset.add_sum_erase _ _ (Finset.mem_univ s)]
+              congr 1
+              have h1 : ∑ j ∈ Finset.univ.erase s, F i (Fin.castSucc j) * v j 0 =
+                  ∑ j ∈ Finset.univ.image k, F i (Fin.castSucc j) * v j 0 := by
+                symm
+                apply Finset.sum_subset
+                · intro x hx
+                  obtain ⟨a, _, rfl⟩ := Finset.mem_image.mp hx
+                  exact Finset.mem_erase.mpr ⟨hs a, Finset.mem_univ _⟩
+                · intro x hx hx'
+                  have hx'' : x ≠ s ∧ ∀ a : Fin r, k a ≠ x := by
+                    rw [Finset.mem_erase] at hx
+                    exact ⟨hx.1, fun a ha => hx' (ha ▸ Finset.mem_image.mpr ⟨a, Finset.mem_univ _, rfl⟩)⟩
+                  rw [hother x hx''.1 hx''.2, mul_zero]
+              rw [h1, Finset.sum_image (fun a _ b _ hab => hk.injective hab)]
+            rw [hsum_split, hvs, mul_one, ← Finset.sum_congr rfl (fun i' _ => by rw [hvk i'])]
+            exact hz ⟨i, hi⟩
+          · rw [Finset.sum_eq_zero]
+            intro j _
+            rw [hzero i (by omega) i.isLt j, zero_mul]
+        refine ⟨X, X + v, ?_, hXsol, ?_⟩
+        · intro hc
+          apply hv0
+          have := congrArg (fun M => M - X) hc
+          simpa using this.symm
+        · rw [Matrix.mul_add, hXsol, hvker, add_zero]
+  · intro hrm
+    subst hrm
+    have hk1 : ∀ i : Fin r, F ⟨i, i.isLt⟩ (Fin.castSucc (k i)) ≠ 0 :=
+      fun i => pivot_pos F i (Fin.castSucc (k i)) (hpiv i)
     have hprev : ∀ (i : Fin r) (j : Fin n), (j:ℕ) < (k i : ℕ) →
-        F ⟨i, lt_trans i.isLt hr⟩ (Fin.castSucc j) = 0 := by
+        F ⟨i, i.isLt⟩ (Fin.castSucc j) = 0 := by
       intro i j hj
       by_contra hcontra
-      have h0 : pivot F ⟨i, lt_trans i.isLt hr⟩ ≤ ((j : Fin n) : WithTop ℕ) := by
-        have hp : ∃ c : Fin (n+1), F ⟨i, lt_trans i.isLt hr⟩ c ≠ 0 := ⟨Fin.castSucc j, hcontra⟩
+      have h0 : pivot F i ≤ ((j : Fin n) : WithTop ℕ) := by
+        have hp : ∃ c : Fin (n+1), F i c ≠ 0 := ⟨Fin.castSucc j, hcontra⟩
         rw [pivot, dif_pos hp]
         have hmem : Fin.castSucc j ∈ Finset.univ.filter
-            (fun c : Fin (n+1) => F ⟨i, lt_trans i.isLt hr⟩ c ≠ 0) :=
+            (fun c : Fin (n+1) => F i c ≠ 0) :=
           Finset.mem_filter.mpr ⟨Finset.mem_univ _, hcontra⟩
         exact WithTop.coe_le_coe.mpr (Finset.min'_le _ _ hmem)
       rw [hpiv i] at h0
       exact absurd (WithTop.coe_le_coe.mp h0) (not_le.mpr hj)
-    obtain ⟨X, hXs, hX⟩ := forward_subst hr F k hk hprev hk1
-    have hX' : ∀ i : Fin r, ∑ j : Fin n, F ⟨i, lt_trans i.isLt hr⟩ (Fin.castSucc j) * X j 0 =
-        F ⟨i, lt_trans i.isLt hr⟩ (Fin.last n) := hX
-    obtain ⟨rt, hrt, h1, h2, h3⟩ := hF
-    have hrowr : ∀ j, F ⟨r, hr⟩ j = 0 := by
-      intro j
-      rcases Fin.eq_castSucc_or_eq_last j with ⟨j', rfl⟩ | rfl
-      · exact hzero r (le_refl _) hr j'
-      · exact hb
-    have hpivr_top : pivot F ⟨r, hr⟩ = ⊤ := (pivot_eq_top_iff F _).mpr hrowr
-    have hrt_le : rt ≤ r := by
-      by_contra hlt
-      have hlt' : r < rt := not_le.mp hlt
-      have hcontra := h1 r hlt'
-      rw [hpivr_top] at hcontra
-      exact absurd hcontra (lt_irrefl _)
-    have hrowzero : ∀ (i : ℕ) (hi : r ≤ i) (hm : i < m) (j : Fin (n+1)), F ⟨i, hm⟩ j = 0 := by
-      intro i hi hm j
-      have htop := h3 i (le_trans hrt_le hi) hm
-      exact (pivot_eq_top_iff F _).mp htop j
+    obtain ⟨X, hXs, hX⟩ := forward_subst (le_refl r) F k hk hprev hk1
+    have hX' : ∀ i : Fin r, ∑ j : Fin n, F ⟨i, i.isLt⟩ (Fin.castSucc j) * X j 0 =
+        F ⟨i, i.isLt⟩ (Fin.last n) := hX
     have hXsol : F.submatrix id Fin.castSucc * X =
         F.submatrix id (fun _ : Fin 1 => Fin.last n) := by
       ext i jj
       fin_cases jj
-      by_cases hi : (i:ℕ) < r
-      · have hxi := hX' ⟨i, hi⟩
-        simpa [Matrix.mul_apply, Matrix.submatrix_apply] using hxi
-      · have h1' : ∑ j, F i (Fin.castSucc j) * X j 0 = 0 := by
-          rw [Finset.sum_eq_zero]
-          intro j _
-          rw [hrowzero i (by omega) i.isLt (Fin.castSucc j), zero_mul]
-        have h2' : F i (Fin.last n) = 0 := hrowzero i (by omega) i.isLt (Fin.last n)
-        show ∑ j, F i j.castSucc * X j 0 = F i (Fin.last n)
-        rw [h1', h2']
+      simpa [Matrix.mul_apply, Matrix.submatrix_apply] using hX' i
     refine ⟨⟨X, hXsol⟩, ?_, ?_⟩
     · intro hrn Y Z hY hZ
       have hdiff : F.submatrix id Fin.castSucc * (Y - Z) = 0 := by
         rw [Matrix.mul_sub, hY, hZ, sub_self]
-      have hYZ : Y - Z = 0 := uniq_sol (Nat.le_of_lt hr) F k hk (k_surjective hrn k hk) hprev hk1 _ hdiff
+      have hYZ : Y - Z = 0 := uniq_sol (le_refl r) F k hk (k_surjective hrn k hk) hprev hk1 _ hdiff
       rw [sub_eq_zero] at hYZ
       exact hYZ
     · intro hrn
       obtain ⟨s, hs⟩ := exists_nonpivot_col hrn k hk
-      obtain ⟨z, hz⟩ := kernel_vec hr F k hk hprev hk1 s hs
+      obtain ⟨z, hz⟩ := kernel_vec (le_refl r) F k hk hprev hk1 s hs
       let v : Matrix (Fin n) (Fin 1) ℚ := fun j _ =>
         if j = s then 1 else ∑ i : Fin r, if k i = j then z i else 0
       have hv0 : v ≠ 0 := by
@@ -1745,58 +1841,53 @@ theorem solvability_of_ref_system (m n r : ℕ) (hr : r < m)
         fin_cases jj
         rw [Matrix.zero_apply]
         show ∑ j, F i (Fin.castSucc j) * v j 0 = 0
-        by_cases hi : (i:ℕ) < r
-        · have hvs : v s 0 = 1 := by simp [v]
-          have hvk : ∀ i' : Fin r, v (k i') 0 = z i' := by
-            intro i'
-            have hnks : k i' ≠ s := hs i'
-            have hsum : (∑ a : Fin r, if k a = k i' then z a else 0) = z i' := by
-              rw [Finset.sum_eq_single i']
-              · rw [if_pos rfl]
-              · intro b _ hb
-                rw [if_neg (fun hc => hb (hk.injective hc))]
-              · intro hc
-                exact absurd (Finset.mem_univ i') hc
-            simp only [v, if_neg hnks, hsum]
-          have hother : ∀ j : Fin n, j ≠ s → (∀ i' : Fin r, k i' ≠ j) → v j 0 = 0 := by
-            intro j hjs hjk
-            simp only [v]
-            rw [if_neg hjs]
-            apply Finset.sum_eq_zero
-            intro a _
-            rw [if_neg]
-            intro hc
-            exact hjk a hc
-          have hsum_split : ∑ j, F i (Fin.castSucc j) * v j 0 =
-              F i (Fin.castSucc s) * v s 0 +
-                ∑ i' : Fin r, F i (Fin.castSucc (k i')) * v (k i') 0 := by
-            rw [← Finset.add_sum_erase _ _ (Finset.mem_univ s)]
-            congr 1
-            have h1 : ∑ j ∈ Finset.univ.erase s, F i (Fin.castSucc j) * v j 0 =
-                ∑ j ∈ Finset.univ.image k, F i (Fin.castSucc j) * v j 0 := by
-              symm
-              apply Finset.sum_subset
-              · intro x hx
-                obtain ⟨a, _, rfl⟩ := Finset.mem_image.mp hx
-                exact Finset.mem_erase.mpr ⟨hs a, Finset.mem_univ _⟩
-              · intro x hx hx'
-                have hx'' : x ≠ s ∧ ∀ a : Fin r, k a ≠ x := by
-                  rw [Finset.mem_erase] at hx
-                  exact ⟨hx.1, fun a ha => hx' (ha ▸ Finset.mem_image.mpr ⟨a, Finset.mem_univ _, rfl⟩)⟩
-                rw [hother x hx''.1 hx''.2, mul_zero]
-            rw [h1, Finset.sum_image (fun a _ b _ hab => hk.injective hab)]
-          rw [hsum_split, hvs, mul_one, ← Finset.sum_congr rfl (fun i' _ => by rw [hvk i'])]
-          exact hz ⟨i, hi⟩
-        · rw [Finset.sum_eq_zero]
-          intro j _
-          rw [hzero i (by omega) i.isLt j, zero_mul]
+        have hvs : v s 0 = 1 := by simp [v]
+        have hvk : ∀ i' : Fin r, v (k i') 0 = z i' := by
+          intro i'
+          have hnks : k i' ≠ s := hs i'
+          have hsum : (∑ a : Fin r, if k a = k i' then z a else 0) = z i' := by
+            rw [Finset.sum_eq_single i']
+            · rw [if_pos rfl]
+            · intro b _ hb
+              rw [if_neg (fun hc => hb (hk.injective hc))]
+            · intro hc
+              exact absurd (Finset.mem_univ i') hc
+          simp only [v, if_neg hnks, hsum]
+        have hother : ∀ j : Fin n, j ≠ s → (∀ i' : Fin r, k i' ≠ j) → v j 0 = 0 := by
+          intro j hjs hjk
+          simp only [v]
+          rw [if_neg hjs]
+          apply Finset.sum_eq_zero
+          intro a _
+          rw [if_neg]
+          intro hc
+          exact hjk a hc
+        have hsum_split : ∑ j, F i (Fin.castSucc j) * v j 0 =
+            F i (Fin.castSucc s) * v s 0 +
+              ∑ i' : Fin r, F i (Fin.castSucc (k i')) * v (k i') 0 := by
+          rw [← Finset.add_sum_erase _ _ (Finset.mem_univ s)]
+          congr 1
+          have h1 : ∑ j ∈ Finset.univ.erase s, F i (Fin.castSucc j) * v j 0 =
+              ∑ j ∈ Finset.univ.image k, F i (Fin.castSucc j) * v j 0 := by
+            symm
+            apply Finset.sum_subset
+            · intro x hx
+              obtain ⟨a, _, rfl⟩ := Finset.mem_image.mp hx
+              exact Finset.mem_erase.mpr ⟨hs a, Finset.mem_univ _⟩
+            · intro x hx hx'
+              have hx'' : x ≠ s ∧ ∀ a : Fin r, k a ≠ x := by
+                rw [Finset.mem_erase] at hx
+                exact ⟨hx.1, fun a ha => hx' (ha ▸ Finset.mem_image.mpr ⟨a, Finset.mem_univ _, rfl⟩)⟩
+              rw [hother x hx''.1 hx''.2, mul_zero]
+          rw [h1, Finset.sum_image (fun a _ b _ hab => hk.injective hab)]
+        rw [hsum_split, hvs, mul_one, ← Finset.sum_congr rfl (fun i' _ => by rw [hvk i'])]
+        exact hz i
       refine ⟨X, X + v, ?_, hXsol, ?_⟩
       · intro hc
         apply hv0
         have := congrArg (fun M => M - X) hc
         simpa using this.symm
       · rw [Matrix.mul_add, hXsol, hvker, add_zero]
-
 /-- 18. Theorem: for a REF matrix `F` with `r` nonzero rows, `rank(F) = r`. -/
 theorem rank_of_ref (m n r : ℕ) (F : Matrix (Fin m) (Fin n) ℚ) (hr : r ≤ m)
     (hF : IsREF F)
@@ -2075,7 +2166,7 @@ private lemma A_mul_kernel19 {m n r : ℕ} (hr : r < m) (F : Matrix (Fin m) (Fin
     have h2 : ((Fin.castSucc j : Fin (n+1)) : WithTop ℕ) < pivot F ⟨i, lt_trans i.isLt hr⟩ := by
       rw [hpiv']; exact WithTop.coe_lt_coe.mpr h1
     exact eq_zero_of_lt_pivot F ⟨i, lt_trans i.isLt hr⟩ h2
-  obtain ⟨X, hXs, hX⟩ := forward_subst hr F k hk hprev hk1
+  obtain ⟨X, hXs, hX⟩ := forward_subst (Nat.le_of_lt hr) F k hk hprev hk1
   refine ⟨X, ?_⟩
   ext i jj
   fin_cases jj
@@ -2125,69 +2216,156 @@ private lemma rank_eq_of_ref_rows19 {m n r : ℕ} (G' : Matrix (Fin m) (Fin n) �
       simpa using this)
     hpivr
 
-private lemma rank_prefix_eq19 {m n r : ℕ} (G' : Matrix (Fin m) (Fin (n + 1)) ℚ)
-    (hr : r ≤ m) (hF : IsREF G')
-    (hpivn : ∀ i : ℕ, (hi : i < r) → pivot G' ⟨i, lt_of_lt_of_le hi hr⟩ < ((n : ℕ) : WithTop ℕ))
-    (hpivr : ∀ i : ℕ, r ≤ i → (hi : i < m) → pivot G' ⟨i, hi⟩ = ⊤) :
-    rank (G'.submatrix id Fin.castSucc) = r := by
-  have hREF' := isREF_sub_cast19 G' hF hr hpivr (fun i hi => hpivn i hi)
-  apply rank_eq_of_ref_rows19 (G' := G'.submatrix id Fin.castSucc) hr hREF'
-  · intro i hi
-    have hin := hpivn i hi
-    rw [pivot_sub_eq19 G' ⟨i, lt_of_lt_of_le hi hr⟩ hin]
-    exact lt_of_lt_of_le hin le_top
-  · intro i hi hm
-    have hrow : ∀ j, G' ⟨i, hm⟩ j = 0 :=
-      (pivot_eq_top_iff G' _).mp (hpivr i hi hm)
-    rw [pivot_eq_top_iff]
-    intro j
-    simpa [Matrix.submatrix_apply] using hrow (Fin.castSucc j)
 /-- 19. Theorem: with `G = [A, B]` reduced by row additions to REF `G'`, where `r` is the
-REF rank of `G'` (rows `r, …, m - 1` are zero) and the first `r` pivots lie in the first
-`n` (coefficient) columns: the matrix `A'` of the first `n` columns is REF and reachable
-from `A`; `rank(A) = rank(A')` and `rank(G) = rank(G')`;
+number of pivots of `G'` in the first `n` (coefficient) columns and `G'` has no further
+pivot in a coefficient column: the matrix `A'` of the first `n` columns is REF and
+reachable from `A`; `rank(A) = rank(A') = r` and `rank(G) = rank(G')`;
 `[G']_{r+1,n+1} ≠ 0` corresponds to `rank(G) > rank(A)`, and `[G']_{r+1,n+1} = 0` to
 `rank(G) = rank(A)`.
-The hypotheses `hpivn` and `hpivr` are necessary: without them the statement is false.
-For `A = [[1, 0], [0, 1]]`, `B = [[5], [7]]`, `G' = [A, B] = [[1, 0, 5], [0, 1, 7]]` and
-`r = 1`, `IsREF G'` holds and `pivot G' 0 = 0`, but `[G']_{2,3} = 7 ≠ 0` while
-`rank G' = 2 = rank A'`, so both equivalences fail. For `G' = [[1, 0, 2], [0, 0, 1], [0, 0, 0]]`,
-`r = 2` and `n = 2`, rows `2` onward are zero but `pivot G' 1 = 2 = n` is the `B` column, and
-again `[G']_{3,3} = 0` while `rank G' = 2 ≠ 1 = rank A'`. -/
+
+Encoding: `hpivn` places the first `r` pivots in coefficient columns, and `hrowr` says
+row `r` has no coefficient-column entries. Rows after `r` are zero automatically: a
+`G'` in REF with more than `r + 1` finite pivots would have its `(r + 2)`-th pivot beyond
+the coefficient columns, contradicting `hpivn` and `hrowr`. Row `r` itself may have a
+nonzero entry in the last (`B`) column -- that entry is exactly `[G']_{r+1,n+1}` -- so it
+is not forced to be zero. -/
 theorem rank_analysis_of_ref (m n r : ℕ) (hr : r < m) (A : Matrix (Fin m) (Fin n) ℚ)
     (B : Matrix (Fin m) (Fin 1) ℚ) (G' : Matrix (Fin m) (Fin (n + 1)) ℚ)
     (hG : RowAddReach (blockConcat A B) G') (hF : IsREF G')
     (hpiv : ∀ i : Fin r, pivot G' ⟨i, lt_trans i.isLt hr⟩ < ⊤)
     (hpivn : ∀ i : Fin r, pivot G' ⟨i, lt_trans i.isLt hr⟩ < ((n : ℕ) : WithTop ℕ))
-    (hpivr : ∀ i : ℕ, r ≤ i → (hi : i < m) → pivot G' ⟨i, hi⟩ = ⊤) :
+    (hrowr : ∀ j : Fin n, G' ⟨r, hr⟩ (Fin.castSucc j) = 0) :
     IsREF (G'.submatrix id Fin.castSucc) ∧
     RowAddReach A (G'.submatrix id Fin.castSucc) ∧
     rank A = rank (G'.submatrix id Fin.castSucc) ∧
     rank (blockConcat A B) = rank G' ∧
     (G' ⟨r, hr⟩ (Fin.last n) ≠ 0 ↔ rank G' > rank (G'.submatrix id Fin.castSucc)) ∧
     (G' ⟨r, hr⟩ (Fin.last n) = 0 ↔ rank G' = rank (G'.submatrix id Fin.castSucc)) := by
-  have hpivn' : ∀ i : ℕ, (hi : i < r) → pivot G' ⟨i, lt_of_lt_of_le hi (Nat.le_of_lt hr)⟩ <
-      ((n : ℕ) : WithTop ℕ) := fun i hi => hpivn ⟨i, hi⟩
-  have hREF' : IsREF (G'.submatrix id Fin.castSucc) :=
-    isREF_sub_cast19 G' hF (Nat.le_of_lt hr) hpivr hpivn'
+  have hF0 := hF
+  obtain ⟨rt, hrt, h1, h2, h3⟩ := hF
+  have hpivn' : ∀ i : ℕ, (hi : i < r) →
+      pivot G' ⟨i, lt_of_lt_of_le hi (Nat.le_of_lt hr)⟩ < ((n : ℕ) : WithTop ℕ) :=
+    fun i hi => hpivn ⟨i, hi⟩
+  have hpiv_le_last : ∀ (i : Fin m), pivot G' i < ⊤ → pivot G' i ≤ ((n : ℕ) : WithTop ℕ) := by
+    intro i h
+    rw [pivot_eq_coe_leadOf G' i h]
+    exact WithTop.coe_le_coe.mpr (Nat.lt_succ_iff.mp (leadOf _ _).isLt)
+  have hpiv_ge_r : ((n : ℕ) : WithTop ℕ) ≤ pivot G' ⟨r, hr⟩ := by
+    by_cases h : pivot G' ⟨r, hr⟩ = ⊤
+    · rw [h]; exact le_top
+    · have hlt : pivot G' ⟨r, hr⟩ < ⊤ := lt_top_iff_ne_top.mpr h
+      have hk' : pivot G' ⟨r, hr⟩ = ((leadOf (G' ⟨r, hr⟩)
+          (exists_ne_zero_of_pivot_lt G' ⟨r, hr⟩ hlt) : ℕ) : WithTop ℕ) :=
+        pivot_eq_coe_leadOf G' ⟨r, hr⟩ hlt
+      set kk := leadOf (G' ⟨r, hr⟩) (exists_ne_zero_of_pivot_lt G' ⟨r, hr⟩ hlt) with hkk
+      have hkpos : G' ⟨r, hr⟩ kk ≠ 0 := leadOf_mem _ _
+      have hkn : n ≤ (kk : ℕ) := by
+        by_contra hkn
+        rcases Fin.eq_castSucc_or_eq_last kk with ⟨j, hj⟩ | hlast
+        · rw [hj] at hkpos
+          exact hkpos (hrowr j)
+        · rw [hlast] at hkn
+          simp at hkn
+      rw [hk']
+      exact WithTop.coe_le_coe.mpr hkn
+  have hrt_ge : r ≤ rt := by
+    by_contra hcon
+    have hlt : rt < r := not_le.mp hcon
+    have hrtm : rt < m := lt_of_lt_of_le hlt (Nat.le_of_lt hr)
+    have hz : pivot G' ⟨rt, lt_of_lt_of_le hlt (Nat.le_of_lt hr)⟩ = ⊤ :=
+      h3 rt (le_refl _) hrtm
+    have hp := hpivn' rt hlt
+    rw [hz] at hp
+    exact absurd hp (not_lt.mpr le_top)
+  have hrt_le : rt ≤ r + 1 := by
+    by_contra hcon
+    have hlt : r + 1 < rt := by omega
+    have hlt' := h2 r hlt
+    have hle := hpiv_le_last ⟨r + 1, lt_of_lt_of_le hlt hrt⟩ (h1 (r + 1) hlt)
+    exact absurd hlt' (not_lt.mpr (le_trans hle hpiv_ge_r))
+  have hprefix_row : ∀ (i : ℕ) (hi : r ≤ i) (hm : i < m) (j : Fin n),
+      (G'.submatrix id Fin.castSucc) ⟨i, hm⟩ j = 0 := by
+    intro i hi hm j
+    by_cases hij : i = r
+    · subst hij
+      simpa [Matrix.submatrix_apply] using hrowr j
+    · have hri : r < i := by omega
+      have hpi_top : pivot G' ⟨i, hm⟩ = ⊤ := by
+        by_contra hne
+        have hlt : pivot G' ⟨i, hm⟩ < ⊤ := lt_top_iff_ne_top.mpr hne
+        have hirt : i < rt := by
+          by_contra hcon'
+          rw [h3 i (not_lt.mp hcon') hm] at hlt
+          exact absurd hlt (lt_irrefl _)
+        have hmono := pivot_lt_pivot_of_lt G' rt hrt h2 hri hirt
+        have hle := hpiv_le_last ⟨i, hm⟩ hlt
+        exact absurd hmono (not_lt.mpr (le_trans hle hpiv_ge_r))
+      have hrow : ∀ c, G' ⟨i, hm⟩ c = 0 := (pivot_eq_top_iff G' _).mp hpi_top
+      simpa [Matrix.submatrix_apply] using hrow (Fin.castSucc j)
+  have hREF' : IsREF (G'.submatrix id Fin.castSucc) := by
+    refine ⟨r, Nat.le_of_lt hr, ?_, ?_, ?_⟩
+    · intro i hi
+      have hin := hpivn' i hi
+      rw [pivot_sub_eq19 G' ⟨i, lt_of_lt_of_le hi (Nat.le_of_lt hr)⟩ hin]
+      exact lt_of_lt_of_le hin le_top
+    · intro i hi
+      have hin1 := hpivn' i (by omega)
+      have hin2 := hpivn' (i + 1) hi
+      rw [pivot_sub_eq19 G' ⟨i, by omega⟩ hin1, pivot_sub_eq19 G' ⟨i + 1, by omega⟩ hin2]
+      exact h2 i (lt_of_lt_of_le hi hrt_ge)
+    · intro i hi hm
+      rw [pivot_eq_top_iff]
+      exact hprefix_row i hi hm
   have hA' : RowAddReach A (G'.submatrix id Fin.castSucc) := rowAddReach_blockConcat19 hG
   have hrankA : rank A = rank (G'.submatrix id Fin.castSucc) := rowAddReach_rank_eq19 hA'
   have hrankG : rank (blockConcat A B) = rank G' := rowAddReach_rank_eq19 hG
-  have hrankG' : rank G' = r :=
-    rank_eq_of_ref_rows19 G' (Nat.le_of_lt hr) hF
-      (fun i hi => hpiv ⟨i, hi⟩)
-      hpivr
-  have hrankA' : rank (G'.submatrix id Fin.castSucc) = r :=
-    rank_prefix_eq19 G' (Nat.le_of_lt hr) hF hpivn' hpivr
-  have hlast : G' ⟨r, hr⟩ (Fin.last n) = 0 :=
-    (pivot_eq_top_iff G' _).mp (hpivr r (le_refl _) hr) (Fin.last n)
-  refine ⟨hREF', hA', hrankA, hrankG, ?_, ?_⟩
-  · rw [hlast]
+  have hrankA' : rank (G'.submatrix id Fin.castSucc) = r := by
+    apply rank_eq_of_ref_rows19 _ (Nat.le_of_lt hr) hREF'
+    · intro i hi
+      have hin := hpivn' i hi
+      rw [pivot_sub_eq19 G' ⟨i, lt_of_lt_of_le hi (Nat.le_of_lt hr)⟩ hin]
+      exact lt_of_lt_of_le hin le_top
+    · intro i hi hm
+      rw [pivot_eq_top_iff]
+      exact hprefix_row i hi hm
+  have hrankG' : rank G' = rt := rank_of_ref m (n + 1) rt G' hrt hF0 h1 h2 h3
+  have hrt_cases : rt = r ∨ rt = r + 1 := by omega
+  have hb_iff : G' ⟨r, hr⟩ (Fin.last n) ≠ 0 ↔ rt = r + 1 := by
     constructor
-    · intro h; exact absurd rfl h
-    · intro h; exact absurd h (by rw [hrankG', hrankA']; exact lt_irrefl r)
-  · rw [hlast, hrankG', hrankA']
-    exact iff_of_true rfl rfl
+    · intro hb
+      have hpivlt : pivot G' ⟨r, hr⟩ < ⊤ := by
+        have hp : ∃ c, G' ⟨r, hr⟩ c ≠ 0 := ⟨Fin.last n, hb⟩
+        rw [pivot, dif_pos hp]
+        exact WithTop.coe_lt_top _
+      by_contra hne
+      have hle : rt ≤ r := by omega
+      rw [h3 r hle hr] at hpivlt
+      exact absurd hpivlt (lt_irrefl _)
+    · intro hrt'
+      have hpivlt : pivot G' ⟨r, hr⟩ < ⊤ := h1 r (by omega)
+      have hex : ∃ c, G' ⟨r, hr⟩ c ≠ 0 := by
+        by_contra hcon
+        push_neg at hcon
+        rw [(pivot_eq_top_iff G' _).mpr hcon] at hpivlt
+        exact absurd hpivlt (lt_irrefl _)
+      obtain ⟨c, hc⟩ := hex
+      rcases Fin.eq_castSucc_or_eq_last c with ⟨j, rfl⟩ | rfl
+      · exact absurd (hrowr j) hc
+      · exact hc
+  have h0iff : G' ⟨r, hr⟩ (Fin.last n) = 0 ↔ rt = r := by
+    constructor
+    · intro hb
+      by_contra hne
+      have h1 : rt = r + 1 := by omega
+      exact (hb_iff.mpr h1) (by simpa using hb)
+    · intro h
+      by_contra hne
+      have : rt = r + 1 := hb_iff.mp hne
+      omega
+  refine ⟨hREF', hA', hrankA, hrankG, ?_, ?_⟩
+  · rw [hrankG', hrankA', hb_iff]
+    omega
+  · rw [hrankG', hrankA', h0iff]
 
 private lemma col_bc_left20 {m n : ℕ} (A : Matrix (Fin m) (Fin n) ℚ) (B : Matrix (Fin m) (Fin 1) ℚ)
     (j : Fin n) : (blockConcat A B).col j.castSucc = A.col j := by
@@ -3593,12 +3771,11 @@ private lemma sref_rows_proportional {m n : ℕ} (A B : Matrix (Fin m) (Fin n) �
 /-- 29. Theorem: for SREF `B`, `C` related both ways by `P`, `Q` (`B = PC`, `C = QB`),
 the pivots agree and corresponding rows are proportional.
 
-Correction (original statement `B = C` was false): SREF entries are *not* normalized to
-`1`, so only proportionality holds, not equality -- e.g. `!![2, 0; 0, 1]` and
-`!![1, 0; 0, 2]` are both SREF with the same row space, yet are unequal. `A = B` holds
-for RREF (see `rref_unique_of_mul`). The only proportional-rows form is stated below;
-the earlier `r = r'`-indexed version was also false unless `r`, `r'` are exactly the
-numbers of nonzero rows. -/
+Note on the encoding: SREF entries are *not* normalized to `1`, so only
+proportionality of corresponding rows holds, not equality -- e.g. `!![2, 0; 0, 1]` and
+`!![1, 0; 0, 2]` are both SREF with the same row space, yet are unequal. The stronger
+`B = C` holds for RREF (see `rref_unique_of_mul`). The `r = r'`-indexed form is also not
+valid unless `r`, `r'` are exactly the numbers of nonzero rows. -/
 theorem sref_unique (m n : ℕ) (B C : Matrix (Fin m) (Fin n) ℚ)
     (P Q : Matrix (Fin m) (Fin m) ℚ)
     (hB : IsSREF B) (hC : IsSREF C) (hP : B = P * C) (hQ : C = Q * B) :
@@ -4094,7 +4271,11 @@ private lemma span_col_bc_gen {m n t : ℕ} (A : Matrix (Fin m) (Fin n) ℚ)
 /-- 2. Theorem: for `m × n` `A` and `m × t` `B`, with `G = [A, B]` and `A` having an
 `r`-order nonzero-determinant submatrix but none of order `r + 1`: if `AC = B` then `G`
 has no such `(r + 1)`-order submatrix; conversely if `G` has none then some `C` has
-`AC = B`, non-uniquely when `r < n` and uniquely when `r = n`. (Requires `t > 0`.) -/
+`AC = B`, non-uniquely when `r < n` and uniquely when `r = n`.
+
+Encoding restriction: `t > 0` is assumed because the statement is phrased for a
+nonempty block `B` of `t` columns; the case `t = 0` (a single empty right-hand side,
+where `A * 0 = 0` is always solvable) is not covered here. -/
 theorem qualitative_theory_of_linear_system_general (m n t : ℕ) (A : Matrix (Fin m) (Fin n) ℚ)
     (B : Matrix (Fin m) (Fin t) ℚ) (r : ℕ) (hr : r ≤ min m n)
     (hrA : HasNonzeroMinor A r) (hrmax : ∀ r' : ℕ, r < r' → ¬ HasNonzeroMinor A r')
