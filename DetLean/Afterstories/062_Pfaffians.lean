@@ -9735,3 +9735,25 @@ lemma finrank_orthogonal_eq_two (B : LinearMap.BilinForm K V) (hnd : B.Nondegene
   omega
 
 end PfCanonInd
+
+namespace Det
+namespace PfCanonInd
+
+variable {K V : Type*} [Field K] [AddCommGroup V] [Module K V] [FiniteDimensional K V]
+
+/-- An element of a submodule of dimension `1` is a scalar multiple of any nonzero element. -/
+lemma exists_smul_of_finrank_one (W : Submodule K V) (hW : finrank K W = 1)
+    {u : W} (hu : u ≠ 0) (x : W) : ∃ c : K, c • u = x := by
+  have hspan : Submodule.span K {(u : V)} = W := by
+    have hle : Submodule.span K {(u : V)} ≤ W := Submodule.span_le.mpr (by
+      intro v hv
+      rw [Set.mem_singleton_iff] at hv
+      exact hv ▸ u.2)
+    have h1 : finrank K (Submodule.span K {(u : V)}) = 1 := by
+      rw [finrank_span_singleton (by simpa using hu)]
+    exact Submodule.eq_of_le_of_finrank_eq hle (by rw [h1, hW])
+  have hy : (x : V) ∈ Submodule.span K {(u : V)} := by rw [hspan]; exact x.2
+  obtain ⟨c, hc⟩ := Submodule.mem_span_singleton.mp hy
+  exact ⟨c, Subtype.ext hc⟩
+
+end PfCanonInd
