@@ -6638,3 +6638,35 @@ about the crossing/inversion sets that are not yet proved. -/
 end Item31
 end Pfsign
 end Det
+
+namespace Det
+namespace PfCanon2
+
+variable {n : ℕ}
+
+/-- The interleaving map `inl k ↦ 2k`, `inr k ↦ 2k+1` from a sum of two copies of
+`Fin m` to `Fin (m + m)`. -/
+def interleaveFun (m : ℕ) : Fin m ⊕ Fin m → Fin (m + m)
+  | Sum.inl a => ⟨2 * (a : ℕ), by omega⟩
+  | Sum.inr a => ⟨2 * (a : ℕ) + 1, by omega⟩
+
+lemma interleaveFun_injective (m : ℕ) : Function.Injective (interleaveFun m) := by
+  intro x y h
+  rcases x with a | a <;> rcases y with c | c
+  · have : 2 * (a : ℕ) = 2 * (c : ℕ) := congrArg Fin.val h
+    rw [show a = c from Fin.ext (by omega)]
+  · have : 2 * (a : ℕ) = 2 * (c : ℕ) + 1 := congrArg Fin.val h
+    omega
+  · have : 2 * (a : ℕ) + 1 = 2 * (c : ℕ) := congrArg Fin.val h
+    omega
+  · have : 2 * (a : ℕ) + 1 = 2 * (c : ℕ) + 1 := congrArg Fin.val h
+    rw [show a = c from Fin.ext (by omega)]
+
+/-- The interleaving equivalence. -/
+noncomputable def interleave (m : ℕ) : Fin m ⊕ Fin m ≃ Fin (m + m) :=
+  Equiv.ofBijective (interleaveFun m)
+    ((Fintype.bijective_iff_injective_and_card _).mpr ⟨interleaveFun_injective m, by simp⟩)
+
+lemma interleave_apply (m : ℕ) (x : Fin m ⊕ Fin m) : interleave m x = interleaveFun m x := rfl
+
+end PfCanon2
