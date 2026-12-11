@@ -2326,13 +2326,6 @@ private lemma multilinear_pfPerm (n : ℕ) (A B C : Matrix (Fin n) (Fin n) ℤ) 
 
 
 
-/-- 26. Example: for `S(A) = [[0, A], [-Aᵀ, 0]]` (`A` `m`-square), induction on
-`m` gives `pf(S(A)) = (-1)^{m(m-1)/2} det(A)`, and `det(S(A)) = (pf(S(A)))^2`. -/
-theorem pfaffian_symplecticEmbedding (m : ℕ) (A : Matrix (Fin m) (Fin m) ℤ) :
-    pfaffian (m + m) (symplecticEmbedding A) = (-1 : ℤ) ^ (m * (m - 1) / 2) * det m A ∧
-      det (m + m) (symplecticEmbedding A) = (pfaffian (m + m) (symplecticEmbedding A)) ^ 2 := by
-  sorry
-
 /-- 27. Theorem: (1) `pf [[A, 0], [0, D]] = pf(A) pf(D)` for antisymmetric `A`,
 `D`; (2) `pf [[0, A], [-Aᵀ, 0]] = (-1)^{m(m-1)/2} det(A)`, in particular
 `pf(K_m) = (-1)^{m(m-1)/2}`; (3) the pfaffian of the `b_i`-block matrix is
@@ -5954,3 +5947,20 @@ theorem pf_symplecticEmbedding (m : ℕ) (A : Matrix (Fin m) (Fin m) ℤ) :
       rw [← Finset.mul_sum]
       rw [← detRec_row0' M A]
       rfl
+
+/-- 26. Example: for `S(A) = [[0, A], [-Aᵀ, 0]]` (`A` `m`-square), induction on
+`m` gives `pf(S(A)) = (-1)^{m(m-1)/2} det(A)`, and `det(S(A)) = (pf(S(A)))^2`. -/
+theorem pfaffian_symplecticEmbedding (m : ℕ) (A : Matrix (Fin m) (Fin m) ℤ) :
+    pfaffian (m + m) (symplecticEmbedding A) = (-1 : ℤ) ^ (m * (m - 1) / 2) * det m A ∧
+      det (m + m) (symplecticEmbedding A) = (pfaffian (m + m) (symplecticEmbedding A)) ^ 2 := by
+  have h1 : pfaffian (m + m) (symplecticEmbedding A) = (-1 : ℤ) ^ (m * (m - 1) / 2) * det m A :=
+    Det.Pfsign.pf_symplecticEmbedding m A
+  have h2 : Det.det (m + m) (symplecticEmbedding A) = Det.det m A * Det.det m A :=
+    Det.Pfsign.det_symplecticEmbedding A
+  refine ⟨h1, ?_⟩
+  show Det.det (m + m) (symplecticEmbedding A) = (pfaffian (m + m) (symplecticEmbedding A)) ^ 2
+  rw [h2, h1]
+  have hs : ((-1 : ℤ) ^ (m * (m - 1) / 2)) ^ 2 = 1 := by
+    rw [← pow_mul]
+    exact Even.neg_one_pow ⟨_, by ring⟩
+  rw [mul_pow, hs, one_mul, pow_two]
