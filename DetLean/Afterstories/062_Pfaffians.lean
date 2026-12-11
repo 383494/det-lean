@@ -7589,3 +7589,43 @@ lemma complEmb_strictMono {n : ℕ} (p q : Fin n) (hpq : p ≠ q) :
   (Finset.orderEmbOfFin (Finset.univ \ {p, q}) _).strictMono
 
 end PfCanonInd
+
+namespace Det
+namespace PfCanonInd
+
+variable {n : ℕ}
+
+/-- Splitting a matrix along the sum decomposition: the two diagonal blocks and
+the cross blocks. -/
+lemma submatrix_sum_split (M : Matrix (Fin (2 + n)) (Fin (2 + n)) ℤ) :
+    M = Matrix.reindex (m := Fin 2 ⊕ Fin n) (n := Fin 2 ⊕ Fin n) (finSumFinEquiv (m := 2) (n := n)) (finSumFinEquiv (m := 2) (n := n))
+      (Matrix.fromBlocks
+        (M.submatrix (fun a : Fin 2 => (finSumFinEquiv (m := 2) (n := n)) ((Sum.inl a : Fin 2 ⊕ Fin n)))
+          (fun a : Fin 2 => (finSumFinEquiv (m := 2) (n := n)) ((Sum.inl a : Fin 2 ⊕ Fin n))))
+        (M.submatrix (fun a : Fin 2 => (finSumFinEquiv (m := 2) (n := n)) ((Sum.inl a : Fin 2 ⊕ Fin n)))
+          (fun a : Fin n => (finSumFinEquiv (m := 2) (n := n)) ((Sum.inr a : Fin 2 ⊕ Fin n))))
+        (M.submatrix (fun a : Fin n => (finSumFinEquiv (m := 2) (n := n)) ((Sum.inr a : Fin 2 ⊕ Fin n)))
+          (fun a : Fin 2 => (finSumFinEquiv (m := 2) (n := n)) ((Sum.inl a : Fin 2 ⊕ Fin n))))
+        (M.submatrix (fun a : Fin n => (finSumFinEquiv (m := 2) (n := n)) ((Sum.inr a : Fin 2 ⊕ Fin n)))
+          (fun a : Fin n => (finSumFinEquiv (m := 2) (n := n)) ((Sum.inr a : Fin 2 ⊕ Fin n))))) := by
+  rw [Matrix.reindex_apply]
+  ext i j
+  rcases hx : finSumFinEquiv.symm i with a | a <;> rcases hy : finSumFinEquiv.symm j with c | c
+  · rw [Matrix.submatrix_apply, hx, hy, Matrix.fromBlocks_apply₁₁]
+    congr 2
+    · exact (Eq.trans (congrArg _ hx.symm) (Equiv.apply_symm_apply finSumFinEquiv _)).symm
+    · exact (Eq.trans (congrArg _ hy.symm) (Equiv.apply_symm_apply finSumFinEquiv _)).symm
+  · rw [Matrix.submatrix_apply, hx, hy, Matrix.fromBlocks_apply₁₂]
+    congr 2
+    · exact (Eq.trans (congrArg _ hx.symm) (Equiv.apply_symm_apply finSumFinEquiv _)).symm
+    · exact (Eq.trans (congrArg _ hy.symm) (Equiv.apply_symm_apply finSumFinEquiv _)).symm
+  · rw [Matrix.submatrix_apply, hx, hy, Matrix.fromBlocks_apply₂₁]
+    congr 2
+    · exact (Eq.trans (congrArg _ hx.symm) (Equiv.apply_symm_apply finSumFinEquiv _)).symm
+    · exact (Eq.trans (congrArg _ hy.symm) (Equiv.apply_symm_apply finSumFinEquiv _)).symm
+  · rw [Matrix.submatrix_apply, hx, hy, Matrix.fromBlocks_apply₂₂]
+    congr 2
+    · exact (Eq.trans (congrArg _ hx.symm) (Equiv.apply_symm_apply finSumFinEquiv _)).symm
+    · exact (Eq.trans (congrArg _ hy.symm) (Equiv.apply_symm_apply finSumFinEquiv _)).symm
+
+end PfCanonInd
