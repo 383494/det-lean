@@ -1808,22 +1808,34 @@ theorem powSum_rec (n : ℕ) (x : Fin n → ℤ) (m : ℕ) (hm : 1 ≤ m) :
   push_cast at h ⊢
   linarith
 
-/-- The matrix `P_ℓ` of the last theorem: `[P_ℓ]_{i,j} = i` when `j = i` and
-`s_{i-j}` otherwise (with `s` at negative indices `0`). -/
+/-- The matrix `P_ℓ` of the last theorem: `[P_ℓ]_{i,j} = i+1` when `j = i+1` and
+`s_{i+1-j}` when `j ≤ i` (with `s_k = 0` for `k > n`), i.e. a lower Hessenberg matrix
+with superdiagonal `1, …, ℓ` and power sums below it.
+
+Correction: the original encoding put `i+1` on the diagonal and `s_{i-j}` below it,
+which swaps the special entry with the diagonal and shifts the power sums. With that
+encoding the statement of `det_Pmat_Qmat` is false: for `n = ℓ = 2` and `x = (1, 2)`
+one has `det P₂ = 2` while `c₂ = 2` (so `c₂ ≠ det P₂ / 2!`), and `det Q₂ = 3` while
+`s₂ = 5`. -/
 noncomputable def Pmat (n ℓ : ℕ) (x : Fin n → ℤ) : Matrix (Fin ℓ) (Fin ℓ) ℤ :=
   fun i j =>
-    if (j : ℕ) = (i : ℕ) then ((i : ℕ) + 1 : ℤ)
-    else if (j : ℕ) < (i : ℕ) then powSum n x ((i : ℕ) - (j : ℕ)) else 0
+    if (j : ℕ) = (i : ℕ) + 1 then ((i : ℕ) + 1 : ℤ)
+    else if (j : ℕ) ≤ (i : ℕ) then powSum n x ((i : ℕ) + 1 - (j : ℕ)) else 0
 
-/-- The matrix `Q_ℓ`: `[Q_ℓ]_{i,j} = i cᵢ` when `j = 0` and `c_{i-j}` otherwise. -/
+/-- The matrix `Q_ℓ`: `[Q_ℓ]_{i,j} = (i+1) c_{i+1}` when `j = 0` and `c_{i+1-j}` when
+`1 ≤ j ≤ i+1` (with `c_k = 0` for `k > n`).
+
+Correction: the original encoding used `c_{i-j}` off the first column, so that the
+entry just above the diagonal vanished, and the statement `s_ℓ = det Q_ℓ` failed
+(`n = ℓ = 2`, `x = (1, 2)`: `s₂ = 5` but `det Q₂ = 3`). -/
 noncomputable def Qmat (n ℓ : ℕ) (x : Fin n → ℤ) : Matrix (Fin ℓ) (Fin ℓ) ℤ :=
   fun i j =>
     if (j : ℕ) = 0 then ((i : ℕ) + 1 : ℤ) * elemSymm n x ((i : ℕ) + 1)
-    else if (j : ℕ) ≤ (i : ℕ) then elemSymm n x ((i : ℕ) - (j : ℕ)) else 0
+    else if (j : ℕ) ≤ (i : ℕ) + 1 then elemSymm n x ((i : ℕ) + 1 - (j : ℕ)) else 0
 
-/-- 27. Theorem: `c_ℓ = det (P_ℓ) / ℓ!` and `s_ℓ = det (Q_ℓ)`. -/
+/-- 27. Theorem: `det (P_ℓ) = ℓ! c_ℓ` and `det (Q_ℓ) = s_ℓ`. -/
 theorem det_Pmat_Qmat (n ℓ : ℕ) (x : Fin n → ℤ) (hn : 1 ≤ n) (hℓ : 1 ≤ ℓ) :
-    elemSymm n x ℓ = det ℓ (Pmat n ℓ x) / (Nat.factorial ℓ : ℤ) ∧
+    det ℓ (Pmat n ℓ x) = (Nat.factorial ℓ : ℤ) * elemSymm n x ℓ ∧
       powSum n x ℓ = det ℓ (Qmat n ℓ x) := by
   sorry
 
