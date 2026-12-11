@@ -6382,3 +6382,31 @@ lemma reindex_symm_fromBlocks (A₁₁ : Matrix (Fin 1) (Fin 1) ℤ) (A₁₂ : 
   rw [Matrix.submatrix_id_id]
 
 end PfCanon2
+
+namespace Det
+namespace PfCanon2
+
+variable {n : ℕ}
+
+/-- `canonicalEntry` is the zero matrix when the block index exceeds the size. -/
+lemma canonicalEntry_eq_zero_of (b : ℕ → ℤ) (i j : Fin n)
+    (h : ((i : ℕ) / 2 ≠ (j : ℕ) / 2) ∨ (i ≠ j ∧ (i : ℕ) / 2 ≠ (j : ℕ) / 2)) :
+    canonicalEntry n b i j = 0 := by
+  unfold canonicalEntry
+  rcases eq_or_ne i j with rfl | hij
+  · rw [if_pos rfl]
+  · rw [if_neg hij]
+    rcases h with h | ⟨_, h⟩
+    · rw [if_neg h]
+    · rw [if_neg h]
+
+/-- Two indices in the same block with the lower one odd and the upper one even cannot
+happen. -/
+lemma same_block_parity (i j : Fin n) (hij : i < j) (h : (i : ℕ) / 2 = (j : ℕ) / 2) :
+    (i : ℕ) % 2 = 0 ∧ (j : ℕ) % 2 = 1 := by
+  have hi := i.isLt
+  have hj := j.isLt
+  have hlt : (i : ℕ) < (j : ℕ) := hij
+  omega
+
+end PfCanon2
