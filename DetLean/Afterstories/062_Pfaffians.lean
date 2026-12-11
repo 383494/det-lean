@@ -7757,3 +7757,108 @@ lemma canonicalEntry_shift2 (d : ℕ → ℤ) (a c : Fin n) :
     · rw [if_neg (by omega), if_neg h]
 
 end PfCanonInd
+
+namespace Det
+namespace PfCanonInd
+
+variable {n : ℕ}
+
+lemma canonicalEntry_shift2 (d : ℕ → ℤ) (a c : Fin n) :
+    canonicalEntry (2 + n) (fun k => if k = 0 then (0 : ℤ) else d (k - 1))
+      (⟨2 + (a : ℕ), by omega⟩ : Fin (2 + n))
+      (⟨2 + (c : ℕ), by omega⟩ : Fin (2 + n)) = canonicalEntry n d a c := by
+  unfold canonicalEntry
+  have hdiv : ∀ x : ℕ, (2 + x) / 2 = x / 2 + 1 := fun x => by omega
+  have hmod : ∀ x : ℕ, (2 + x) % 2 = x % 2 := fun x => by omega
+  have hb : ∀ k : ℕ, (fun k => if k = 0 then (0 : ℤ) else d (k - 1)) (k + 1) = d k := by
+    intro k
+    show (if k + 1 = 0 then (0 : ℤ) else d (k + 1 - 1)) = d k
+    rw [if_neg (by omega)]
+    congr 1
+  rw [hdiv, hdiv, hmod]
+  by_cases hac : a = c
+  · rw [if_pos (by
+      have : (a : ℕ) = (c : ℕ) := congrArg Fin.val hac
+      exact Fin.ext (by simp [this])), if_pos hac]
+  · rw [if_neg (by
+      intro h
+      exact hac (Fin.ext (by have := congrArg Fin.val h; simp at this; omega))), if_neg hac]
+    by_cases h : (a : ℕ) / 2 = (c : ℕ) / 2
+    · rw [if_pos (by omega : (a : ℕ) / 2 + 1 = (c : ℕ) / 2 + 1), if_pos h]
+      by_cases ha2 : (a : ℕ) % 2 = 0
+      · rw [if_pos ha2, if_pos ha2]
+        exact hb ((a : ℕ) / 2)
+      · rw [if_neg ha2, if_neg ha2]
+        exact congrArg Neg.neg (hb ((a : ℕ) / 2))
+    · rw [if_neg (by omega), if_neg h]
+
+
+/-- The first block of the padded canonical form vanishes. -/
+lemma canonicalEntry_pad_first (d : ℕ → ℤ) (a c : Fin 2) :
+    (Matrix.reindex (m := Fin 2 ⊕ Fin n) (n := Fin 2 ⊕ Fin n)
+        (finSumFinEquiv (m := 2) (n := n)) (finSumFinEquiv (m := 2) (n := n))
+        (Matrix.fromBlocks (0 : Matrix (Fin 2) (Fin 2) ℤ) (0 : Matrix (Fin 2) (Fin n) ℤ)
+          (0 : Matrix (Fin n) (Fin 2) ℤ) (canonicalEntry n d)))
+      (finSumFinEquiv (Sum.inl a)) (finSumFinEquiv (Sum.inl c)) = 0 := by
+  rw [Matrix.reindex_apply, Matrix.submatrix_apply, Equiv.symm_apply_apply,
+    Equiv.symm_apply_apply, Matrix.fromBlocks_apply₁₁, Matrix.zero_apply]
+
+/-- The tail of the padded canonical form is the canonical form. -/
+lemma canonicalEntry_pad_tail (d : ℕ → ℤ) (a c : Fin n) :
+    (Matrix.reindex (m := Fin 2 ⊕ Fin n) (n := Fin 2 ⊕ Fin n)
+        (finSumFinEquiv (m := 2) (n := n)) (finSumFinEquiv (m := 2) (n := n))
+        (Matrix.fromBlocks (0 : Matrix (Fin 2) (Fin 2) ℤ) (0 : Matrix (Fin 2) (Fin n) ℤ)
+          (0 : Matrix (Fin n) (Fin 2) ℤ) (canonicalEntry n d)))
+      (finSumFinEquiv (Sum.inr a)) (finSumFinEquiv (Sum.inr c)) = canonicalEntry n d a c := by
+  rw [Matrix.reindex_apply, Matrix.submatrix_apply, Equiv.symm_apply_apply,
+    Equiv.symm_apply_apply, Matrix.fromBlocks_apply₂₂]
+
+/-- The mixed entries of the padded canonical form vanish. -/
+lemma canonicalEntry_pad_mixed₁₂ (d : ℕ → ℤ) (a : Fin 2) (c : Fin n) :
+    (Matrix.reindex (m := Fin 2 ⊕ Fin n) (n := Fin 2 ⊕ Fin n)
+        (finSumFinEquiv (m := 2) (n := n)) (finSumFinEquiv (m := 2) (n := n))
+        (Matrix.fromBlocks (0 : Matrix (Fin 2) (Fin 2) ℤ) (0 : Matrix (Fin 2) (Fin n) ℤ)
+          (0 : Matrix (Fin n) (Fin 2) ℤ) (canonicalEntry n d)))
+      (finSumFinEquiv (Sum.inl a)) (finSumFinEquiv (Sum.inr c)) = 0 := by
+  rw [Matrix.reindex_apply, Matrix.submatrix_apply, Equiv.symm_apply_apply,
+    Equiv.symm_apply_apply, Matrix.fromBlocks_apply₁₂, Matrix.zero_apply]
+
+/-- The mixed entries of the padded canonical form vanish. -/
+lemma canonicalEntry_pad_mixed₂₁ (d : ℕ → ℤ) (a : Fin n) (c : Fin 2) :
+    (Matrix.reindex (m := Fin 2 ⊕ Fin n) (n := Fin 2 ⊕ Fin n)
+        (finSumFinEquiv (m := 2) (n := n)) (finSumFinEquiv (m := 2) (n := n))
+        (Matrix.fromBlocks (0 : Matrix (Fin 2) (Fin 2) ℤ) (0 : Matrix (Fin 2) (Fin n) ℤ)
+          (0 : Matrix (Fin n) (Fin 2) ℤ) (canonicalEntry n d)))
+      (finSumFinEquiv (Sum.inr a)) (finSumFinEquiv (Sum.inl c)) = 0 := by
+  rw [Matrix.reindex_apply, Matrix.submatrix_apply, Equiv.symm_apply_apply,
+    Equiv.symm_apply_apply, Matrix.fromBlocks_apply₂₁, Matrix.zero_apply]
+
+/-- The canonical form of order `n+2` with the first block value `0` and the rest
+`d` is the padding of the canonical form of order `n` with block values `d`. -/
+lemma canonicalEntry_pad (d : ℕ → ℤ) :
+    canonicalEntry (2 + n) (fun k => if k = 0 then 0 else d (k - 1)) =
+      Matrix.reindex (m := Fin 2 ⊕ Fin n) (n := Fin 2 ⊕ Fin n)
+        (finSumFinEquiv (m := 2) (n := n)) (finSumFinEquiv (m := 2) (n := n))
+        (Matrix.fromBlocks (0 : Matrix (Fin 2) (Fin 2) ℤ) (0 : Matrix (Fin 2) (Fin n) ℤ)
+          (0 : Matrix (Fin n) (Fin 2) ℤ) (canonicalEntry n d)) := by
+  ext i j
+  rcases hx : (finSumFinEquiv (m := 2) (n := n)).symm i with a | a <;>
+    rcases hy : (finSumFinEquiv (m := 2) (n := n)).symm j with c | c
+  · have hi : i = finSumFinEquiv (Sum.inl a) := by rw [← hx]; simp
+    have hj : j = finSumFinEquiv (Sum.inl c) := by rw [← hy]; simp
+    rw [hi, hj, canonicalEntry_pad_first]
+    fin_cases a <;> fin_cases c <;> simp [canonicalEntry]
+  · have hi : i = finSumFinEquiv (Sum.inl a) := by rw [← hx]; simp
+    have hj : j = finSumFinEquiv (Sum.inr c) := by rw [← hy]; simp
+    rw [hi, hj, canonicalEntry_pad_mixed₁₂]
+    fin_cases a <;> simp [canonicalEntry]
+  · have hi : i = finSumFinEquiv (Sum.inr a) := by rw [← hx]; simp
+    have hj : j = finSumFinEquiv (Sum.inl c) := by rw [← hy]; simp
+    rw [hi, hj, canonicalEntry_pad_mixed₂₁]
+    fin_cases c <;> simp [canonicalEntry]
+  · have hi : i = finSumFinEquiv (Sum.inr a) := by rw [← hx]; simp
+    have hj : j = finSumFinEquiv (Sum.inr c) := by rw [← hy]; simp
+    rw [hi, hj, canonicalEntry_pad_tail]
+    exact canonicalEntry_shift2 d a c
+
+end PfCanonInd
