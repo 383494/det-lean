@@ -6410,3 +6410,56 @@ lemma same_block_parity (i j : Fin n) (hij : i < j) (h : (i : ℕ) / 2 = (j : �
   omega
 
 end PfCanon2
+
+namespace Det
+
+open Finset Equiv
+
+/-- Conjugating a fixed-point-free involution by `e` stays one, and the map is a bijection. -/
+def conjFpf {n : ℕ} (e : Equiv.Perm (Fin n)) : FpfInvol n ≃ FpfInvol n where
+  toFun σ := ⟨e * σ.1 * e⁻¹, by
+    obtain ⟨hσ, hfp⟩ := σ.2
+    have h2 : σ.1 * σ.1 = 1 := by
+      ext x
+      exact congrArg Fin.val (hσ x)
+    constructor
+    · intro i
+      have h3 : (e * σ.1 * e⁻¹) * (e * σ.1 * e⁻¹) = 1 := by
+        have := congrArg (fun p => e * p * e⁻¹) h2
+        simpa [mul_assoc] using this
+      exact congrArg (fun p => p i) h3
+    · intro i hi
+      apply hfp (e⁻¹ i)
+      have h4 : (e * σ.1 * e⁻¹) i = e (σ.1 (e⁻¹ i)) := rfl
+      rw [h4] at hi
+      exact e.injective (hi.trans (e.apply_symm_apply i).symm)⟩
+  invFun σ := ⟨e⁻¹ * σ.1 * e, by
+    obtain ⟨hσ, hfp⟩ := σ.2
+    have h2 : σ.1 * σ.1 = 1 := by
+      ext x
+      exact congrArg Fin.val (hσ x)
+    constructor
+    · intro i
+      have h3 : (e⁻¹ * σ.1 * e) * (e⁻¹ * σ.1 * e) = 1 := by
+        have := congrArg (fun p => e⁻¹ * p * e) h2
+        simpa [mul_assoc] using this
+      exact congrArg (fun p => p i) h3
+    · intro i hi
+      apply hfp (e i)
+      have h4 : (e⁻¹ * σ.1 * e) i = e⁻¹ (σ.1 (e i)) := rfl
+      rw [h4] at hi
+      have h5 : σ.1 (e i) = e i := by
+        have h6 := congrArg e hi
+        rw [show e (e⁻¹ (σ.1 (e i))) = σ.1 (e i) from e.apply_symm_apply _] at h6
+        exact h6
+      exact h5⟩
+  left_inv σ := by
+    apply Subtype.ext
+    show e⁻¹ * (e * σ.1 * e⁻¹) * e = σ.1
+    group
+  right_inv σ := by
+    apply Subtype.ext
+    show e * (e⁻¹ * σ.1 * e) * e⁻¹ = σ.1
+    group
+
+end Det
