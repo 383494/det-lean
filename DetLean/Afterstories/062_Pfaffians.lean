@@ -3567,4 +3567,270 @@ private lemma pfPerm_blockDiagonal {n t : ℕ} (A : Matrix (Fin n) (Fin n) ℤ)
         (blockEquiv (blockEquiv.symm ⟨σ, hmem σ |>.mp hσ⟩)).1 := rfl
     rw [h3, h2]
 
+/-! ## Sign of a fixed-point-free involution and crossings of the block matching
+
+These lemmas support the pfaffian of `symplecticEmbedding`: the sign of a
+fixed-point-free involution of `Fin (2m)` is `(-1)^m`, and the crossing parity of
+the block matching `l ↦ m + ρ l` is `(-1)^{m(m-1)/2} · (-1)^{inv ρ}`.
+-/
+
+namespace Pfsign
+
+open Finset Equiv Matrix
+
+/-- Every cycle of a fixed-point-free involution has length `2`. -/
+lemma mem_cycleType_two {n : ℕ} {σ : Perm (Fin n)}
+    (_hinv : ∀ i, σ (σ i) = i) (_hfp : ∀ i, σ i ≠ i) {k : ℕ}
+    (hk : k ∈ σ.cycleType) : k = 2 := by
+  have hk' := hk
+  obtain ⟨c, τ, hcτ, hd, hc, hkc⟩ := Equiv.Perm.mem_cycleType_iff.mp hk
+  have hσ2 : σ * σ = 1 := by
+    ext x
+    exact congrArg Fin.val (_hinv x)
+  have h2 : (c * τ) * (c * τ) = 1 := by
+    rw [← hcτ]
+    exact hσ2
+  have hdvd : k ∣ orderOf (c * τ) := hcτ ▸ Equiv.Perm.dvd_of_mem_cycleType hk'
+  have hdvd2 : orderOf (c * τ) ∣ 2 := orderOf_dvd_of_pow_eq_one h2
+  have hk2 : 2 ≤ k := Equiv.Perm.two_le_of_mem_cycleType hk'
+  exact Nat.le_antisymm (Nat.le_of_dvd (by norm_num) (hdvd.trans hdvd2)) hk2
+
+/-- For a fixed-point-free involution on `Fin n`, all cycles have length `2`, so
+`2 * #cycles = n` and the sign is `(-1)^#cycles`. -/
+lemma card_cycleType_and_sign {n : ℕ} {σ : Perm (Fin n)}
+    (hinv : ∀ i, σ (σ i) = i) (hfp : ∀ i, σ i ≠ i) :
+    Multiset.card σ.cycleType * 2 = n ∧
+      σ.sign = (-1 : ℤˣ) ^ Multiset.card σ.cycleType := by
+  have hct : σ.cycleType = Multiset.replicate (Multiset.card σ.cycleType) 2 :=
+    Multiset.eq_replicate.mpr ⟨rfl, fun k hk => mem_cycleType_two hinv hfp hk⟩
+  have hsupp : σ.support = Finset.univ := by
+    ext x
+    simp [hfp x]
+  have hsum : Multiset.card σ.cycleType * 2 = n := by
+    have h := σ.sum_cycleType
+    rw [hct, Multiset.sum_replicate, nsmul_eq_mul] at h
+    rw [hsupp, Finset.card_univ, Fintype.card_fin] at h
+    exact h
+  constructor
+  · exact hsum
+  · rw [σ.sign_of_cycleType', hct, Multiset.map_replicate, Multiset.prod_replicate]
+    congr 1
+    norm_num
+
+/-- **Sign of a fixed-point-free involution.** If `n = 2m` and `σ` is a
+fixed-point-free involution of `Fin n`, then `sign σ = (-1)^m`. -/
+theorem sign_fpf_involution {n m : ℕ} (hn : n = 2 * m) (σ : Perm (Fin n))
+    (hinv : ∀ i, σ (σ i) = i) (hfp : ∀ i, σ i ≠ i) :
+    (σ.sign : ℤ) = (-1) ^ m := by
+  obtain ⟨h2, hsign⟩ := card_cycleType_and_sign hinv hfp
+  have hcard : Multiset.card σ.cycleType = m := by omega
+  rw [hsign, hcard]
+  push_cast
+  ring
+
+
+namespace Pfsign
+open Finset Equiv
+
+/-- The block matching on `Fin (m + m)` sending `l ↦ m + ρ l` and `m + x ↦ ρ⁻¹ x`. -/
+noncomputable def matchPerm (m : ℕ) (ρ : Equiv.Perm (Fin m)) : Equiv.Perm (Fin (m + m)) :=
+  finSumFinEquiv.permCongr (Equiv.sumComm (Fin m) (Fin m) |>.trans
+    (Equiv.sumCongr ρ.symm ρ))
+
+lemma matchPerm_inl (m : ℕ) (ρ : Equiv.Perm (Fin m)) (i : Fin m) :
+    matchPerm m ρ (Fin.castAdd m i) = Fin.natAdd m (ρ i) := by
+  unfold matchPerm
+  rw [Equiv.permCongr_apply, Equiv.trans_apply, Equiv.sumCongr_apply]
+  rw [show finSumFinEquiv.symm (Fin.castAdd m i) = Sum.inl i from
+    finSumFinEquiv.symm_apply_apply (Sum.inl i)]
+  rw [show (Sum.map ρ.symm ρ (Equiv.sumComm (Fin m) (Fin m) (Sum.inl i))) = Sum.inr (ρ i) from rfl]
+  rw [finSumFinEquiv_apply_right]
+
+lemma matchPerm_inr (m : ℕ) (ρ : Equiv.Perm (Fin m)) (i : Fin m) :
+    matchPerm m ρ (Fin.natAdd m i) = Fin.castAdd m (ρ⁻¹ i) := by
+  unfold matchPerm
+  rw [Equiv.permCongr_apply, Equiv.trans_apply, Equiv.sumCongr_apply]
+  rw [show finSumFinEquiv.symm (Fin.natAdd m i) = Sum.inr i from
+    finSumFinEquiv.symm_apply_apply (Sum.inr i)]
+  rw [show (Sum.map ρ.symm ρ (Equiv.sumComm (Fin m) (Fin m) (Sum.inr i))) = Sum.inl (ρ⁻¹ i) from rfl]
+  rw [finSumFinEquiv_apply_left]
+
+/-- Every index of `Fin (m + m)` is `castAdd m a` or `natAdd m a`. -/
+lemma fin_add_cases {m : ℕ} {p : Fin (m + m) → Prop} (h1 : ∀ a, p (Fin.castAdd m a))
+    (h2 : ∀ a, p (Fin.natAdd m a)) (i : Fin (m + m)) : p i := by
+  have := Fin.addCases (motive := fun i : Fin (m + m) => p i) h1 h2 i
+  exact this
+
+lemma matchPerm_invol (m : ℕ) (ρ : Equiv.Perm (Fin m)) (i : Fin (m + m)) :
+    matchPerm m ρ (matchPerm m ρ i) = i := by
+  revert i
+  intro i
+  induction i using fin_add_cases with
+  | h1 a =>
+    rw [matchPerm_inl, matchPerm_inr]
+    simp
+  | h2 x =>
+    rw [matchPerm_inr, matchPerm_inl]
+    simp
+
+/-- For diagonal `A`, the symplectic embedding is the `b`-block matrix. -/
+lemma symplecticEmbedding_diagonal {m : ℕ} (b : Fin m → ℤ) :
+    Det.symplecticEmbedding (Matrix.diagonal b) = Det.blockAntisymmetric m b := by
+  unfold Det.symplecticEmbedding Det.blockAntisymmetric
+  rw [Matrix.diagonal_transpose]
+
+/-- The pfaffian of the symplectic embedding of a diagonal matrix. -/
+theorem pfaffian_symplecticEmbedding_diagonal (m : ℕ) (b : Fin m → ℤ) :
+    Det.pfaffian (m + m) (Det.symplecticEmbedding (Matrix.diagonal b)) =
+      (-1 : ℤ) ^ (m * (m - 1) / 2) * ∏ i : Fin m, b i := by
+  rw [symplecticEmbedding_diagonal]
+  exact (Det.pfaffian_blockAntisymmetric m b).1
+
+/-- An antisymmetric matrix satisfies `A i j + A j i = 0`. -/
+lemma antisym_add {n : ℕ} {A : Matrix (Fin n) (Fin n) ℤ} (hA : Det.IsAntisymmetric n A)
+    (i j : Fin n) : A i j + A j i = 0 := hA.2 i j
+
+/-- For an antisymmetric `A`, equal columns `p`, `q` force `A` to be invariant under the
+simultaneous row/column swap `p q`. -/
+lemma submatrix_swap_eq_of_equal_cols {n : ℕ} {A : Matrix (Fin n) (Fin n) ℤ}
+    (hA : Det.IsAntisymmetric n A) {p q : Fin n} (_hpq : p ≠ q)
+    (hcol : ∀ i, A i p = A i q) :
+    A.submatrix (Equiv.swap p q) (Equiv.swap p q) = A := by
+  have hrow : ∀ i, A p i = A q i := by
+    intro i
+    have h1 := hcol i
+    have h2 := hA.2 p i
+    have h3 := hA.2 q i
+    omega
+  ext i j
+  show A (Equiv.swap p q i) (Equiv.swap p q j) = A i j
+  by_cases hi : i = p
+  · by_cases hj : j = p
+    · rw [hi, hj, show Equiv.swap p q p = q from Equiv.swap_apply_left p q]
+      exact (hA.1 q).trans (hA.1 p).symm
+    · by_cases hj' : j = q
+      · rw [hi, hj', show Equiv.swap p q p = q from Equiv.swap_apply_left p q,
+          show Equiv.swap p q q = p from Equiv.swap_apply_right p q, hrow, hcol]
+      · rw [hi, show Equiv.swap p q p = q from Equiv.swap_apply_left p q,
+          Equiv.swap_apply_of_ne_of_ne hj hj', ← hrow]
+  · by_cases hi' : i = q
+    · by_cases hj : j = p
+      · rw [hi', hj, show Equiv.swap p q q = p from Equiv.swap_apply_right p q,
+          show Equiv.swap p q p = q from Equiv.swap_apply_left p q]
+        rw [hrow, hcol]
+      · by_cases hj' : j = q
+        · rw [hi', hj', show Equiv.swap p q q = p from Equiv.swap_apply_right p q]
+          exact (hA.1 p).trans (hA.1 q).symm
+        · rw [hi', show Equiv.swap p q q = p from Equiv.swap_apply_right p q,
+            Equiv.swap_apply_of_ne_of_ne hj hj', ← hrow]
+    · rw [Equiv.swap_apply_of_ne_of_ne hi hi']
+      by_cases hj : j = p
+      · rw [hj, Equiv.swap_apply_left, hcol]
+      · by_cases hj' : j = q
+        · rw [hj', Equiv.swap_apply_right, ← hcol]
+        · rw [Equiv.swap_apply_of_ne_of_ne hj hj']
+
+end Pfsign
+/-- The block matrix `[[0, A], [-Aᵀ, 0]]` before reindexing. -/
+def symBlock {m : ℕ} (A : Matrix (Fin m) (Fin m) ℤ) : Matrix (Fin (m + m)) (Fin (m + m)) ℤ :=
+  Matrix.reindex finSumFinEquiv finSumFinEquiv (Matrix.fromBlocks 0 A (-Aᵀ) 0)
+
+lemma symBlock_apply {m : ℕ} (A : Matrix (Fin m) (Fin m) ℤ) (x y : Fin m ⊕ Fin m) :
+    symBlock A (finSumFinEquiv x) (finSumFinEquiv y) =
+      Matrix.fromBlocks (0 : Matrix (Fin m) (Fin m) ℤ) A (-Aᵀ) 0 x y := by
+  rw [symBlock, Matrix.reindex_apply]
+  show (Matrix.fromBlocks (0 : Matrix (Fin m) (Fin m) ℤ) A (-Aᵀ) 0)
+      (finSumFinEquiv.symm (finSumFinEquiv x)) (finSumFinEquiv.symm (finSumFinEquiv y)) = _
+  rw [Equiv.symm_apply_apply, Equiv.symm_apply_apply]
+
+lemma symBlock_antisym {m : ℕ} (A : Matrix (Fin m) (Fin m) ℤ) :
+    Det.IsAntisymmetric (m + m) (symBlock A) := by
+  constructor
+  · intro i
+    obtain ⟨x, rfl⟩ := finSumFinEquiv.surjective i
+    rcases x with a | b
+    · rw [symBlock_apply, Matrix.fromBlocks_apply₁₁]; rfl
+    · rw [symBlock_apply, Matrix.fromBlocks_apply₂₂]; rfl
+  · intro i j
+    obtain ⟨x, rfl⟩ := finSumFinEquiv.surjective i
+    obtain ⟨y, rfl⟩ := finSumFinEquiv.surjective j
+    rcases x with a | b
+    · rcases y with a' | b'
+      · rw [symBlock_apply, symBlock_apply, Matrix.fromBlocks_apply₁₁, Matrix.fromBlocks_apply₁₁]
+        exact add_zero 0
+      · rw [symBlock_apply, symBlock_apply, Matrix.fromBlocks_apply₁₂, Matrix.fromBlocks_apply₂₁]
+        show A a b' + -A a b' = 0
+        exact add_neg_cancel _
+    · rcases y with a' | b'
+      · rw [symBlock_apply, symBlock_apply, Matrix.fromBlocks_apply₂₁, Matrix.fromBlocks_apply₁₂]
+        rw [show (-Aᵀ) b a' = -A a' b from rfl]
+        exact neg_add_cancel _
+      · rw [symBlock_apply, symBlock_apply, Matrix.fromBlocks_apply₂₂, Matrix.fromBlocks_apply₂₂]
+        exact add_zero 0
+
+/-- `symBlock A = symplecticEmbedding A`. -/
+lemma symBlock_eq_symplecticEmbedding {m : ℕ} (A : Matrix (Fin m) (Fin m) ℤ) :
+    symBlock A = Det.symplecticEmbedding A := rfl
+
+
+/-- For diagonal `A`, the symplectic embedding is the `b`-block matrix. -/
+lemma symplecticEmbedding_diagonal {m : ℕ} (b : Fin m → ℤ) :
+    Det.symplecticEmbedding (Matrix.diagonal b) = Det.blockAntisymmetric m b := by
+  unfold Det.symplecticEmbedding Det.blockAntisymmetric
+  rw [Matrix.diagonal_transpose]
+
+/-- The pfaffian of the symplectic embedding of a diagonal matrix. -/
+theorem pfaffian_symplecticEmbedding_diagonal (m : ℕ) (b : Fin m → ℤ) :
+    Det.pfaffian (m + m) (Det.symplecticEmbedding (Matrix.diagonal b)) =
+      (-1 : ℤ) ^ (m * (m - 1) / 2) * ∏ i : Fin m, b i := by
+  rw [symplecticEmbedding_diagonal]
+  exact (Det.pfaffian_blockAntisymmetric m b).1
+
+/-- An antisymmetric matrix satisfies `A i j + A j i = 0`. -/
+lemma antisym_add {n : ℕ} {A : Matrix (Fin n) (Fin n) ℤ} (hA : Det.IsAntisymmetric n A)
+    (i j : Fin n) : A i j + A j i = 0 := hA.2 i j
+
+/-- For an antisymmetric `A`, equal columns `p`, `q` force `A` to be invariant under the
+simultaneous row/column swap `p q`. -/
+lemma submatrix_swap_eq_of_equal_cols {n : ℕ} {A : Matrix (Fin n) (Fin n) ℤ}
+    (hA : Det.IsAntisymmetric n A) {p q : Fin n} (_hpq : p ≠ q)
+    (hcol : ∀ i, A i p = A i q) :
+    A.submatrix (Equiv.swap p q) (Equiv.swap p q) = A := by
+  have hrow : ∀ i, A p i = A q i := by
+    intro i
+    have h1 := hcol i
+    have h2 := hA.2 p i
+    have h3 := hA.2 q i
+    omega
+  ext i j
+  show A (Equiv.swap p q i) (Equiv.swap p q j) = A i j
+  by_cases hi : i = p
+  · by_cases hj : j = p
+    · rw [hi, hj, show Equiv.swap p q p = q from Equiv.swap_apply_left p q]
+      exact (hA.1 q).trans (hA.1 p).symm
+    · by_cases hj' : j = q
+      · rw [hi, hj', show Equiv.swap p q p = q from Equiv.swap_apply_left p q,
+          show Equiv.swap p q q = p from Equiv.swap_apply_right p q, hrow, hcol]
+      · rw [hi, show Equiv.swap p q p = q from Equiv.swap_apply_left p q,
+          Equiv.swap_apply_of_ne_of_ne hj hj', ← hrow]
+  · by_cases hi' : i = q
+    · by_cases hj : j = p
+      · rw [hi', hj, show Equiv.swap p q q = p from Equiv.swap_apply_right p q,
+          show Equiv.swap p q p = q from Equiv.swap_apply_left p q]
+        rw [hrow, hcol]
+      · by_cases hj' : j = q
+        · rw [hi', hj', show Equiv.swap p q q = p from Equiv.swap_apply_right p q]
+          exact (hA.1 p).trans (hA.1 q).symm
+        · rw [hi', show Equiv.swap p q q = p from Equiv.swap_apply_right p q,
+            Equiv.swap_apply_of_ne_of_ne hj hj', ← hrow]
+    · rw [Equiv.swap_apply_of_ne_of_ne hi hi']
+      by_cases hj : j = p
+      · rw [hj, Equiv.swap_apply_left, hcol]
+      · by_cases hj' : j = q
+        · rw [hj', Equiv.swap_apply_right, ← hcol]
+        · rw [Equiv.swap_apply_of_ne_of_ne hj hj']
+
+end Pfsign
+
+
 end Det
