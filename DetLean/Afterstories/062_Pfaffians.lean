@@ -8524,3 +8524,22 @@ lemma padBlocks_mul (B B' : Matrix (Fin 2) (Fin 2) ℤ) (V V' : Matrix (Fin n) (
     exact (Matrix.mul_apply).symm
 
 end PfCanonInd
+
+namespace Det
+namespace PfCanonInd
+
+variable {K V : Type*} [Field K] [AddCommGroup V] [Module K V] [FiniteDimensional K V]
+
+/-- If a nondegenerate alternating form is identically zero on a subspace `W`, its dimension is
+at most `finrank V / 2`. -/
+lemma finrank_le_half_of_le_orthogonal (B : LinearMap.BilinForm K V) (hB : B.Nondegenerate)
+    (hR : B.IsRefl) (W : Submodule K V) (hW : W ≤ B.orthogonal W) :
+    finrank K W ≤ finrank K V / 2 := by
+  have h1 : finrank K W + finrank K W ≤ finrank K W + finrank K (B.orthogonal W) :=
+    Nat.add_le_add_left (Submodule.finrank_mono hW) _
+  have h2 : finrank K W + finrank K (B.orthogonal W) = finrank K V := by
+    have := LinearMap.BilinForm.finrank_orthogonal hB hR W
+    omega
+  omega
+
+end PfCanonInd
