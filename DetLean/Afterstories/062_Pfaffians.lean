@@ -6936,3 +6936,38 @@ lemma canonicalEntry_eq_block (m : ℕ) (b : ℕ → ℤ) :
     rw [hk2]
 
 end PfCanon2
+
+namespace Det
+namespace PfCanon2
+
+variable {n : ℕ}
+
+/-- The canonical form is antisymmetric. -/
+lemma canonicalEntry_antisym (m : ℕ) (b : ℕ → ℤ) :
+    IsAntisymmetric m (canonicalEntry m b) := by
+  constructor
+  · intro i
+    unfold canonicalEntry
+    rw [if_pos rfl]
+  · intro i j
+    unfold canonicalEntry
+    by_cases hij : i = j
+    · subst hij
+      rw [if_pos rfl]
+      ring
+    · rw [if_neg hij, if_neg (Ne.symm hij)]
+      by_cases h : (i : ℕ) / 2 = (j : ℕ) / 2
+      · rw [if_pos h, if_pos h.symm]
+        by_cases hi : (i : ℕ) % 2 = 0
+        · rw [if_pos hi, if_neg (by omega : ¬ (j : ℕ) % 2 = 0)]
+          have hb : b ((i:ℕ)/2) = b ((j:ℕ)/2) := by rw [h]
+          rw [hb]
+          ring
+        · rw [if_neg hi, if_pos (by omega : (j : ℕ) % 2 = 0)]
+          have hb : b ((i:ℕ)/2) = b ((j:ℕ)/2) := by rw [h]
+          rw [hb]
+          ring
+      · rw [if_neg h, if_neg (Ne.symm h)]
+        ring
+
+end PfCanon2
