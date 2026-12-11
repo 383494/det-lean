@@ -9418,3 +9418,31 @@ lemma disjoint_span_pair_orthogonal (B : LinearMap.BilinForm K V) (hB : B.IsAlt)
   simp
 
 end PfCanonInd
+
+namespace Det
+namespace PfCanonInd
+
+variable {K V : Type*} [Field K] [AddCommGroup V] [Module K V] [FiniteDimensional K V]
+
+/-- The radical of a bilinear form: vectors orthogonal to everything. -/
+def rad (B : LinearMap.BilinForm K V) : Submodule K V := B.orthogonal ⊤
+
+omit [FiniteDimensional K V] in
+/-- A vector in the radical pairs to zero with everything. -/
+lemma rad_apply_eq_zero (B : LinearMap.BilinForm K V) (hR : B.IsRefl) {x : V}
+    (hx : x ∈ rad B) (y : V) : B x y = 0 := by
+  have h := LinearMap.BilinForm.isOrtho_def.mp
+    ((LinearMap.BilinForm.mem_orthogonal_iff.mp hx) y Submodule.mem_top)
+  have h' : B y x = 0 := h
+  exact (hR y x) h'
+
+omit [FiniteDimensional K V] in
+/-- The radical of a nondegenerate form is trivial. -/
+lemma rad_eq_bot (B : LinearMap.BilinForm K V) (hnd : B.Nondegenerate) (hR : B.IsRefl) :
+    rad B = ⊥ := by
+  rw [eq_bot_iff]
+  intro x hx
+  rw [Submodule.mem_bot]
+  exact hnd x (fun y => rad_apply_eq_zero B hR hx y)
+
+end PfCanonInd
