@@ -7072,3 +7072,40 @@ lemma isAntisymmetric_block_zero (D : Matrix (Fin n) (Fin n) ℤ) :
   exact hbase
 
 end PfCanon2
+
+namespace Det
+namespace PfCanon2
+
+variable {n : ℕ}
+
+/-- A block-diagonal matrix of antisymmetric integer matrices is antisymmetric. -/
+lemma isAntisymmetric_blockDiagonal {m t : ℕ} (A : Matrix (Fin m) (Fin m) ℤ)
+    (D : Matrix (Fin t) (Fin t) ℤ) (hA : IsAntisymmetric m A) (hD : IsAntisymmetric t D) :
+    IsAntisymmetric (m + t) (blockDiagonalSum A D) := by
+  have hbase : IsAntisymmetric (m + t)
+      ((Matrix.fromBlocks A 0 0 D).submatrix
+        (finSumFinEquiv.symm : Fin (m + t) → Fin m ⊕ Fin t)
+        (finSumFinEquiv.symm : Fin (m + t) → Fin m ⊕ Fin t)) := by
+    refine ⟨?_, ?_⟩
+    · intro x
+      rcases hx : finSumFinEquiv.symm x with a | a
+      · rw [Matrix.submatrix_apply, hx, Matrix.fromBlocks_apply₁₁]
+        exact hA.1 a
+      · rw [Matrix.submatrix_apply, hx, Matrix.fromBlocks_apply₂₂]
+        exact hD.1 a
+    · rintro x y
+      rcases hx : finSumFinEquiv.symm x with a | a <;> rcases hy : finSumFinEquiv.symm y with c | c
+      · simp only [Matrix.submatrix_apply, hx, hy, Matrix.fromBlocks_apply₁₁]
+        exact hA.2 a c
+      · simp only [Matrix.submatrix_apply, hx, hy, Matrix.fromBlocks_apply₁₂,
+          Matrix.fromBlocks_apply₂₁, Matrix.zero_apply]
+        ring
+      · simp only [Matrix.submatrix_apply, hx, hy, Matrix.fromBlocks_apply₁₂,
+          Matrix.fromBlocks_apply₂₁, Matrix.zero_apply]
+        ring
+      · simp only [Matrix.submatrix_apply, hx, hy, Matrix.fromBlocks_apply₂₂]
+        exact hD.2 a c
+  show IsAntisymmetric (m + t) (Matrix.reindex finSumFinEquiv finSumFinEquiv (Matrix.fromBlocks A 0 0 D))
+  exact hbase
+
+end PfCanon2
