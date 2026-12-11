@@ -6882,3 +6882,19 @@ lemma block_four (b : ℕ → ℤ) (j : ℕ) (hj : 2 * j + 1 < n) :
     rw [if_pos rfl]
 
 end PfCanon2
+
+namespace Det
+namespace PfCanon2
+
+variable {n : ℕ}
+
+/-- Two `2 × 2` blocks far apart: the canonical form at `(2j, 2l+1)` with `j ≠ l` vanishes. -/
+lemma block_off (b : ℕ → ℤ) (j l : ℕ) (hjl : j ≠ l)
+    (hj : 2 * j + 1 < n) (hl : 2 * l + 1 < n) :
+    canonicalEntry n b ⟨2 * j, by omega⟩ ⟨2 * l + 1, hl⟩ = 0 := by
+  unfold canonicalEntry
+  rw [if_neg (by intro h; have := congrArg Fin.val h; simp only [Fin.val_mk] at this; omega)]
+  have h : ¬ (2 * j) / 2 = (2 * l + 1) / 2 := by omega
+  rw [if_neg h]
+
+end PfCanon2
