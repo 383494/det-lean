@@ -6847,3 +6847,38 @@ lemma canonicalEntry_odd_even (b : ℕ → ℤ) (k l : ℕ)
     rw [if_neg (by omega : ¬ (2 * k + 1) / 2 = 2 * l / 2), if_neg hkl]
 
 end PfCanon2
+
+namespace Det
+namespace PfCanon2
+
+variable {n : ℕ}
+
+/-- A `2 × 2` block of the canonical form: the four entries of `{2j, 2j+1}`. -/
+lemma block_four (b : ℕ → ℤ) (j : ℕ) (hj : 2 * j + 1 < n) :
+    canonicalEntry n b ⟨2 * j, by omega⟩ ⟨2 * j + 1, hj⟩ = b j ∧
+    canonicalEntry n b ⟨2 * j + 1, hj⟩ ⟨2 * j, by omega⟩ = -b j ∧
+    canonicalEntry n b ⟨2 * j, by omega⟩ ⟨2 * j, by omega⟩ = 0 ∧
+    canonicalEntry n b ⟨2 * j + 1, hj⟩ ⟨2 * j + 1, hj⟩ = 0 := by
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · unfold canonicalEntry
+    rw [if_neg (by intro h; have := congrArg Fin.val h; simp only [Fin.val_mk] at this; omega)]
+    rw [if_pos (by omega : 2 * j / 2 = (2 * j + 1) / 2)]
+    rw [if_pos (by omega : 2 * j % 2 = 0)]
+    have hk : ((⟨2 * j, by omega⟩ : Fin n) : ℕ) / 2 = j := by
+      simp only [Fin.val_mk]
+      omega
+    rw [hk]
+  · unfold canonicalEntry
+    rw [if_neg (by intro h; have := congrArg Fin.val h; simp only [Fin.val_mk] at this; omega)]
+    rw [if_pos (by omega : (2 * j + 1) / 2 = 2 * j / 2)]
+    rw [if_neg (by omega : ¬ (2 * j + 1) % 2 = 0)]
+    have hk : ((⟨2 * j + 1, hj⟩ : Fin n) : ℕ) / 2 = j := by
+      simp only [Fin.val_mk]
+      omega
+    rw [hk]
+  · unfold canonicalEntry
+    rw [if_pos rfl]
+  · unfold canonicalEntry
+    rw [if_pos rfl]
+
+end PfCanon2
