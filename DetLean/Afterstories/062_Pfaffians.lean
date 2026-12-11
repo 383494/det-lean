@@ -8648,3 +8648,72 @@ lemma toMatrix_congruence {ι : Type*} [Fintype ι] [DecidableEq ι]
   (BilinForm.toMatrix_mul_basis_toMatrix (b := stdBasis (n := n)) (c := b) B).symm
 
 end PfCanonInd
+
+namespace Det
+namespace PfCanonInd
+
+variable {n : ℕ}
+
+/-- The standard basis vector selection matrix `V` with `V p 0 = V q 1 = 1`. -/
+def selMat (p q : Fin n) (hpq : p ≠ q) : Matrix (Fin n) (Fin n) ℤ :=
+  Matrix.of fun i j =>
+    if j = ⟨0, by have := p.isLt; omega⟩ then (if i = p then 1 else 0)
+    else if j = ⟨1, by have := p.isLt; omega⟩ then (if i = q then 1 else 0) else 0
+
+/-- The transpose of a selection matrix is a selection of rows. -/
+lemma selMat_transpose_apply (p q : Fin n) (hpq : p ≠ q) (i j : Fin n) :
+    (selMat p q hpq)ᵀ i j = (selMat p q hpq) j i := rfl
+
+/-- The first column of `A * V`. -/
+lemma selMat_mul_apply₀ (A : Matrix (Fin n) (Fin n) ℤ) (p q : Fin n) (hpq : p ≠ q)
+    (x : Fin n) : (A * selMat p q hpq) x ⟨0, by have := p.isLt; omega⟩ = A x p := by
+  rw [Matrix.mul_apply]
+  rw [Finset.sum_eq_single p]
+  · simp [selMat]
+  · intro a _ ha
+    have h0 : (⟨0, by have := p.isLt; omega⟩ : Fin n) ≠ ⟨1, by have := p.isLt; omega⟩ := by
+      simp
+    simp [selMat, ha, h0]
+  · intro h
+    exact absurd (Finset.mem_univ p) h
+
+/-- The second column of `A * V`. -/
+lemma selMat_mul_apply₁ (A : Matrix (Fin n) (Fin n) ℤ) (p q : Fin n) (hpq : p ≠ q)
+    (x : Fin n) : (A * selMat p q hpq) x ⟨1, by have := p.isLt; omega⟩ = A x q := by
+  rw [Matrix.mul_apply]
+  rw [Finset.sum_eq_single q]
+  · simp [selMat]
+  · intro a _ ha
+    have h0 : (⟨1, by have := p.isLt; omega⟩ : Fin n) ≠ ⟨0, by have := p.isLt; omega⟩ := by
+      simp
+    simp [selMat, ha, h0]
+  · intro h
+    exact absurd (Finset.mem_univ q) h
+
+/-- The first row of `Vᵀ * A`. -/
+lemma transpose_selMat_mul_apply₀ (A : Matrix (Fin n) (Fin n) ℤ) (p q : Fin n) (hpq : p ≠ q)
+    (y : Fin n) : ((selMat p q hpq)ᵀ * A) ⟨0, by have := p.isLt; omega⟩ y = A p y := by
+  rw [Matrix.mul_apply]
+  rw [Finset.sum_eq_single p]
+  · simp [selMat]
+  · intro a _ ha
+    have h0 : (⟨0, by have := p.isLt; omega⟩ : Fin n) ≠ ⟨1, by have := p.isLt; omega⟩ := by
+      simp
+    simp [selMat, ha, h0]
+  · intro h
+    exact absurd (Finset.mem_univ p) h
+
+/-- The second row of `Vᵀ * A`. -/
+lemma transpose_selMat_mul_apply₁ (A : Matrix (Fin n) (Fin n) ℤ) (p q : Fin n) (hpq : p ≠ q)
+    (y : Fin n) : ((selMat p q hpq)ᵀ * A) ⟨1, by have := p.isLt; omega⟩ y = A q y := by
+  rw [Matrix.mul_apply]
+  rw [Finset.sum_eq_single q]
+  · simp [selMat]
+  · intro a _ ha
+    have h0 : (⟨1, by have := p.isLt; omega⟩ : Fin n) ≠ ⟨0, by have := p.isLt; omega⟩ := by
+      simp
+    simp [selMat, ha, h0]
+  · intro h
+    exact absurd (Finset.mem_univ q) h
+
+end PfCanonInd
