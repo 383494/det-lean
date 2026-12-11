@@ -1833,10 +1833,302 @@ noncomputable def Qmat (n ℓ : ℕ) (x : Fin n → ℤ) : Matrix (Fin ℓ) (Fin
     if (j : ℕ) = 0 then ((i : ℕ) + 1 : ℤ) * elemSymm n x ((i : ℕ) + 1)
     else if (j : ℕ) ≤ (i : ℕ) + 1 then elemSymm n x ((i : ℕ) + 1 - (j : ℕ)) else 0
 
+
+
+/-! ## Item 27: the determinants of `P_ℓ` and `Q_ℓ` -/
+
+private lemma elemSymm_zero (n : ℕ) (x : Fin n → ℤ) : elemSymm n x 0 = 1 := by
+  rw [elemSymm, Finset.powersetCard_zero]
+  simp
+
+private lemma Qmat_apply_zero {n ℓ : ℕ} {x : Fin n → ℤ} {r : Fin ℓ} (h : 0 < ℓ) :
+    Qmat n ℓ x r ⟨0, h⟩ = ((r : ℕ) + 1 : ℤ) * elemSymm n x ((r : ℕ) + 1) := by
+  simp [Qmat]
+
+private lemma Qmat_apply_of_ne_zero {n ℓ : ℕ} {x : Fin n → ℤ} {r i : Fin ℓ} (hi : (i : ℕ) ≠ 0) :
+    Qmat n ℓ x r i = if (i : ℕ) ≤ (r : ℕ) + 1 then elemSymm n x ((r : ℕ) + 1 - (i : ℕ)) else 0 := by
+  simp only [Qmat]
+  rw [if_neg hi]
+
+private lemma sum_erase_zero_eq_range_sum {ℓ : ℕ} (hℓ : 1 ≤ ℓ) (g : ℕ → ℤ) :
+    ∑ i ∈ (Finset.univ : Finset (Fin ℓ)).erase ⟨0, by omega⟩, g (i : ℕ)
+      = ∑ k ∈ Finset.range (ℓ - 1), g (k + 1) := by
+  rw [Finset.sum_erase_eq_sub (Finset.mem_univ _), Finset.sum_fin_eq_sum_range]
+  simp only [Fin.val_zero]
+  have hcl : (∑ x ∈ Finset.range ℓ, if h : x < ℓ then g x else 0) = ∑ x ∈ Finset.range ℓ, g x := by
+    apply Finset.sum_congr rfl
+    intro x hx
+    rw [Finset.mem_range] at hx
+    rw [dif_pos hx]
+  rw [hcl]
+  have h1 : ℓ - 1 + 1 = ℓ := by omega
+  conv_lhs => rw [← h1]
+  rw [Finset.sum_range_succ' g (ℓ - 1)]
+  ring
+
+private noncomputable def cvec (n ℓ : ℕ) (x : Fin n → ℤ) : Fin ℓ → ℤ :=
+  fun i => if (i : ℕ) = 0 then 1 else (-1) ^ (i : ℕ) * powSum n x (i : ℕ)
+
+private noncomputable def avec (n ℓ : ℕ) (x : Fin n → ℤ) : Fin ℓ → ℤ :=
+  fun i => if (i : ℕ) + 1 = ℓ then (-1) ^ (ℓ - 1) * powSum n x ℓ else 0
+
+private lemma conv_shift (n m : ℕ) (x : Fin n → ℤ) :
+    ∑ k ∈ Finset.range m, (-1) ^ (k + 1) * powSum n x (k + 1) * elemSymm n x (m - 1 - k)
+      = -(m : ℤ) * elemSymm n x m := by
+  have h := newton_formula n x m
+  rw [← Finset.sum_range_reflect (fun k => (-1) ^ k * elemSymm n x k * powSum n x (m - k)) m] at h
+  have hcongr : ∑ k ∈ Finset.range m,
+      (-1) ^ (m - 1 - k) * elemSymm n x (m - 1 - k) * powSum n x (m - (m - 1 - k))
+      = ∑ k ∈ Finset.range m,
+          (-1) ^ (m - 1 - k) * elemSymm n x (m - 1 - k) * powSum n x (k + 1) := by
+    apply Finset.sum_congr rfl
+    intro k hk
+    rw [Finset.mem_range] at hk
+    rw [show m - (m - 1 - k) = k + 1 by omega]
+  rw [hcongr] at h
+  have hmul := congrArg (fun t => (-1) ^ m * t) h
+  simp only [mul_add, Finset.mul_sum, mul_zero] at hmul
+  have hconst : (-1 : ℤ) ^ m * ((-1) ^ m * (m : ℤ) * elemSymm n x m)
+      = (m : ℤ) * elemSymm n x m := by
+    rw [show (-1 : ℤ) ^ m * ((-1) ^ m * (m : ℤ) * elemSymm n x m)
+      = ((-1) ^ m * (-1) ^ m) * ((m : ℤ) * elemSymm n x m) by ring]
+    rw [show (-1 : ℤ) ^ m * (-1) ^ m = 1 by
+      rw [← pow_add]; exact Even.neg_one_pow ⟨m, by ring⟩]
+    rw [one_mul]
+  rw [hconst] at hmul
+  have hcongr2 : ∑ i ∈ Finset.range m,
+      (-1) ^ m * ((-1) ^ (m - 1 - i) * elemSymm n x (m - 1 - i) * powSum n x (i + 1))
+      = ∑ i ∈ Finset.range m, (-1) ^ (i + 1) * powSum n x (i + 1) * elemSymm n x (m - 1 - i) := by
+    apply Finset.sum_congr rfl
+    intro i hi
+    rw [Finset.mem_range] at hi
+    have hpar : (-1 : ℤ) ^ m * (-1) ^ (m - 1 - i) = (-1) ^ (i + 1) := by
+      rw [← pow_add]
+      rw [show m + (m - 1 - i) = (i + 1) + 2 * (m - 1 - i) by omega, pow_add, pow_mul]
+      norm_num
+    calc (-1 : ℤ) ^ m * ((-1) ^ (m - 1 - i) * elemSymm n x (m - 1 - i) * powSum n x (i + 1))
+        = (-1) ^ m * (-1) ^ (m - 1 - i) * elemSymm n x (m - 1 - i) * powSum n x (i + 1) := by ring
+      _ = (-1) ^ (i + 1) * elemSymm n x (m - 1 - i) * powSum n x (i + 1) := by rw [hpar]
+      _ = (-1) ^ (i + 1) * powSum n x (i + 1) * elemSymm n x (m - 1 - i) := by ring
+  rw [hcongr2] at hmul
+  linear_combination hmul
+
+private lemma sum_cvec_mul (n ℓ : ℕ) (x : Fin n → ℤ) (hℓ : 1 ≤ ℓ) (r : Fin ℓ) :
+    (∑ i : Fin ℓ, cvec n ℓ x i * Qmat n ℓ x r i) = avec n ℓ x r := by
+  have h0 : (⟨0, by omega⟩ : Fin ℓ) ∈ (Finset.univ : Finset (Fin ℓ)) := Finset.mem_univ _
+  rw [← Finset.add_sum_erase _ (fun i => cvec n ℓ x i * Qmat n ℓ x r i) h0]
+  have hterm0 : cvec n ℓ x ⟨0, by omega⟩ * Qmat n ℓ x r ⟨0, by omega⟩
+      = ((r : ℕ) + 1 : ℤ) * elemSymm n x ((r : ℕ) + 1) := by
+    rw [Qmat_apply_zero (h := by omega), cvec]
+    simp
+  rw [hterm0]
+  have hsumg : ∑ i ∈ (Finset.univ : Finset (Fin ℓ)).erase ⟨0, by omega⟩,
+      cvec n ℓ x i * Qmat n ℓ x r i
+      = ∑ i ∈ (Finset.univ : Finset (Fin ℓ)).erase ⟨0, by omega⟩,
+          (if h : (i : ℕ) < ℓ then cvec n ℓ x ⟨i, h⟩ * Qmat n ℓ x r ⟨i, h⟩ else 0) := by
+    apply Finset.sum_congr rfl
+    intro i hi
+    rw [dif_pos i.isLt]
+  rw [hsumg]
+  rw [sum_erase_zero_eq_range_sum (hℓ := hℓ)
+    (g := fun k => if h : k < ℓ then cvec n ℓ x ⟨k, h⟩ * Qmat n ℓ x r ⟨k, h⟩ else 0)]
+  have hstep : ∀ k ∈ Finset.range (ℓ - 1),
+      (if h : k + 1 < ℓ then cvec n ℓ x ⟨k + 1, h⟩ * Qmat n ℓ x r ⟨k + 1, h⟩ else 0)
+        = (-1) ^ (k + 1) * powSum n x (k + 1) *
+            (if k + 1 ≤ (r : ℕ) + 1 then elemSymm n x ((r : ℕ) + 1 - (k + 1)) else 0) := by
+    intro k hk
+    rw [Finset.mem_range] at hk
+    have hk' : k + 1 < ℓ := by omega
+    rw [dif_pos hk']
+    rw [Qmat_apply_of_ne_zero (i := ⟨k + 1, hk'⟩) (r := r) (by simp), cvec]
+    simp only [Fin.val_mk, Nat.succ_ne_zero, if_false]
+  have hsum' : ∑ k ∈ Finset.range (ℓ - 1),
+      (if h : k + 1 < ℓ then cvec n ℓ x ⟨k + 1, h⟩ * Qmat n ℓ x r ⟨k + 1, h⟩ else 0)
+      = ∑ k ∈ Finset.range (ℓ - 1),
+          (-1) ^ (k + 1) * powSum n x (k + 1) *
+            (if k + 1 ≤ (r : ℕ) + 1 then elemSymm n x ((r : ℕ) + 1 - (k + 1)) else 0) :=
+    Finset.sum_congr rfl hstep
+  rw [hsum']
+  by_cases hr : (r : ℕ) + 1 = ℓ
+  · rw [avec, if_pos hr]
+    have hiff : ∀ k ∈ Finset.range (ℓ - 1), (k + 1 ≤ (r : ℕ) + 1) := by
+      intro k hk
+      rw [Finset.mem_range] at hk
+      omega
+    have hsum : ∑ k ∈ Finset.range (ℓ - 1),
+        (-1) ^ (k + 1) * powSum n x (k + 1) *
+          (if k + 1 ≤ (r : ℕ) + 1 then elemSymm n x ((r : ℕ) + 1 - (k + 1)) else 0)
+        = ∑ k ∈ Finset.range (ℓ - 1), (-1) ^ (k + 1) * powSum n x (k + 1) *
+            elemSymm n x (ℓ - 1 - k) := by
+      apply Finset.sum_congr rfl
+      intro k hk
+      rw [if_pos (hiff k hk)]
+      congr 2
+      omega
+    rw [hsum]
+    have hterm0'' : ((r : ℕ) + 1 : ℤ) * elemSymm n x ((r : ℕ) + 1) = (ℓ : ℤ) * elemSymm n x ℓ := by
+      have h' : ((r : ℕ) + 1) = ℓ := by omega
+      have hcast' : (ℓ : ℤ) = ((r : ℕ) : ℤ) + 1 := by
+        have h2 : (ℓ : ℤ) = (((r : ℕ) + 1 : ℕ) : ℤ) := by rw [h']
+        rw [h2]
+        push_cast
+        ring
+      rw [hcast']
+      congr 2
+    rw [hterm0'']
+    have hsplit : ∑ k ∈ Finset.range ℓ, (-1) ^ (k + 1) * powSum n x (k + 1) * elemSymm n x (ℓ - 1 - k)
+        = ∑ k ∈ Finset.range (ℓ - 1), (-1) ^ (k + 1) * powSum n x (k + 1) * elemSymm n x (ℓ - 1 - k)
+          + (-1) ^ (ℓ - 1 + 1) * powSum n x (ℓ - 1 + 1) * elemSymm n x (ℓ - 1 - (ℓ - 1)) := by
+      rw [← Finset.sum_range_succ (fun k => (-1) ^ (k + 1) * powSum n x (k + 1) * elemSymm n x (ℓ - 1 - k)) (ℓ - 1),
+        show ℓ - 1 + 1 = ℓ by omega]
+    have hconv := conv_shift n ℓ x
+    rw [hsplit] at hconv
+    have hlast : (-1 : ℤ) ^ (ℓ - 1 + 1) * powSum n x (ℓ - 1 + 1) * elemSymm n x (ℓ - 1 - (ℓ - 1))
+        = (-1) ^ ℓ * powSum n x ℓ := by
+      rw [show ℓ - 1 + 1 = ℓ by omega, show ℓ - 1 - (ℓ - 1) = 0 by omega, elemSymm_zero, mul_one]
+    rw [hlast] at hconv
+    have hcast : ((ℓ - 1 : ℕ) : ℤ) = (ℓ : ℤ) - 1 := by
+      rw [Nat.cast_sub (by omega : 1 ≤ ℓ)]
+      norm_num
+    have hsign : (-1 : ℤ) ^ ℓ = -(-1) ^ (ℓ - 1) := by
+      rw [show (-1 : ℤ) ^ ℓ = (-1) ^ (ℓ - 1) * (-1) ^ 1 by rw [← pow_add]; congr 1; omega]
+      ring
+    rw [hsign] at hconv
+    linear_combination hconv
+  · push_neg at hr
+    rw [avec, if_neg (by omega)]
+    have hsub : Finset.range ((r : ℕ) + 1) ⊆ Finset.range (ℓ - 1) := by
+      intro k hk
+      rw [Finset.mem_range] at hk ⊢
+      omega
+    rw [← Finset.sum_subset hsub]
+    · have hcongr : ∑ k ∈ Finset.range ((r : ℕ) + 1),
+          (-1) ^ (k + 1) * powSum n x (k + 1) *
+            (if k + 1 ≤ (r : ℕ) + 1 then elemSymm n x ((r : ℕ) + 1 - (k + 1)) else 0)
+          = ∑ k ∈ Finset.range ((r : ℕ) + 1),
+              (-1) ^ (k + 1) * powSum n x (k + 1) * elemSymm n x ((r : ℕ) - k) := by
+        apply Finset.sum_congr rfl
+        intro k hk
+        rw [Finset.mem_range] at hk
+        rw [if_pos (by omega)]
+        congr 2
+        omega
+      rw [hcongr]
+      have hconv := conv_shift n ((r : ℕ) + 1) x
+      rw [show (r : ℕ) + 1 - 1 = (r : ℕ) by omega] at hconv
+      rw [hconv]
+      push_cast
+      ring
+    · intro k hk hnk
+      rw [Finset.mem_range] at hk hnk
+      rw [if_neg (by omega), mul_zero]
+
+
+private lemma det_minor_last (n k : ℕ) (x : Fin n → ℤ) :
+    ((Qmat n (k + 1) x).submatrix (Fin.last k).succAbove (Fin.succAbove ⟨0, by omega⟩)).det = 1 := by
+  have htri : ((Qmat n (k + 1) x).submatrix (Fin.last k).succAbove
+      (Fin.succAbove ⟨0, by omega⟩)).BlockTriangular OrderDual.toDual := by
+    intro i j hij
+    have hlt : (i : ℕ) < (j : ℕ) := by exact_mod_cast hij
+    rw [Matrix.submatrix_apply, Fin.succAbove_last]
+    have hj : (Fin.succAbove (⟨0, by omega⟩ : Fin (k + 1)) j : Fin (k + 1)) = j.succ := by
+      rw [Fin.zero_eta, Fin.succAbove_zero]
+    rw [hj]
+    rw [Qmat_apply_of_ne_zero (i := j.succ) (r := i.castSucc) (by simp)]
+    rw [if_neg (by simp; omega)]
+  rw [Matrix.det_of_lowerTriangular _ htri]
+  apply Finset.prod_eq_one
+  intro i _
+  rw [Matrix.submatrix_apply, Fin.succAbove_last]
+  have hj : (Fin.succAbove (⟨0, by omega⟩ : Fin (k + 1)) i : Fin (k + 1)) = i.succ := by
+    rw [Fin.zero_eta, Fin.succAbove_zero]
+  rw [hj]
+  rw [Qmat_apply_of_ne_zero (i := i.succ) (r := i.castSucc) (by simp)]
+  rw [if_pos (by simp)]
+  have h : ((i.castSucc : Fin (k + 1)) : ℕ) + 1 - ((i.succ : Fin (k + 1)) : ℕ) = 0 := by
+    simp [Fin.coe_castSucc, Fin.val_succ]
+  rw [h, elemSymm_zero]
+
+private lemma det_updateCol (n k : ℕ) (x : Fin n → ℤ) :
+    ((Qmat n (k + 1) x).updateCol ⟨0, by omega⟩
+        (fun r => ∑ i, cvec n (k + 1) x i • Qmat n (k + 1) x r i)).det
+      = (Qmat n (k + 1) x).det := by
+  rw [Matrix.det_updateCol_sum]
+  simp [cvec]
+
+private lemma updateCol_submatrix (n k : ℕ) (x : Fin n → ℤ) :
+    ((Qmat n (k + 1) x).updateCol ⟨0, by omega⟩ (avec n (k + 1) x)).submatrix
+        (Fin.last k).succAbove (⟨0, by omega⟩ : Fin (k + 1)).succAbove
+      = (Qmat n (k + 1) x).submatrix (Fin.last k).succAbove (⟨0, by omega⟩ : Fin (k + 1)).succAbove := by
+  ext i j
+  rw [Matrix.submatrix_apply, Matrix.submatrix_apply]
+  rw [Matrix.updateCol_ne (j' := ((⟨0, by omega⟩ : Fin (k + 1)).succAbove j)) (j := ⟨0, by omega⟩) (by simp)]
+
+private lemma det_modified (n k : ℕ) (x : Fin n → ℤ) :
+    ((Qmat n (k + 1) x).updateCol ⟨0, by omega⟩ (avec n (k + 1) x)).det = powSum n x (k + 1) := by
+  rw [Matrix.det_succ_column _ ⟨0, by omega⟩]
+  rw [Finset.sum_eq_single (Fin.last k)]
+  · have hval : ((Fin.last k : Fin (k + 1)) : ℕ) = k := Fin.val_last _
+    have hav : avec n (k + 1) x (Fin.last k) = (-1) ^ k * powSum n x (k + 1) := by
+      simp [avec, hval, Nat.add_sub_cancel]
+    have hcol : (Qmat n (k + 1) x).updateCol ⟨0, by omega⟩ (avec n (k + 1) x) (Fin.last k)
+        ⟨0, by omega⟩ = (-1) ^ k * powSum n x (k + 1) := by
+      rw [Matrix.updateCol_self]
+      exact hav
+    rw [hcol]
+    have hsign : ((Fin.last k : Fin (k + 1)) : ℕ) + ((⟨0, by omega⟩ : Fin (k + 1)) : ℕ) = k := by
+      rw [hval]; simp
+    rw [hsign]
+    rw [updateCol_submatrix n k x, det_minor_last n k x]
+    rw [mul_one]
+    have h2 : (-1 : ℤ) ^ k * (-1) ^ k = 1 := by
+      rw [← pow_add]; exact Even.neg_one_pow ⟨k, by ring⟩
+    calc (-1 : ℤ) ^ k * ((-1) ^ k * powSum n x (k + 1))
+        = ((-1) ^ k * (-1) ^ k) * powSum n x (k + 1) := by ring
+      _ = powSum n x (k + 1) := by rw [h2, one_mul]
+  · intro b _ hb
+    have hbval : ((Fin.last k : Fin (k + 1)) : ℕ) = k := Fin.val_last _
+    have hz : avec n (k + 1) x b = 0 := by
+      simp only [avec]
+      rw [if_neg]
+      intro h
+      apply hb
+      have h0 : (b : ℕ) = 0 := by omega
+      exact Fin.ext (by rw [Fin.val_last]; omega)
+    rw [Matrix.updateCol_self, hz]
+    show _ * (0 : ℤ) * _ = 0
+    ring
+  · intro h
+    exact absurd (Finset.mem_univ _) h
+
+private theorem det_Qmat_eq_powSum_aux (n ℓ : ℕ) (x : Fin n → ℤ) (hℓ : 1 ≤ ℓ) :
+    (Qmat n ℓ x).det = powSum n x ℓ := by
+  obtain ⟨k, rfl⟩ : ∃ k, ℓ = k + 1 := ⟨ℓ - 1, by omega⟩
+  have h1 : (Qmat n (k + 1) x).det
+      = ((Qmat n (k + 1) x).updateCol ⟨0, by omega⟩ (avec n (k + 1) x)).det := by
+    rw [← det_updateCol n k x]
+    congr 1
+    rw [show (fun r => ∑ i, cvec n (k + 1) x i • Qmat n (k + 1) x r i) = avec n (k + 1) x from by
+      funext r
+      rw [show (∑ i, cvec n (k + 1) x i • Qmat n (k + 1) x r i)
+          = ∑ i, cvec n (k + 1) x i * Qmat n (k + 1) x r i from by
+        apply Finset.sum_congr rfl
+        intro i _
+        rw [smul_eq_mul]]
+      exact sum_cvec_mul n (k + 1) x (by omega) r]
+  rw [h1]
+  exact det_modified n k x
+
+private theorem det_Qmat_eq_powSum (n ℓ : ℕ) (x : Fin n → ℤ) (hℓ : 1 ≤ ℓ) :
+    powSum n x ℓ = det ℓ (Qmat n ℓ x) := by
+  exact (det_Qmat_eq_powSum_aux n ℓ x hℓ).symm.trans (det_eq_mathlib ℓ (Qmat n ℓ x)).symm
+
 /-- 27. Theorem: `det (P_ℓ) = ℓ! c_ℓ` and `det (Q_ℓ) = s_ℓ`. -/
 theorem det_Pmat_Qmat (n ℓ : ℕ) (x : Fin n → ℤ) (hn : 1 ≤ n) (hℓ : 1 ≤ ℓ) :
     det ℓ (Pmat n ℓ x) = (Nat.factorial ℓ : ℤ) * elemSymm n x ℓ ∧
       powSum n x ℓ = det ℓ (Qmat n ℓ x) := by
-  sorry
+  constructor
+  · sorry
+  · exact det_Qmat_eq_powSum n ℓ x hℓ
 
 end Det
