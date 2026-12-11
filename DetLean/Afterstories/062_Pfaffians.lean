@@ -9716,3 +9716,22 @@ lemma finrank_orthogonal_span_pair_add_two' (B : LinearMap.BilinForm K V)
   exact Det.PfSignSq.finrank_orthogonal_span_pair_add_two hB hfe1
 
 end PfCanonInd
+
+namespace Det
+namespace PfCanonInd
+
+variable {K V : Type*} [Field K] [AddCommGroup V] [Module K V] [FiniteDimensional K V]
+
+/-- A submodule of dimension `0` is trivial. -/
+lemma submodule_eq_bot_of_finrank (W : Submodule K V) (h : finrank K W = 0) : W = ⊥ :=
+  (Submodule.finrank_eq_zero (R := K)).mp h
+
+/-- The orthogonal complement of a subspace of codimension `2` in a nondegenerate
+space has dimension `2`. -/
+lemma finrank_orthogonal_eq_two (B : LinearMap.BilinForm K V) (hnd : B.Nondegenerate)
+    (hR : B.IsRefl) (Z : Submodule K V) (hZ : finrank K Z + 2 = finrank K V) :
+    finrank K (B.orthogonal Z) = 2 := by
+  have h := LinearMap.BilinForm.finrank_orthogonal hnd hR Z
+  omega
+
+end PfCanonInd
