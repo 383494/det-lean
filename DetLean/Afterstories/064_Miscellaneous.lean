@@ -27,12 +27,6 @@ def principalMinor {n : ℕ} (A : Matrix (Fin n) (Fin n) ℤ) (s : Finset (Fin n
 def principalMinorSum (n : ℕ) (A : Matrix (Fin n) (Fin n) ℤ) (k : ℕ) : ℤ :=
   ∑ s ∈ Finset.powersetCard k (Finset.univ : Finset (Fin n)), principalMinor A s
 
-/-- The sum of the determinants of all `k × k` submatrices of an `m × n` matrix. -/
-def minorSum {m n : ℕ} (A : Matrix (Fin m) (Fin n) ℤ) (k : ℕ) : ℤ :=
-  ∑ rows : { rows : Finset (Fin m) // rows.card = k },
-    ∑ cols : { cols : Finset (Fin n) // cols.card = k },
-      (A.submatrix (rows.1.orderEmbOfFin rows.2) (cols.1.orderEmbOfFin cols.2)).det
-
 /-- The square submatrix obtained by deleting the rows and columns of a two-element set,
 with the sizes normalized to `n - 2`. -/
 def del2 {n : ℕ} (A : Matrix (Fin n) (Fin n) ℤ) (i j : Fin n) (h : i ≠ j) :
@@ -50,11 +44,9 @@ def del2RC {n : ℕ} (A : Matrix (Fin n) (Fin n) ℤ) (i k l : Fin n) (hik : i �
 /-- 3. Example: for `m ≥ n`, `A` of size `m × n`, `B` of size `n × m` and `k ≤ n`, the
 sum of the `k × k` principal minors of `AB` equals that of `BA`.
 
-Statement corrected: `minorSum` as defined sums over *all* `k × k` minors (rows and
-columns chosen independently), which does not satisfy the identity (e.g. for
-`A = [[1],[2]]`, `B = [[3,4]]`, `k = 1` the two sides are `21` and `11`). The book's
-example is about *principal* minors, so it is stated here with the same index set on
-both sides. -/
+Statement corrected: the original encoding summed over *all* `k × k` minors (rows
+and columns chosen independently), which does not satisfy the identity, so the
+statement below uses the book's *principal* minors (same index set on both sides). -/
 theorem minorSum_mul_comm (m n k : ℕ) (hmn : n ≤ m) (hk : k ≤ n)
     (A : Matrix (Fin m) (Fin n) ℤ) (B : Matrix (Fin n) (Fin m) ℤ) :
     (∑ rows : { rows : Finset (Fin m) // rows.card = k },
