@@ -8098,3 +8098,22 @@ lemma pcArcWord_nodup (σ : Equiv.Perm (Fin n)) (hσ : ∀ i, σ (σ i) = i)
   exact hnod
 
 end Det
+
+namespace Det
+namespace PfCanonInd
+variable {n : ℕ}
+lemma canonicalEntry_eq_zero (b : ℕ → ℤ) (i j : Fin n) (hij : i ≠ j)
+    (h2 : (i : ℕ) / 2 ≠ (j : ℕ) / 2) : canonicalEntry n b i j = 0 := by
+  unfold canonicalEntry
+  rw [if_neg hij, if_neg h2]
+lemma canonicalEntry_block_even (b : ℕ → ℤ) (i j : Fin n) (hij : i ≠ j)
+    (h2 : (i : ℕ) / 2 = (j : ℕ) / 2) (h3 : (i : ℕ) % 2 = 0) :
+    canonicalEntry n b i j = b ((i : ℕ) / 2) := by
+  unfold canonicalEntry
+  rw [if_neg hij, if_pos h2, if_pos h3]
+lemma canonicalEntry_block_odd (b : ℕ → ℤ) (i j : Fin n) (hij : i ≠ j)
+    (h2 : (i : ℕ) / 2 = (j : ℕ) / 2) (h3 : ¬ (i : ℕ) % 2 = 0) :
+    canonicalEntry n b i j = -b ((i : ℕ) / 2) := by
+  unfold canonicalEntry
+  rw [if_neg hij, if_pos h2, if_neg h3]
+end PfCanonInd
