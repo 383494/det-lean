@@ -6194,3 +6194,33 @@ lemma E_mul_apply_q (A : Matrix (Fin n) (Fin n) ℤ) (p q : Fin n) (hpq : p ≠ 
   simp
 
 end PfCanon2
+
+namespace Det
+namespace PfCanon2
+
+variable {n : ℕ}
+
+/-- The first `2 × 2` block of the canonical form is the `2 × 2` canonical block. -/
+lemma canonicalEntry_first (b : ℕ → ℤ) (i j : Fin 2) :
+    canonicalEntry (n + 2) b ⟨(i : ℕ), by omega⟩ ⟨(j : ℕ), by omega⟩ =
+      canonicalEntry 2 b i j := by
+  fin_cases i <;> fin_cases j <;> simp [canonicalEntry]
+
+/-- Entries of the canonical form with one index in the first block and one in the
+tail vanish. -/
+lemma canonicalEntry_mixed (b : ℕ → ℤ) (i : Fin 2) (j : Fin n) :
+    canonicalEntry (n + 2) b ⟨(i : ℕ), by omega⟩ ⟨(j : ℕ) + 2, by omega⟩ = 0 := by
+  unfold canonicalEntry
+  have hne : (⟨(i : ℕ), by omega⟩ : Fin (n + 2)) ≠ ⟨(j : ℕ) + 2, by omega⟩ := by
+    intro h
+    have := congrArg Fin.val h
+    simp only at this
+    have := i.isLt
+    omega
+  rw [if_neg hne]
+  have hdiv : ¬ (i : ℕ) / 2 = ((j : ℕ) + 2) / 2 := by
+    have := i.isLt
+    omega
+  rw [if_neg hdiv]
+
+end PfCanon2
