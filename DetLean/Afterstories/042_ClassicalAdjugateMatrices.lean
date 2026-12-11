@@ -786,19 +786,6 @@ private lemma det_adjugate_submatrix_card_pred (m : ℕ) (hm : 0 < m)
   ring
 
 
-theorem det_adjugate_submatrix (n k : ℕ) (A : Matrix (Fin n) (Fin n) ℤ)
-    (hk : 0 < k) (i j : Fin k → Fin n) (hi : StrictMono i) (hj : StrictMono j) :
-    ((adjugate n A).submatrix i j).det =
-      A.det ^ (k - 1) * (-1 : ℤ) ^ (∑ p : Fin k, ((j p : ℕ) + (i p : ℕ))) *
-        (A.submatrix
-          (fun x : Fin (n - k) => (Finset.univ \ Finset.image j Finset.univ).orderEmbOfFin
-            (by rw [card_compl, Finset.card_image_of_injective _ hj.injective, Finset.card_univ,
-              Fintype.card_fin]) x)
-          (fun y : Fin (n - k) => (Finset.univ \ Finset.image i Finset.univ).orderEmbOfFin
-            (by rw [card_compl, Finset.card_image_of_injective _ hi.injective, Finset.card_univ,
-              Fintype.card_fin]) y)).det := by
-  sorry
-
 private lemma det_adjugate_rat {n : ℕ} (A : Matrix (Fin n) (Fin n) ℚ) :
     A.adjugate.det = A.det ^ (n - 1) := by
   match n with
@@ -2108,5 +2095,308 @@ private lemma sign_eq_neg_one_pow_inversion_card {n : ℕ} (σ : Equiv.Perm (Fin
   · rintro ⟨a, b⟩ hp
     simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hp ⊢
     exact ⟨(b, a), ⟨hp.1, hp.2⟩, rfl⟩
+
+private lemma shuffle_sign_aux {k m n : ℕ} (h : k + m = n) (e : Fin k ⊕ Fin m ≃ Fin n)
+    (hl : StrictMono (e ∘ Sum.inl)) (hr : StrictMono (e ∘ Sum.inr)) :
+    Equiv.Perm.sign ((finSumFinEquiv.trans (finCongr h)).symm.trans e) =
+      (-1) ^ (∑ a, (e (.inl a) : ℕ) + ∑ a : Fin k, (a : ℕ)) := by
+  have hl' (a b) : e (.inl a) < e (.inl b) ↔ a < b := hl.lt_iff_lt
+  have hr' (a b) : e (.inr a) < e (.inr b) ↔ a < b := hr.lt_iff_lt
+  have h₁ (a b : Fin k) : Fin.castAdd m a < Fin.castAdd m b ↔ a < b := Iff.rfl
+  have h₂ (a : Fin k) (b : Fin m) : Fin.castAdd m a < Fin.natAdd k b := by
+    simp only [Fin.lt_def]
+    show (a : ℕ) < k + (b : ℕ)
+    have := a.isLt
+    omega
+  have h₃ {α : Type} [Preorder α] (a b : α) : ¬(a < b ∧ b < a) := fun h ↦ lt_asymm h.1 h.2
+  have hcount (a : Fin k) : (Finset.univ.filter fun b : Fin m => e (Sum.inr b) < e (Sum.inl a)).card
+      + a = (e (.inl a) : ℕ) := by
+    rw [← Fin.card_Iio, ← Fin.card_Iio (e _), ← Finset.filter_gt_eq_Iio, ← Finset.filter_gt_eq_Iio]
+    simp only [Finset.card_filter, ← e.sum_comp (fun _ ↦ ite _ _ _), Fintype.sum_sum_type, hl']
+    ring
+  have hsign (τ : Equiv.Perm (Fin n)) :
+      Equiv.Perm.sign τ = ∏ y, ∏ x, if x < y ∧ τ y < τ x then (-1 : ℤˣ) else 1 := by
+    rw [τ.sign_eq_prod_prod_Iio]
+    refine Finset.prod_congr rfl fun y _ => ?_
+    rw [show Finset.Iio y = Finset.univ.filter (fun x => x < y) from
+      (Finset.filter_gt_eq_Iio (a := y)).symm, Finset.prod_filter]
+    refine Finset.prod_congr rfl fun x _ => ?_
+    by_cases hxy : x < y
+    · by_cases hτ : τ x < τ y
+      · rw [if_pos hxy, if_pos hτ, if_neg (fun h => not_lt.mpr hτ.le h.2)]
+      · have hτ' : τ y < τ x :=
+          lt_of_le_of_ne (not_lt.mp hτ) (Ne.symm (τ.injective.ne (ne_of_lt hxy)))
+        rw [if_pos hxy, if_neg hτ, if_pos ⟨hxy, hτ'⟩]
+    · rw [if_neg hxy, if_neg (fun h => hxy h.1)]
+  set E := finSumFinEquiv.trans (finCongr h)
+  rw [hsign, ← E.prod_comp]
+  simp_rw [← E.prod_comp (fun _ ↦ ite _ _ _)]
+  have hprod :
+      (∏ x : Fin k ⊕ Fin m, ∏ i : Fin k ⊕ Fin m,
+          if E i < E x ∧ (E.symm.trans e) (E x) < (E.symm.trans e) (E i) then (-1 : ℤˣ) else 1) =
+        ∏ x : Fin m, ∏ y : Fin k,
+          if e (Sum.inr x) < e (Sum.inl y) then (-1 : ℤˣ) else 1 := by
+    simp [Fintype.prod_sum_type, E, hl', hr', h₁, h₂, not_lt.mpr (h₂ _ _).le, h₃]
+  rw [hprod, Finset.prod_comm, ← Finset.sum_congr rfl fun a _ ↦ hcount a, Finset.sum_add_distrib, add_assoc,
+    ← two_mul, pow_add, pow_mul]
+  simp [Finset.prod_ite, Finset.prod_pow_eq_pow_sum]
+
+
+private lemma jacobi_aux {R : Type*} [CommRing R] (n k : ℕ) (A : Matrix (Fin n) (Fin n) R)
+    (I J : Finset (Fin n))
+    (hI : I.card = k) (hJ : J.card = k) :
+    A.det * ((A.adjugate).submatrix
+        ((Finset.univ \ J).orderEmbOfFin (k := n - k) (by rw [card_compl, hJ]))
+        ((Finset.univ \ I).orderEmbOfFin (k := n - k) (by rw [card_compl, hI]))).det =
+      (-1) ^ (∑ i ∈ I, (i : ℕ) + ∑ j ∈ J, (j : ℕ)) * A.det ^ (n - k) *
+        (A.submatrix (I.orderEmbOfFin hI) (J.orderEmbOfFin hJ)).det := by
+  set ε : R := (-1) ^ (∑ i ∈ I, (i : ℕ) + ∑ j ∈ J, (j : ℕ)) with hεdef
+  have hI' : (Finset.univ \ I).card = n - k := by rw [card_compl, hI]
+  have hJ' : (Finset.univ \ J).card = n - k := by rw [card_compl, hJ]
+  set P := finSumEquivOfFinset hI hI' with hPdef
+  set Q := finSumEquivOfFinset hJ hJ' with hQdef
+  set B := A.submatrix P Q with hBdef
+  set C := (A.adjugate).submatrix Q P with hCdef
+  have hBC : B * C = fromBlocks (A.det • 1) 0 0 (A.det • 1) := by
+    ext (i | i) (j | j) <;> simp [B, C, Matrix.mul_adjugate, Matrix.one_apply]
+  rw [← fromBlocks_toBlocks B, ← fromBlocks_toBlocks C, fromBlocks_multiply,
+    fromBlocks_inj] at hBC
+  have hC : C.toBlocks₂₂ =
+      (A.adjugate).submatrix ((Finset.univ \ J).orderEmbOfFin (k := n - k) hJ')
+        ((Finset.univ \ I).orderEmbOfFin (k := n - k) hI') := by
+    ext i j
+    simp only [C, toBlocks₂₂, P, Q, finSumEquivOfFinset_inr, Matrix.submatrix_apply]
+    rfl
+  have hB₁₁ : B.toBlocks₁₁ = A.submatrix (I.orderEmbOfFin hI) (J.orderEmbOfFin hJ) := by
+    ext i j
+    simp only [B, toBlocks₁₁, P, Q, finSumEquivOfFinset_inl, Matrix.submatrix_apply]
+    rfl
+  have hBM : B * fromBlocks 1 C.toBlocks₁₂ 0 C.toBlocks₂₂ =
+      fromBlocks B.toBlocks₁₁ 0 B.toBlocks₂₁ (A.det • 1) := by
+    rw [← fromBlocks_toBlocks B, fromBlocks_multiply]
+    simp [hBC.2.1, hBC.2.2.2]
+  have hdet := congrArg Matrix.det hBM
+  rw [Matrix.det_mul, Matrix.det_fromBlocks_zero₂₁, Matrix.det_one, one_mul,
+    Matrix.det_fromBlocks_zero₁₂, Matrix.det_smul, Matrix.det_one,
+    Fintype.card_fin] at hdet
+  -- hdet : B.det * C.toBlocks₂₂.det = A.det ^ (n - k) * B.toBlocks₁₁.det
+  have hk : k ≤ n := by
+    rw [← hI]
+    simpa using Finset.card_le_univ I
+  have hkn : k + (n - k) = n := Nat.add_sub_of_le hk
+  set E := finSumFinEquiv.trans (finCongr hkn)
+  have hshuffle (S : Finset (Fin n)) (hS : S.card = k) (hS' : (Finset.univ \ S).card = n - k) :
+      Equiv.Perm.sign (E.symm.trans (finSumEquivOfFinset hS hS')) =
+        (-1) ^ (∑ i ∈ S, (i : ℕ) + ∑ a : Fin k, (a : ℕ)) := by
+    rw [shuffle_sign_aux hkn (finSumEquivOfFinset hS hS')
+      (S.orderEmbOfFin hS).strictMono (Sᶜ.orderEmbOfFin hS').strictMono]
+    simp only [finSumEquivOfFinset_inl]
+    conv_rhs => rw [← S.map_orderEmbOfFin_univ hS, Finset.sum_map, RelEmbedding.coe_toEmbedding]
+  have h1 := hshuffle I hI hI'
+  have h2 := hshuffle J hJ hJ'
+  have hsign : (Equiv.Perm.sign (Q.symm.trans P) : R) = ε := by
+    have hPQ : (E.symm.trans Q).symm.trans (E.symm.trans P) = Q.symm.trans P := by
+      ext x
+      simp
+    rw [← hPQ, Equiv.Perm.sign_trans, Equiv.Perm.sign_symm, h1, h2, ← pow_add,
+      show (∑ i ∈ I, (i : ℕ) + ∑ a : Fin k, (a : ℕ)) + (∑ i ∈ J, (i : ℕ) + ∑ a : Fin k, (a : ℕ)) =
+        (∑ i ∈ I, (i : ℕ) + ∑ j ∈ J, (j : ℕ)) + 2 * ∑ a : Fin k, (a : ℕ) from by ring,
+      pow_add, pow_mul]
+    simp [ε]
+  have hAe : A = B.submatrix P.symm Q.symm := by
+    ext i j
+    show A i j = A (P (P.symm i)) (Q (Q.symm j))
+    rw [Equiv.apply_symm_apply, Equiv.apply_symm_apply]
+  have hAdet : A.det = (Equiv.Perm.sign (Q.symm.trans P) : R) * B.det := by
+    rw [hAe]
+    have hfac : B.submatrix P.symm Q.symm =
+        (B.submatrix P.symm P.symm).submatrix id (Q.symm.trans P) := by
+      ext a b
+      show B (P.symm a) (Q.symm b) = B (P.symm a) (P.symm ((Q.symm.trans P) b))
+      simp only [Equiv.trans_apply, Equiv.symm_apply_apply]
+    rw [hfac, Matrix.det_permute', Matrix.det_submatrix_equiv_self]
+  have hε : ε ^ 2 = 1 := by
+    rw [hεdef, ← pow_mul]
+    norm_num
+  have hεmul : ε * ε = 1 := by
+    rw [← sq, hε]
+  have hBdet : B.det = (Equiv.Perm.sign (Q.symm.trans P) : R) * A.det := by
+    rw [hAdet, hsign]
+    rw [show ε * (ε * B.det) = (ε * ε) * B.det from by ring, hεmul, one_mul]
+  rw [hBdet, hB₁₁, hC, hsign] at hdet
+  linear_combination ε * hdet - (A.det * ((A.adjugate).submatrix
+    ((Finset.univ \ J).orderEmbOfFin (k := n - k) hJ')
+    ((Finset.univ \ I).orderEmbOfFin (k := n - k) hI')).det) * hεmul
+
+
+theorem det_adjugate_submatrix (n k : ℕ) (A : Matrix (Fin n) (Fin n) ℤ)
+    (hk : 0 < k) (i j : Fin k → Fin n) (hi : StrictMono i) (hj : StrictMono j) :
+    ((adjugate n A).submatrix i j).det =
+      A.det ^ (k - 1) * (-1 : ℤ) ^ (∑ p : Fin k, ((j p : ℕ) + (i p : ℕ))) *
+        (A.submatrix
+          (fun x : Fin (n - k) => (Finset.univ \ Finset.image j Finset.univ).orderEmbOfFin
+            (by rw [card_compl, Finset.card_image_of_injective _ hj.injective, Finset.card_univ,
+              Fintype.card_fin]) x)
+          (fun y : Fin (n - k) => (Finset.univ \ Finset.image i Finset.univ).orderEmbOfFin
+            (by rw [card_compl, Finset.card_image_of_injective _ hi.injective, Finset.card_univ,
+              Fintype.card_fin]) y)).det := by
+  rcases Nat.lt_or_ge k n with hkn | hnk
+  · rcases eq_or_lt_of_le (Nat.one_le_iff_ne_zero.mpr hk.ne') with h1 | h1
+    · subst h1
+      exact det_adjugate_submatrix_one n A i j hi hj
+    · by_cases hA : A.det = 0
+      · rw [det_adjugate_submatrix_of_det_eq_zero A (by omega) i j hA, hA]
+        simp [show k - 1 ≠ 0 by omega]
+      · -- main case: 1 < k < n and det A ≠ 0
+        have hIcard : (Finset.image i Finset.univ).card = k := by
+          rw [Finset.card_image_of_injective _ hi.injective, Finset.card_univ, Fintype.card_fin]
+        have hJcard : (Finset.image j Finset.univ).card = k := by
+          rw [Finset.card_image_of_injective _ hj.injective, Finset.card_univ, Fintype.card_fin]
+        have hI' : (Finset.univ \ Finset.image i Finset.univ).card = n - k := by
+          rw [card_compl, hIcard]
+        have hJ' : (Finset.univ \ Finset.image j Finset.univ).card = n - k := by
+          rw [card_compl, hJcard]
+        have hJc : (Finset.univ \ Finset.image j Finset.univ).card = n - k := hJ'
+        have hIc : (Finset.univ \ Finset.image i Finset.univ).card = n - k := hI'
+        have h := jacobi_aux n (n - k) A (Finset.univ \ Finset.image j Finset.univ)
+          (Finset.univ \ Finset.image i Finset.univ) hJc hIc
+        -- Transfer the left adjugate minor across the double complement.
+        have himg : ∀ (S : Finset (Fin n)) (r : Fin k → Fin n) (hr : StrictMono r)
+            (hrS : Finset.image r Finset.univ = S),
+            Finset.image (fun x : Fin (n - (n - k)) =>
+              r (finCongr (by omega : n - (n - k) = k) x)) Finset.univ = S := by
+          intro S r hr hrS
+          rw [← hrS]
+          ext y
+          simp only [Function.comp_apply, Finset.mem_image, Finset.mem_univ, true_and]
+          constructor
+          · rintro ⟨x, rfl⟩
+            exact ⟨_, rfl⟩
+          · rintro ⟨x, rfl⟩
+            exact ⟨(finCongr (by omega : n - (n - k) = k)).symm x, by simp⟩
+        have hleft : ∀ (S : Finset (Fin n)) (hS : S.card = k)
+            (h1 : (Finset.univ \ (Finset.univ \ S)).card = n - (n - k))
+            (r : Fin k → Fin n) (hr : StrictMono r) (hrS : Finset.image r Finset.univ = S),
+            (Finset.univ \ (Finset.univ \ S)).orderEmbOfFin h1 =
+              r ∘ finCongr (by omega : n - (n - k) = k) := by
+          intro S hS h1 r hr hrS
+          have hfs : ∀ x : Fin (n - (n - k)),
+              r (finCongr (by omega : n - (n - k) = k) x) ∈
+              Finset.univ \ (Finset.univ \ S) := by
+            intro x
+            refine Finset.mem_sdiff.mpr ⟨Finset.mem_univ _, fun hmem => ?_⟩
+            have hx : r (finCongr (by omega : n - (n - k) = k) x) ∈ S := by
+              have hmem' : r (finCongr (by omega : n - (n - k) = k) x) ∈
+                  Finset.image (fun x : Fin (n - (n - k)) =>
+                    r (finCongr (by omega : n - (n - k) = k) x)) Finset.univ :=
+                Finset.mem_image.mpr ⟨x, Finset.mem_univ _, rfl⟩
+              rwa [himg S r hr hrS] at hmem'
+            exact (Finset.mem_sdiff.mp hmem).2 hx
+          have hmono : StrictMono (fun x : Fin (n - (n - k)) =>
+              r (finCongr (by omega : n - (n - k) = k) x)) :=
+            hr.comp (fun x y hxy => hxy)
+          exact (Finset.orderEmbOfFin_unique h1 hfs hmono).symm
+        have hli := hleft (Finset.image i Finset.univ) hIcard
+          (by rw [card_compl, hI']) i hi rfl
+        have hlj := hleft (Finset.image j Finset.univ) hJcard
+          (by rw [card_compl, hJ']) j hj rfl
+        have hleftdet : ((A.adjugate).submatrix
+            ((Finset.univ \ (Finset.univ \ Finset.image i Finset.univ)).orderEmbOfFin
+              (by rw [card_compl, hI']))
+            ((Finset.univ \ (Finset.univ \ Finset.image j Finset.univ)).orderEmbOfFin
+              (by rw [card_compl, hJ']))).det =
+            ((A.adjugate).submatrix i j).det := by
+          rw [hli, hlj]
+          rw [show (A.adjugate).submatrix (i ∘ finCongr (by omega : n - (n - k) = k))
+              (j ∘ finCongr (by omega : n - (n - k) = k)) =
+              ((A.adjugate).submatrix i j).submatrix (finCongr (by omega : n - (n - k) = k))
+                (finCongr (by omega : n - (n - k) = k)) from rfl]
+          rw [Matrix.det_submatrix_equiv_self]
+        rw [hleftdet] at h
+        rw [show n - (n - k) = k from by omega] at h
+        -- The right minor is already the target one.
+        have hright : (A.submatrix
+            ((Finset.univ \ Finset.image j Finset.univ).orderEmbOfFin (by rw [card_compl, hJcard]))
+            ((Finset.univ \ Finset.image i Finset.univ).orderEmbOfFin (by rw [card_compl, hIcard]))).det =
+            (A.submatrix
+              (fun x : Fin (n - k) => (Finset.univ \ Finset.image j Finset.univ).orderEmbOfFin
+                (by rw [card_compl, Finset.card_image_of_injective _ hj.injective, Finset.card_univ,
+                  Fintype.card_fin]) x)
+              (fun y : Fin (n - k) => (Finset.univ \ Finset.image i Finset.univ).orderEmbOfFin
+                (by rw [card_compl, Finset.card_image_of_injective _ hi.injective, Finset.card_univ,
+                  Fintype.card_fin]) y)).det := by
+          congr 3 <;> exact funext fun x => congrFun (orderEmbOfFin_proof_irrel _ _ _) x
+        rw [hright] at h
+        -- The sign is the target sign.
+        have hsign : (-1 : ℤ) ^ (∑ x ∈ Finset.univ \ Finset.image j Finset.univ, (x : ℕ) +
+            ∑ x ∈ Finset.univ \ Finset.image i Finset.univ, (x : ℕ)) =
+            (-1 : ℤ) ^ (∑ p : Fin k, ((j p : ℕ) + (i p : ℕ))) := by
+          apply neg_one_pow_eq_of_even
+          have hjsum : (∑ p : Fin k, (j p : ℕ)) = ∑ x ∈ Finset.image j Finset.univ, (x : ℕ) :=
+            sum_image_eq_sum j hj
+          have hisum : (∑ p : Fin k, (i p : ℕ)) = ∑ x ∈ Finset.image i Finset.univ, (x : ℕ) :=
+            sum_image_eq_sum i hi
+          have hA := Finset.sum_sdiff (Finset.subset_univ (Finset.image j Finset.univ))
+            (f := fun x : Fin n => (x : ℕ))
+          have hB := Finset.sum_sdiff (Finset.subset_univ (Finset.image i Finset.univ))
+            (f := fun x : Fin n => (x : ℕ))
+          rw [← hjsum] at hA
+          rw [← hisum] at hB
+          have key : (∑ x ∈ Finset.univ \ Finset.image j Finset.univ, (x : ℕ) +
+              ∑ x ∈ Finset.univ \ Finset.image i Finset.univ, (x : ℕ) +
+              (∑ p : Fin k, (j p : ℕ) + ∑ p : Fin k, (i p : ℕ))) % 2 = 0 := by
+            have key2 : (∑ x ∈ Finset.univ \ Finset.image j Finset.univ, (x : ℕ) +
+                ∑ p : Fin k, (j p : ℕ) + (∑ x ∈ Finset.univ \ Finset.image i Finset.univ, (x : ℕ) +
+                ∑ p : Fin k, (i p : ℕ))) % 2 = 0 := by
+              rw [hA, hB]
+              have : (∑ x : Fin n, (x : ℕ)) + ∑ x : Fin n, (x : ℕ) =
+                  2 * ∑ x : Fin n, (x : ℕ) := by ring
+              omega
+            omega
+          have hsplit : (∑ p : Fin k, ((j p : ℕ) + (i p : ℕ))) =
+              (∑ p : Fin k, (j p : ℕ)) + ∑ p : Fin k, (i p : ℕ) := Finset.sum_add_distrib
+          rw [hsplit]
+          simpa only [add_assoc] using key
+        rw [hsign] at h
+        -- Finish: divide by A.det.
+        have hpow : A.det ^ k = A.det * A.det ^ (k - 1) := by
+          rw [← pow_succ']
+          congr 1
+          omega
+        have h' : A.det * ((adjugate n A).submatrix i j).det =
+            A.det * ((A.det ^ (k - 1) * (-1 : ℤ) ^ (∑ p : Fin k, ((j p : ℕ) + (i p : ℕ)))) *
+              (A.submatrix
+                (fun x : Fin (n - k) => (Finset.univ \ Finset.image j Finset.univ).orderEmbOfFin
+                  (by rw [card_compl, Finset.card_image_of_injective _ hj.injective, Finset.card_univ,
+                    Fintype.card_fin]) x)
+                (fun y : Fin (n - k) => (Finset.univ \ Finset.image i Finset.univ).orderEmbOfFin
+                  (by rw [card_compl, Finset.card_image_of_injective _ hi.injective, Finset.card_univ,
+                    Fintype.card_fin]) y)).det) := by
+          calc A.det * ((adjugate n A).submatrix i j).det
+              = (-1 : ℤ) ^ (∑ p : Fin k, ((j p : ℕ) + (i p : ℕ))) * A.det ^ k *
+                  (A.submatrix
+                    (fun x : Fin (n - k) => (Finset.univ \ Finset.image j Finset.univ).orderEmbOfFin
+                      (by rw [card_compl, Finset.card_image_of_injective _ hj.injective, Finset.card_univ,
+                        Fintype.card_fin]) x)
+                    (fun y : Fin (n - k) => (Finset.univ \ Finset.image i Finset.univ).orderEmbOfFin
+                      (by rw [card_compl, Finset.card_image_of_injective _ hi.injective, Finset.card_univ,
+                        Fintype.card_fin]) y)).det := h
+            _ = A.det * ((A.det ^ (k - 1) * (-1 : ℤ) ^ (∑ p : Fin k, ((j p : ℕ) + (i p : ℕ)))) *
+                  (A.submatrix
+                    (fun x : Fin (n - k) => (Finset.univ \ Finset.image j Finset.univ).orderEmbOfFin
+                      (by rw [card_compl, Finset.card_image_of_injective _ hj.injective, Finset.card_univ,
+                        Fintype.card_fin]) x)
+                    (fun y : Fin (n - k) => (Finset.univ \ Finset.image i Finset.univ).orderEmbOfFin
+                      (by rw [card_compl, Finset.card_image_of_injective _ hi.injective, Finset.card_univ,
+                        Fintype.card_fin]) y)).det) := by
+                ring_nf
+                rw [hpow]
+        exact mul_left_cancel₀ hA h'
+  · have hk_le : k ≤ n := by
+      have := Fintype.card_le_of_injective i hi.injective
+      simpa using this
+    have hkn' : k = n := by omega
+    subst hkn'
+    exact det_adjugate_submatrix_top k A hk i j hi hj
 
 end Det
