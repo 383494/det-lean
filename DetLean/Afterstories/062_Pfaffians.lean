@@ -7505,6 +7505,112 @@ lemma pcTailBlock {n : ℕ} (l : List (Fin n × Fin n)) (p : Fin n × Fin n) (a 
     rw [List.map_cons, List.sum_cons, List.filter_cons, List.filter_cons, ih]
     by_cases h1 : q.1 < a <;> by_cases h2 : q.2 < a <;> simp [h1, h2] <;> omega
 
+/-- The indicator sum of a map over a list equals the length of the filter. -/
+private lemma pc_sum_if {α : Type} (l : List α) (P : α → Prop) [DecidablePred P] :
+    (l.map (fun q => if P q then (1 : ℕ) else 0)).sum = (l.filter (fun q => P q)).length := by
+  induction l with
+  | nil => simp
+  | cons a t ih =>
+    rw [List.map_cons, List.sum_cons, List.filter_cons, ih]
+    by_cases h : P a <;> simp [h] <;> omega
+
+/-- A member of a tail is a member of the list. -/
+private lemma pcTail_mem {α : Type} [DecidableEq α] :
+    ∀ (l : List (α × α)) (p q : α × α), q ∈ pcTail l p → q ∈ l
+  | [], p, q, h => by simp [pcTail] at h
+  | r :: t, p, q, h => by
+    rw [show pcTail (r :: t) p = if r = p then t else pcTail t p from rfl] at h
+    by_cases hr : r = p
+    · rw [if_pos hr] at h
+      exact List.mem_cons_of_mem _ h
+    · rw [if_neg hr] at h
+      exact List.mem_cons_of_mem _ (pcTail_mem t p q h)
+
+/-- A nodup list does not occur in its own tail. -/
+private lemma pcTail_not_mem_self {α : Type} [DecidableEq α] :
+    ∀ (l : List (α × α)) (p : α × α), l.Nodup → p ∉ pcTail l p
+  | [], p, _ => by simp [pcTail]
+  | r :: t, p, hl => by
+    rw [show pcTail (r :: t) p = if r = p then t else pcTail t p from rfl]
+    have h1 : r ∉ t := (List.nodup_cons.mp hl).1
+    have h2 : t.Nodup := (List.nodup_cons.mp hl).2
+    by_cases hr : r = p
+    · rw [if_pos hr, ← hr]
+      exact h1
+    · rw [if_neg hr]
+      exact pcTail_not_mem_self t p h2
+
+/-- A pairwise relation on a list holds between an element and anything in its
+tail. -/
+private lemma pcTail_pairwise {α : Type} [DecidableEq α] :
+    ∀ (l : List (α × α)) (p q : α × α) (R : α × α → α × α → Prop),
+      l.Pairwise R → p ∈ l → q ∈ pcTail l p → R p q
+  | [], p, q, R, _, hp, _ => by simp at hp
+  | r :: t, p, q, R, hs, hp, hq => by
+    rw [List.pairwise_cons] at hs
+    rw [show pcTail (r :: t) p = if r = p then t else pcTail t p from rfl] at hq
+    by_cases hr : r = p
+    · rw [if_pos hr] at hq
+      rw [← hr]
+      exact hs.1 q hq
+    · rw [if_neg hr] at hq
+      have hp' : p ∈ t := by
+        rcases List.mem_cons.mp hp with h | h
+        · exact absurd h.symm hr
+        · exact h
+      exact pcTail_pairwise t p q R hs.2 hp' hq
+
+/-- For an arc list with distinct coordinates, the tail-term sum of the flattened
+word is the crossing count plus twice the nesting count. -/
+lemma pcTailTerm_eq {n : ℕ} (l : List (Fin n × Fin n)) (hl : l.Nodup)
+    (hs : l.Pairwise (fun p q => p.1 ≤ q.1))
+    (hlt : ∀ p ∈ l, p.1 < p.2)
+    (hinj : ∀ p ∈ l, ∀ q ∈ l, p.1 = q.1 → p = q)
+    (hinj2 : ∀ p ∈ l, ∀ q ∈ l, p.2 = q.2 → p = q) :
+    (l.map (fun p =>
+      ((List.flatMap (fun q => [q.1, q.2]) (pcTail l p)).filter (fun x => x < p.1)).length +
+      ((List.flatMap (fun q => [q.1, q.2]) (pcTail l p)).filter (fun x => x < p.2)).length)).sum =
+  pcCrossList l + 2 * (l.map (fun p => (pcTail l p).filter
+      (fun q => p.1 < q.1 ∧ q.2 < p.2) |>.length)).sum := by
+  have hper : ∀ p ∈ l,
+      ((List.flatMap (fun q => [q.1, q.2]) (pcTail l p)).filter (fun x => x < p.1)).length +
+      ((List.flatMap (fun q => [q.1, q.2]) (pcTail l p)).filter (fun x => x < p.2)).length =
+      ((pcTail l p).filter (fun q => p.1 < q.1 ∧ q.1 < p.2 ∧ p.2 < q.2)).length +
+      2 * ((pcTail l p).filter (fun q => p.1 < q.1 ∧ q.2 < p.2)).length := by
+    intro p hp
+    rw [pcTailFilterLen, pcTailFilterLen, ← List.sum_map_add]
+    have hcongr : ∀ q ∈ pcTail l p,
+        ((if q.1 < p.1 then 1 else 0) + (if q.2 < p.1 then 1 else 0)) +
+          ((if q.1 < p.2 then 1 else 0) + (if q.2 < p.2 then 1 else 0)) =
+        (if p.1 < q.1 ∧ q.1 < p.2 ∧ p.2 < q.2 then 1 else 0) +
+          2 * (if p.1 < q.1 ∧ q.2 < p.2 then 1 else 0) := by
+      intro q hq
+      have hql : q ∈ l := pcTail_mem l p q hq
+      have hqp : q ≠ p := fun h => pcTail_not_mem_self l p hl (h ▸ hq)
+      have hle : p.1 ≤ q.1 := pcTail_pairwise l p q (fun p q => p.1 ≤ q.1) hs hp hq
+      have h1 : p.1 < q.1 := by
+        rcases lt_or_eq_of_le hle with h | h
+        · exact h
+        · exact absurd (hinj p hp q hql h).symm hqp
+      have h2 : p.1 < p.2 := hlt p hp
+      have h3 : q.1 < q.2 := hlt q hql
+      have hne : q.2 ≠ p.2 := fun h => hqp (hinj2 p hp q hql h.symm).symm
+      rw [← pcPairFilterLen q p.1, ← pcPairFilterLen q p.2]
+      rw [show (if p.1 < q.1 ∧ q.1 < p.2 ∧ p.2 < q.2 then (1 : ℕ) else 0) =
+            (if q.1 < p.2 ∧ p.2 < q.2 then 1 else 0) from by
+          by_cases h : q.1 < p.2 ∧ p.2 < q.2
+          · rw [if_pos ⟨h1, h.1, h.2⟩, if_pos h]
+          · rw [if_neg h, if_neg (fun hh => h ⟨hh.2.1, hh.2.2⟩)],
+          show (if p.1 < q.1 ∧ q.2 < p.2 then (1 : ℕ) else 0) =
+            (if q.2 < p.2 then 1 else 0) from by
+          by_cases h : q.2 < p.2
+          · rw [if_pos ⟨h1, h⟩, if_pos h]
+          · rw [if_neg h, if_neg (fun hh => h hh.2)]]
+      exact pc_pair_block p.1 p.2 q.1 q.2 h1 h2 h3 hne
+    rw [List.map_congr_left hcongr, List.sum_map_add, List.sum_map_mul_left,
+      pc_sum_if, pc_sum_if]
+  rw [List.map_congr_left hper, List.sum_map_add, List.sum_map_mul_left]
+  rfl
 
 end Det
 
