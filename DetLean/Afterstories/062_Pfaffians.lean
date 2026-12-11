@@ -5236,6 +5236,41 @@ private lemma det_E_op (A B : Matrix (Fin n) (Fin n) ℤ) (p q : Fin n) (hpq : p
     (hB : B = E n q p s * (A * E n p q s)) : B.det = A.det := by
   subst hB
   rw [Matrix.det_mul, Matrix.det_mul, det_E p q hpq s, det_E q p hpq.symm s, one_mul, mul_one]
+/-- The determinant of `[[0, D], [-D, 0]]` is `(det D)^2`. -/
+private lemma det_block_zero (D : Matrix (Fin n) (Fin n) ℤ) :
+    (Matrix.fromBlocks (0 : Matrix (Fin n) (Fin n) ℤ) D (-D) 0).det = D.det * D.det := by
+  set X := Matrix.fromBlocks (0 : Matrix (Fin n) (Fin n) ℤ) D (-D) 0 with hX
+  set U := Matrix.fromBlocks (1 : Matrix (Fin n) (Fin n) ℤ) (0 : Matrix (Fin n) (Fin n) ℤ)
+    (1 : Matrix (Fin n) (Fin n) ℤ) (1 : Matrix (Fin n) (Fin n) ℤ) with hU
+  set Y := Matrix.fromBlocks D D (-D) 0 with hY
+  set Z := Matrix.fromBlocks D D (0 : Matrix (Fin n) (Fin n) ℤ) D with hZ
+  have hUd : U.det = 1 := by
+    rw [hU, Matrix.det_fromBlocks_zero₁₂ (A := (1 : Matrix (Fin n) (Fin n) ℤ))
+      (C := (1 : Matrix (Fin n) (Fin n) ℤ)) (D := (1 : Matrix (Fin n) (Fin n) ℤ)),
+      Matrix.det_one, one_mul]
+  have h1 : X * U = Y := by
+    rw [hX, hU, hY, Matrix.fromBlocks_multiply]
+    simp
+  have h2 : U * Y = Z := by
+    rw [hU, hY, hZ, Matrix.fromBlocks_multiply]
+    simp
+  have e1 : X.det = (X * U).det := by
+    rw [Matrix.det_mul, hUd, mul_one]
+  have e2 : (X * U).det = Y.det := by rw [h1]
+  have e3 : Y.det = (U * Y).det := by
+    rw [Matrix.det_mul, hUd, one_mul]
+  have e4 : (U * Y).det = Z.det := by rw [h2]
+  rw [e1, e2, e3, e4, hZ, Matrix.det_fromBlocks_zero₂₁]
+
+/-- The determinant of the `b`-block matrix is `(∏ b)^2`. -/
+private lemma det_blockAntisymmetric (m : ℕ) (b : Fin m → ℤ) :
+    (blockAntisymmetric m b).det = (∏ i : Fin m, b i) ^ 2 := by
+  rw [blockAntisymmetric, Matrix.det_reindex_self]
+  rw [show Matrix.fromBlocks (0 : Matrix (Fin m) (Fin m) ℤ) (Matrix.diagonal b)
+      (-Matrix.diagonal b) (0 : Matrix (Fin m) (Fin m) ℤ) =
+      Matrix.fromBlocks 0 (Matrix.diagonal b) (-(Matrix.diagonal b)) 0 from rfl]
+  rw [det_block_zero, Matrix.det_diagonal]
+  ring
 
 end PfDetSq
 
