@@ -2383,7 +2383,59 @@ theorem Pst_linear_system (n : ℕ) (t0 : ℚ) (u v : Fin (n + 1) → ℚ)
     (huv : Pst (n + 1) t0 *ᵥ u = v) :
     ((∀ i, v i = 0) → ∀ i, u i = 0) ∧
     ((∃ z : ℤ, t0 = z) → (∀ i, ∃ z : ℤ, v i = z) → ∀ i, ∃ z : ℤ, u i = z) := by
-  sorry
+  have hdet : (Pst (n + 1) t0).det = 1 := (Pst_det (n+1) t0 (Nat.succ_pos n)).1
+  have hunit : IsUnit (Pst (n + 1) t0).det := by rw [hdet]; exact isUnit_one
+  have hu : u = (Pst (n + 1) t0)⁻¹ *ᵥ v := by
+    rw [← huv]
+    rw [Matrix.mulVec_mulVec, Matrix.nonsing_inv_mul _ hunit, Matrix.one_mulVec]
+  constructor
+  · intro hv i
+    rw [hu, show v = 0 from funext hv, Matrix.mulVec_zero]
+    rfl
+  · rintro ⟨z, hz⟩ hv i
+    rw [hu, Matrix.inv_def, hdet, Ring.inverse_one, one_smul]
+    -- integer model of Pst
+    have hP : ∀ a b : Fin (n+1), ∃ w : ℤ, Pst (n + 1) t0 a b = w :=
+      (Pst_det (n+1) t0 (Nat.succ_pos n)).2.1 ⟨z, hz⟩
+    let A : Matrix (Fin (n+1)) (Fin (n+1)) ℤ := fun a b => (hP a b).choose
+    have hA : ∀ a b, ((A a b : ℤ) : ℚ) = Pst (n + 1) t0 a b := fun a b => (hP a b).choose_spec.symm
+    -- adjugate commutes with the ℤ → ℚ cast
+    have hadj : ∀ a b, (((A.adjugate a b : ℤ)) : ℚ) = (Pst (n + 1) t0).adjugate a b := by
+      intro a b
+      rw [Matrix.adjugate_apply, Matrix.adjugate_apply]
+      have hdetcast : ∀ M : Matrix (Fin (n+1)) (Fin (n+1)) ℤ,
+          ((M.det : ℤ) : ℚ) = (M.map (Int.cast : ℤ → ℚ)).det := by
+        intro M
+        rw [show ((M.det : ℤ) : ℚ) = (Int.castRingHom ℚ) M.det from rfl]
+        rw [RingHom.map_det]
+        congr 1
+      have hdetcast2 : ((A.updateRow b (Pi.single a 1)).det : ℚ)
+          = ((A.updateRow b (Pi.single a 1)).map (Int.cast : ℤ → ℚ)).det := hdetcast _
+      have hdetcast3 : ((A.updateRow b (Pi.single a 1)).map (Int.cast : ℤ → ℚ))
+          = (Pst (n + 1) t0).updateRow b (Pi.single a 1) := by
+        ext r c
+        simp only [Matrix.map_apply, Matrix.updateRow_apply]
+        by_cases hb : r = b
+        · simp only [hb, dif_pos]
+          by_cases hc : c = a
+          · rw [hc] at *
+            simp only [if_true, Pi.single_eq_same, hA b c, Int.cast_one]
+          · simp only [hc, if_false, Pi.single_eq_of_ne hc, hA b c, Int.cast_one]
+            rfl
+        · simp only [hb, if_false, hA r c]
+      rw [show (((A.updateRow b (Pi.single a 1)).det : ℤ) : ℚ)
+          = ((A.updateRow b (Pi.single a 1)).map (Int.cast : ℤ → ℚ)).det from hdetcast _,
+        hdetcast3]
+
+    -- integer vector
+    let w : Fin (n+1) → ℤ := fun j => (hv j).choose
+    have hw : ∀ j, ((w j : ℤ) : ℚ) = v j := fun j => (hv j).choose_spec.symm
+    refine ⟨(A.adjugate *ᵥ w) i, ?_⟩
+    change (∑ j, (Pst (n + 1) t0).adjugate i j * v j) = (A.adjugate *ᵥ w) i
+    rw [Matrix.mulVec, dotProduct, Int.cast_sum]
+    apply Finset.sum_congr rfl
+    intro j _
+    rw [show v j = ((w j : ℤ) : ℚ) from (hw j).symm, ← hadj, Int.cast_mul]
 
 /-! ## Newton series and finite differences -/
 
