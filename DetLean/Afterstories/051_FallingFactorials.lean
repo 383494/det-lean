@@ -3896,14 +3896,152 @@ theorem poly_eq_of_values (n m : ℕ) (hmn : m ≤ n) (a b : ℕ → ℚ) (xs : 
     simp [hnot] at hci
     exact hci
 
-/-- 55. Theorem: `∑_{i ≤ m} (-1)^i binom x i binom x (m-i)` equals
-`(-1)^(m/2) binom x (m/2)` for even `m` and `0` for odd `m`. -/
-theorem binom_alternating_sq (x : ℚ) (m : ℕ) :
-    (Even m → (∑ i ∈ Finset.range (m + 1), ((-1 : ℚ) ^ i) * binom x i * binom x ((m : ℤ) - i))
-      = ((-1 : ℚ) ^ (m / 2)) * binom x (m / 2)) ∧
-    (Odd m → (∑ i ∈ Finset.range (m + 1), ((-1 : ℚ) ^ i) * binom x i * binom x ((m : ℤ) - i))
-      = 0) := by
-  sorry
+/-! ## Auxiliary lemmas -/
+
+/-- `binom (n : ℚ) k = n.choose k` for natural `n`, `k` (local copy). -/
+private lemma vbin_choose (n k : ℕ) :
+    binom (n : ℚ) (k : ℤ) = (n.choose k : ℚ) := by
+  induction k with
+  | zero => rw [Nat.cast_zero, binom, if_pos rfl]; norm_num
+  | succ k ih =>
+    have hk : ((k : ℤ) + 1) ≠ 0 := by omega
+    rw [show ((k + 1 : ℕ) : ℤ) = (k : ℤ) + 1 by push_cast; ring]
+    rw [(binom_properties (n : ℚ) 0 ((k : ℤ) + 1)).1 hk]
+    rw [show ((k : ℤ) + 1 - 1) = (k : ℤ) by ring, ih]
+    rw [show ((((k : ℤ) + 1) : ℤ) : ℚ) = ((k : ℚ) + 1) by push_cast; ring]
+    rw [div_eq_iff (by positivity : ((k : ℚ) + 1) ≠ 0)]
+    rcases le_or_lt k n with hkn | hkn
+    · have h : (n.choose k : ℚ) * ((n : ℚ) - k) = (n.choose (k + 1) : ℚ) * ((k : ℚ) + 1) := by
+        have h2 := congrArg (fun t : ℕ => (t : ℚ)) (Nat.choose_succ_right_eq n k)
+        push_cast at h2
+        rw [Nat.cast_sub hkn] at h2
+        linarith [h2]
+      rw [show ((n : ℚ) - ((k : ℚ) + 1 - 1)) = ((n : ℚ) - k) by ring]
+      exact h
+    · rw [Nat.choose_eq_zero_of_lt hkn, Nat.choose_eq_zero_of_lt (by omega : n < k + 1)]
+      simp
+
+/-- Coefficient of `(1 - X) ^ n`: `(-1) ^ k * n.choose k`. -/
+private lemma coeff_one_sub_X_pow (n k : ℕ) :
+    ((1 - X : ℚ[X]) ^ n).coeff k = (-1 : ℚ) ^ k * (n.choose k : ℚ) := by
+  have h : (1 - X : ℚ[X]) = C (-1) * (X + C (-1)) := by
+    rw [C_neg, C_1]
+    ring
+  rw [h, mul_pow, ← C_pow, coeff_C_mul, coeff_X_add_C_pow]
+  rcases le_or_lt k n with hkn | hkn
+  · have hpar : (-1 : ℚ) ^ n * (-1) ^ (n - k) = (-1) ^ k := by
+      rw [← pow_add]
+      have he : n + (n - k) = k + 2 * (n - k) := by omega
+      rw [he, pow_add, pow_mul]
+      norm_num
+    rw [← mul_assoc, hpar]
+  · rw [Nat.choose_eq_zero_of_lt (by omega : n < k)]
+    simp
+
+/-- Coefficient of `(1 - X ^ 2) ^ n`: `(-1) ^ (m/2) * n.choose (m/2)` for even `m`, else `0`. -/
+private lemma coeff_one_sub_X_sq_pow (n m : ℕ) :
+    ((1 - X ^ 2 : ℚ[X]) ^ n).coeff m
+      = if Even m then (-1 : ℚ) ^ (m / 2) * (n.choose (m / 2) : ℚ) else 0 := by
+  have h : (expand ℚ 2 (1 - X)) = (1 - X ^ 2 : ℚ[X]) := by
+    rw [map_sub, map_one, expand_X]
+  rw [← h, ← map_pow, coeff_expand (by norm_num : 0 < 2), coeff_one_sub_X_pow]
+  have hiff : (2 ∣ m) ↔ Even m := by rw [Nat.even_iff, Nat.dvd_iff_mod_eq_zero]
+  by_cases hm : Even m
+  · rw [if_pos (hiff.mpr hm), if_pos hm]
+  · rw [if_neg (hiff.not.mpr hm), if_neg hm]
+
+/-! ## The main identity -/
+
+private lemma alt_sq_sum_nat (n m : ℕ) :
+    (∑ i ∈ Finset.range (m + 1), ((-1 : ℚ) ^ i) * binom (n : ℚ) (i : ℤ)
+        * binom (n : ℚ) ((m : ℤ) - i))
+      = if Even m then (-1 : ℚ) ^ (m / 2) * binom (n : ℚ) (m / 2) else 0 := by
+  -- Rewrite every `binom` as a `Nat.choose`.
+  have hterm : ∀ i ∈ Finset.range (m + 1),
+      ((-1 : ℚ) ^ i) * binom (n : ℚ) (i : ℤ) * binom (n : ℚ) ((m : ℤ) - i)
+        = ((-1 : ℚ) ^ i) * (n.choose i : ℚ) * (n.choose (m - i) : ℚ) := by
+    intro i hi
+    rw [Finset.mem_range] at hi
+    have him : i ≤ m := by omega
+    rw [vbin_choose n i, show (m : ℤ) - (i : ℤ) = ((m - i : ℕ) : ℤ) by
+      rw [Nat.cast_sub him], vbin_choose n (m - i)]
+  rw [Finset.sum_congr rfl hterm]
+  -- Identify the sum with a coefficient of `(1 - X) ^ n * (1 + X) ^ n`.
+  have hcoeff : ((1 - X) ^ n * (1 + X) ^ n : ℚ[X]).coeff m
+      = ∑ i ∈ Finset.range (m + 1),
+          ((-1 : ℚ) ^ i) * (n.choose i : ℚ) * (n.choose (m - i) : ℚ) := by
+    rw [coeff_mul,
+      Finset.Nat.sum_antidiagonal_eq_sum_range_succ
+        (fun a b => ((1 - X : ℚ[X]) ^ n).coeff a * ((1 + X : ℚ[X]) ^ n).coeff b)]
+    apply Finset.sum_congr rfl
+    intro i _
+    rw [coeff_one_sub_X_pow, coeff_one_add_X_pow]
+  rw [← hcoeff]
+  -- `(1 - X) ^ n * (1 + X) ^ n = (1 - X ^ 2) ^ n`.
+  have hpoly : ((1 - X) ^ n * (1 + X) ^ n : ℚ[X]) = (1 - X ^ 2) ^ n := by
+    rw [← mul_pow]
+    congr 1
+    ring
+  rw [hpoly, coeff_one_sub_X_sq_pow]
+  split_ifs with hm
+  · rw [show (m : ℤ) / 2 = ((m / 2 : ℕ) : ℤ) by omega, vbin_choose n (m / 2)]
+  · rfl
+
+/-- Alternating square-sum identity for the binomial coefficients, natural case. -/
+lemma A_nat (n m : ℕ) :
+    (∑ i ∈ Finset.range (m + 1), ((-1:ℚ)^i) * binom (n:ℚ) i * binom (n:ℚ) ((m:ℤ) - i))
+      = if Even m then ((-1:ℚ)^(m/2)) * binom (n:ℚ) (m/2) else 0 :=
+  alt_sq_sum_nat n m
+
+
+private lemma cp_eval (k : ℕ) (x : ℚ) : (choosePoly 0 k).eval x = binom x (k:ℤ) := by
+  rw [choosePoly_eval_any]
+  norm_num
+
+-- polynomial version of the alternating square sum
+private noncomputable def Spoly (m : ℕ) : ℚ[X] :=
+  ∑ i ∈ Finset.range (m + 1), C ((-1:ℚ)^i) * choosePoly 0 i * choosePoly 0 (m - i)
+
+private noncomputable def Tpoly (m : ℕ) : ℚ[X] :=
+  if Even m then C ((-1:ℚ)^(m/2)) * choosePoly 0 (m/2) else 0
+
+private lemma Spoly_eval (m : ℕ) (x : ℚ) :
+    (Spoly m).eval x = ∑ i ∈ Finset.range (m + 1), ((-1:ℚ)^i) * binom x i * binom x ((m:ℤ) - i) := by
+  rw [Spoly, eval_finset_sum]
+  apply Finset.sum_congr rfl
+  intro i hi
+  rw [Finset.mem_range] at hi
+  rw [eval_mul, eval_mul, eval_C, cp_eval, cp_eval]
+  congr 2
+  rw [Nat.cast_sub (by omega : i ≤ m)]
+
+private lemma Tpoly_eval (m : ℕ) (x : ℚ) :
+    (Tpoly m).eval x = if Even m then ((-1:ℚ)^(m/2)) * binom x (m/2) else 0 := by
+  rw [Tpoly]
+  by_cases h : Even m
+  · rw [if_pos h, if_pos h, eval_mul, eval_C, cp_eval]
+    rw [show (((m/2 : ℕ)):ℤ) = (m:ℤ)/2 from by omega]
+  · rw [if_neg h, if_neg h, eval_zero]
+
+private lemma binom_alternating_sq_alt (x : ℚ) (m : ℕ) :
+    (∑ i ∈ Finset.range (m + 1), ((-1:ℚ)^i) * binom x i * binom x ((m:ℤ) - i))
+      = if Even m then ((-1:ℚ)^(m/2)) * binom x (m/2) else 0 := by
+  have hpoly : Spoly m = Tpoly m := by
+    have hroot : ∀ n : ℕ, (Spoly m - Tpoly m).eval (n:ℚ) = 0 := by
+      intro n
+      rw [eval_sub, Spoly_eval, Tpoly_eval]
+      have := A_nat n m
+      rw [this]
+      split_ifs <;> ring
+    have hinf : Set.Infinite { y : ℚ | IsRoot (Spoly m - Tpoly m) y } := by
+      apply Set.infinite_of_injective_forall_mem (f := fun n : ℕ => (n:ℚ))
+      · exact fun a b hab => Nat.cast_injective hab
+      · intro n
+        exact (IsRoot.def).mpr (hroot n)
+    exact sub_eq_zero.mp (Polynomial.eq_zero_of_infinite_isRoot _ hinf)
+  rw [← Spoly_eval m x, ← Tpoly_eval m x, hpoly]
+
+
 
 /-- 45. Theorem: summation of Newton series: for `g = ∑ bᵢ binom (x - x0) (i+1)`,
 `g(x+1) - g(x) = f(x)` and `∑_{i < m} f(i) = g(m) - g(0)`. -/
@@ -3917,7 +4055,7 @@ theorem newton_series_sum (x0 : ℚ) (n : ℕ) (b : ℕ → ℚ) :
     intro k
     have hprod : (∏ i ∈ Finset.range k, ((X : ℚ[X]) - C (x0 + (i : ℚ))))
         = (∏ i ∈ Finset.range k, ((X : ℚ[X]) - C (i : ℚ))).comp (X - C x0) := by
-      rw [prod_comp]
+      rw [Polynomial.prod_comp]
       apply Finset.prod_congr rfl
       intro i hi
       rw [sub_comp, X_comp, C_comp]
@@ -3980,5 +4118,19 @@ theorem newton_series_sum (x0 : ℚ) (n : ℕ) (b : ℕ → ℚ) :
     rw [hfm]
     push_cast
     ring
+
+theorem binom_alternating_sq (x : ℚ) (m : ℕ) :
+    (Even m → (∑ i ∈ Finset.range (m + 1), ((-1 : ℚ) ^ i) * binom x i * binom x ((m : ℤ) - i))
+      = ((-1 : ℚ) ^ (m / 2)) * binom x (m / 2)) ∧
+    (Odd m → (∑ i ∈ Finset.range (m + 1), ((-1 : ℚ) ^ i) * binom x i * binom x ((m : ℤ) - i))
+      = 0) := by
+  have h := binom_alternating_sq_alt x m
+  constructor
+  · intro hm
+    rw [if_pos hm] at h
+    exact h
+  · intro hm
+    rw [if_neg (Nat.not_even_iff_odd.mpr hm)] at h
+    exact h
 
 end Det
