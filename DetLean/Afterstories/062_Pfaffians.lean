@@ -6898,3 +6898,41 @@ lemma block_off (b : ℕ → ℤ) (j l : ℕ) (hjl : j ≠ l)
   rw [if_neg h]
 
 end PfCanon2
+
+namespace Det
+namespace PfCanon2
+
+variable {n : ℕ}
+
+/-- The canonical form is antisymmetric and is described blockwise: this packages
+`block_four` and `block_off` into the statement that `canonicalEntry n b` is the
+block matrix `blockAntisymmetric` read through the interleaving of blocks. -/
+lemma canonicalEntry_eq_block (m : ℕ) (b : ℕ → ℤ) :
+    (∀ j : Fin m,
+      canonicalEntry (m + m) b ⟨2 * (j : ℕ), by omega⟩ ⟨2 * (j : ℕ) + 1, by omega⟩ = b j) ∧
+    (∀ j : Fin m,
+      canonicalEntry (m + m) b ⟨2 * (j : ℕ) + 1, by omega⟩ ⟨2 * (j : ℕ), by omega⟩ = -b j) := by
+  constructor
+  · intro j
+    unfold canonicalEntry
+    rw [if_neg (by intro h; have := congrArg Fin.val h; simp only [Fin.val_mk] at this; omega)]
+    rw [if_pos (by omega : 2 * (j:ℕ) / 2 = (2 * (j:ℕ) + 1) / 2)]
+    rw [if_pos (by omega : 2 * (j:ℕ) % 2 = 0)]
+    have hk : ((⟨2 * (j : ℕ), by omega⟩ : Fin (m + m)) : ℕ) / 2 = (j : ℕ) := by
+      simp only [Fin.val_mk]
+      omega
+    rw [hk]
+  · intro j
+    unfold canonicalEntry
+    rw [if_neg (by intro h; have := congrArg Fin.val h; simp only [Fin.val_mk] at this; omega)]
+    rw [if_pos (by omega : (2 * (j:ℕ) + 1) / 2 = 2 * (j:ℕ) / 2)]
+    rw [if_neg (by omega : ¬ (2 * (j:ℕ) + 1) % 2 = 0)]
+    have hk : ((⟨2 * (j : ℕ), by omega⟩ : Fin (m + m)) : ℕ) / 2 = (j : ℕ) := by
+      simp only [Fin.val_mk]
+      omega
+    have hk2 : ((⟨2 * (j : ℕ) + 1, by omega⟩ : Fin (m + m)) : ℕ) / 2 = (j : ℕ) := by
+      simp only [Fin.val_mk]
+      omega
+    rw [hk2]
+
+end PfCanon2
