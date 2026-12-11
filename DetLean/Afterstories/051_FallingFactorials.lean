@@ -2807,6 +2807,194 @@ theorem Pst_linear_system (n : ℕ) (t0 : ℚ) (u v : Fin (n + 1) → ℚ)
 noncomputable def choosePoly (x0 : ℚ) (k : ℕ) : ℚ[X] :=
   (∏ i ∈ Finset.range k, (X - C (x0 + (i : ℚ)))) / C ((k.factorial : ℕ) : ℚ)
 
+/-- The binomial polynomial `choosePoly x0 k` has leading coefficient `(k!)⁻¹`. -/
+lemma choosePoly_leadingCoeff (x0 : ℚ) (k : ℕ) :
+    (choosePoly x0 k).leadingCoeff = (((k.factorial : ℕ) : ℚ))⁻¹ := by
+  rw [choosePoly, div_C, leadingCoeff_mul, leadingCoeff_C]
+  have h : (∏ i ∈ Finset.range k, ((X : ℚ[X]) - C (x0 + (i:ℚ)))).leadingCoeff = 1 := by
+    rw [leadingCoeff_prod]
+    simp only [leadingCoeff_X_sub_C, Finset.prod_const, Finset.card_range, one_pow]
+  rw [h, one_mul]
+
+/-- The binomial polynomial `choosePoly x0 k` has degree `k`. -/
+lemma choosePoly_natDegree (x0 : ℚ) (k : ℕ) : (choosePoly x0 k).natDegree = k := by
+  rw [choosePoly, div_C,
+    natDegree_mul_C_of_isUnit (isUnit_iff_ne_zero.mpr
+      (inv_ne_zero (by exact_mod_cast Nat.factorial_ne_zero k)))]
+  have h : (∏ i ∈ Finset.range k, ((X : ℚ[X]) - C (x0 + (i:ℚ))).leadingCoeff) ≠ 0 := by
+    simp only [leadingCoeff_X_sub_C, Finset.prod_const, Finset.card_range, one_pow]
+    exact one_ne_zero
+  exact (natDegree_prod' (s := Finset.range k)
+    (f := fun i => (X : ℚ[X]) - C (x0 + (i:ℚ))) h).trans (by
+      simp only [natDegree_X_sub_C, Finset.sum_const, Finset.card_range, smul_eq_mul, mul_one])
+
+lemma choosePoly_zero (x0 : ℚ) : choosePoly x0 0 = 1 := by
+  rw [choosePoly]
+  simp
+
+/-- Subtracting the leading term (with the factorial correction) drops the degree. -/
+lemma drop_leading_term (x0 : ℚ) (p : ℚ[X]) (hp : p ≠ 0) (hpos : 0 < p.natDegree) :
+    (p - C (p.leadingCoeff * (((p.natDegree.factorial : ℕ) : ℚ)))
+        * choosePoly x0 p.natDegree).natDegree < p.natDegree := by
+  set c : ℚ := p.leadingCoeff * (((p.natDegree.factorial : ℕ) : ℚ)) with hc
+  have hfac : (((p.natDegree.factorial : ℕ) : ℚ)) ≠ 0 := by
+    exact_mod_cast Nat.factorial_ne_zero p.natDegree
+  have hcne : c ≠ 0 := by
+    rw [hc]; exact mul_ne_zero (leadingCoeff_ne_zero.mpr hp) hfac
+  have hlead : (C c * choosePoly x0 p.natDegree).leadingCoeff = p.leadingCoeff := by
+    rw [leadingCoeff_mul, leadingCoeff_C, choosePoly_leadingCoeff, mul_assoc,
+      mul_inv_cancel₀ hfac, mul_one]
+  have hdeg : (C c * choosePoly x0 p.natDegree).natDegree = p.natDegree := by
+    rw [natDegree_C_mul_of_isUnit (isUnit_iff_ne_zero.mpr hcne), choosePoly_natDegree]
+  have hLne : C c * choosePoly x0 p.natDegree ≠ 0 := by
+    intro h
+    rw [h, leadingCoeff_zero] at hlead
+    exact hp (leadingCoeff_eq_zero.mp hlead.symm)
+  have hlt : (p - C c * choosePoly x0 p.natDegree).degree < p.degree :=
+    degree_sub_lt (by rw [degree_eq_natDegree hLne, hdeg, degree_eq_natDegree hp]) hp
+      hlead.symm
+  by_cases h : p - C c * choosePoly x0 p.natDegree = 0
+  · rw [h, natDegree_zero]; exact hpos
+  · exact natDegree_lt_natDegree h hlt
+
+lemma newton_exists_aux (x0 : ℚ) (d : ℕ) :
+    ∀ p : ℚ[X], p.natDegree ≤ d →
+      ∃ b : ℕ → ℚ, p = ∑ i ∈ Finset.range (d + 1), C (b i) * choosePoly x0 i := by
+  induction d with
+  | zero =>
+    intro p hp
+    have hp0 : p.natDegree = 0 := Nat.le_zero.mp hp
+    refine ⟨fun i => if i = 0 then p.coeff 0 else 0, ?_⟩
+    rw [eq_C_of_natDegree_eq_zero hp0]
+    simp [choosePoly_zero]
+  | succ d ih =>
+    intro p hp
+    by_cases hle : p.natDegree ≤ d
+    · obtain ⟨b, hb⟩ := ih p hle
+      refine ⟨fun i => if i = d + 1 then 0 else b i, ?_⟩
+      rw [hb]
+      conv_rhs => rw [Finset.sum_range_succ]
+      rw [show C ((fun i => if i = d + 1 then (0:ℚ) else b i) (d + 1))
+          * choosePoly x0 (d + 1) = 0 from by simp, add_zero]
+      apply Finset.sum_congr rfl
+      intro i hi
+      simp only [if_neg (ne_of_lt (Finset.mem_range.mp hi))]
+    · have hnd : p.natDegree = d + 1 := by omega
+      have hp0 : p ≠ 0 := by
+        intro h
+        rw [h] at hnd
+        simp at hnd
+      have hpos : 0 < p.natDegree := by omega
+      set c : ℚ := p.leadingCoeff * (((p.natDegree.factorial : ℕ) : ℚ)) with hc
+      have hq : (p - C c * choosePoly x0 p.natDegree).natDegree ≤ d := by
+        have h := drop_leading_term x0 p hp0 hpos
+        rw [← hc] at h
+        omega
+      obtain ⟨b, hb⟩ := ih (p - C c * choosePoly x0 p.natDegree) hq
+      refine ⟨fun i => if i = d + 1 then c else b i, ?_⟩
+      calc p = (p - C c * choosePoly x0 p.natDegree) + C c * choosePoly x0 p.natDegree := by
+            ring
+        _ = (∑ i ∈ Finset.range (d + 1), C (b i) * choosePoly x0 i)
+              + C c * choosePoly x0 (d + 1) := by rw [hb, hnd]
+        _ = ∑ i ∈ Finset.range (d + 1 + 1),
+              C (if i = d + 1 then c else b i) * choosePoly x0 i := by
+            conv_rhs => rw [Finset.sum_range_succ]
+            congr 1
+            · apply Finset.sum_congr rfl
+              intro i hi
+              simp only [if_neg (ne_of_lt (Finset.mem_range.mp hi))]
+            · simp
+
+/-- Evaluation of `choosePoly` at the shifted nodes: `(choosePoly x0 k).eval (x0 + j)` is the
+binomial coefficient `choose j k`. -/
+lemma choosePoly_eval (x0 : ℚ) (k j : ℕ) :
+    (choosePoly x0 k).eval (x0 + (j : ℚ)) = (Nat.choose j k : ℚ) := by
+  have h3 : ∀ j k : ℕ,
+      (∏ i ∈ Finset.range k, ((j : ℚ) - (i : ℚ))) = ((j.descFactorial k : ℕ) : ℚ) := by
+    intro j k
+    induction k with
+    | zero => simp
+    | succ k ih =>
+      rw [Finset.prod_range_succ, ih, Nat.descFactorial_succ, Nat.cast_mul]
+      rcases le_or_lt k j with hkj | hkj
+      · rw [Nat.cast_sub hkj]
+        ring
+      · have hA : ((j.descFactorial k : ℕ) : ℚ) = 0 := by
+          rw [Nat.descFactorial_eq_zero_iff_lt.mpr hkj, Nat.cast_zero]
+        rw [hA, mul_zero, zero_mul]
+  rw [choosePoly, div_C, eval_mul, eval_C, eval_prod]
+  simp only [eval_sub, eval_X, eval_C]
+  have hprod : ∏ i ∈ Finset.range k, (x0 + (j : ℚ) - (x0 + (i : ℚ)))
+      = ∏ i ∈ Finset.range k, ((j : ℚ) - (i : ℚ)) := by
+    apply Finset.prod_congr rfl
+    intro i _
+    ring
+  rw [hprod, h3, Nat.descFactorial_eq_factorial_mul_choose, Nat.cast_mul, Nat.cast_factorial]
+  have hfac : ((k.factorial : ℕ) : ℚ) ≠ 0 := by exact_mod_cast Nat.factorial_ne_zero k
+  field_simp
+
+/-- Diagonal value: `(choosePoly x0 k).eval (x0 + k) = 1`. -/
+lemma choosePoly_eval_self (x0 : ℚ) (k : ℕ) : (choosePoly x0 k).eval (x0 + (k : ℚ)) = 1 := by
+  rw [choosePoly_eval, Nat.choose_self, Nat.cast_one]
+
+/-- Below the diagonal: `(choosePoly x0 k).eval (x0 + j) = 0` for `j < k`. -/
+lemma choosePoly_eval_eq_zero (x0 : ℚ) (k j : ℕ) (h : j < k) :
+    (choosePoly x0 k).eval (x0 + (j : ℚ)) = 0 := by
+  rw [choosePoly_eval, Nat.choose_eq_zero_of_lt h, Nat.cast_zero]
+
+/-- Uniqueness of the Newton expansion: if `∑ cₖ choosePoly x0 k` vanishes everywhere, then all
+coefficients `cₖ` with `k ≤ n` vanish. -/
+theorem newton_expansion_zero_unique (x0 : ℚ) (n : ℕ) (c : ℕ → ℚ)
+    (h : ∀ x : ℚ, (∑ i ∈ Finset.range (n + 1), C (c i) * choosePoly x0 i).eval x = 0) :
+    ∀ i ≤ n, c i = 0 := by
+  have key : ∀ j ≤ n, c j = 0 := by
+    intro j
+    induction j using Nat.strong_induction_on with
+    | _ j ih =>
+      intro hj
+      have h1 := h (x0 + (j : ℚ))
+      rw [eval_finset_sum] at h1
+      simp only [eval_mul, eval_C, choosePoly_eval] at h1
+      have hsub : Finset.range (j + 1) ⊆ Finset.range (n + 1) := by
+        intro i hi
+        rw [Finset.mem_range] at hi ⊢
+        omega
+      have hzero : ∀ i ∈ Finset.range (n + 1), i ∉ Finset.range (j + 1) →
+          c i * (Nat.choose j i : ℚ) = 0 := by
+        intro i _ hni
+        rw [Finset.mem_range] at hni
+        rw [Nat.choose_eq_zero_of_lt (by omega), Nat.cast_zero, mul_zero]
+      rw [← Finset.sum_subset hsub hzero] at h1
+      rw [Finset.sum_range_succ] at h1
+      have h2 : ∑ i ∈ Finset.range j, c i * (Nat.choose j i : ℚ) = 0 := by
+        apply Finset.sum_eq_zero
+        intro i hi
+        rw [Finset.mem_range] at hi
+        rw [ih i hi (by omega), zero_mul]
+      rw [h2, Nat.choose_self, Nat.cast_one, mul_one, zero_add] at h1
+      exact h1
+  exact key
+
+/-- Uniqueness in difference form: two coefficient families giving the same polynomial on all of
+`ℚ` agree up to degree `n`. -/
+theorem newton_expansion_coeff_unique (x0 : ℚ) (n : ℕ) (b c : ℕ → ℚ)
+    (h : ∀ x : ℚ, (∑ i ∈ Finset.range (n + 1), C (b i) * choosePoly x0 i).eval x
+      = (∑ i ∈ Finset.range (n + 1), C (c i) * choosePoly x0 i).eval x) :
+    ∀ i ≤ n, b i = c i := by
+  intro i hi
+  have hzero := newton_expansion_zero_unique x0 n (fun i => b i - c i) ?_ i hi
+  · exact sub_eq_zero.mp hzero
+  · intro x
+    have hpoly : (∑ i ∈ Finset.range (n + 1), C (b i - c i) * choosePoly x0 i)
+        = (∑ i ∈ Finset.range (n + 1), C (b i) * choosePoly x0 i)
+          - (∑ i ∈ Finset.range (n + 1), C (c i) * choosePoly x0 i) := by
+      rw [← Finset.sum_sub_distrib]
+      apply Finset.sum_congr rfl
+      intro i _
+      rw [map_sub]
+      ring
+    rw [hpoly, eval_sub, h x, sub_self]
+
 /-- 43. Theorem: any polynomial `f` of degree `≤ n` can be written
 `f(x) = ∑ bᵢ binom (x - x0) i`, and the coefficients are unique. -/
 theorem newton_expansion (x0 : ℚ) (n : ℕ) (f : ℚ[X]) (hf : f.natDegree ≤ n) :
@@ -2814,8 +3002,8 @@ theorem newton_expansion (x0 : ℚ) (n : ℕ) (f : ℚ[X]) (hf : f.natDegree ≤
     (∀ b c : ℕ → ℚ,
       (∀ x : ℚ, (∑ i ∈ Finset.range (n + 1), C (b i) * choosePoly x0 i).eval x
         = (∑ i ∈ Finset.range (n + 1), C (c i) * choosePoly x0 i).eval x) →
-      ∀ i ≤ n, b i = c i) := by
-  sorry
+      ∀ i ≤ n, b i = c i) :=
+  ⟨newton_exists_aux x0 n f hf, newton_expansion_coeff_unique x0 n⟩
 
 /-- 44. Theorem: if `f = ∑ bᵢ binom (x - x0) i` has degree `≤ n` and `f(x0 + i0 + i)` is an
 integer for `i = 0, …, n`, then `f(x0 + m)` is an integer for every integer `m`. -/
