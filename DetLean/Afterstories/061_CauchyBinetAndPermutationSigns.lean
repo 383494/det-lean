@@ -102,6 +102,7 @@ theorem det_four_by_four_column_ops :
       Matrix (Fin 4) (Fin 4) ℤ) = 0 := by
   decide +kernel
 
+
 /-- 5. Example: for the `n × n` matrix with `x` on the diagonal and `y` elsewhere
 (`n ≥ 1`), `det = (x + (n-1) y) (x - y)^(n-1)`. -/
 private lemma det_diag_rat (n : ℕ) (hn : 1 ≤ n) (x y : ℚ) :
@@ -182,6 +183,15 @@ theorem det_diagonal_plus_constant (n : ℕ) (hn : 1 ≤ n) (x y : ℤ) :
     push_cast
     ring
   exact_mod_cast h2
+
+/-- 6. Example: the determinant of the Vandermonde matrix
+`V(x₁, …, xₙ)` with `[V]_{i,j} = xᵢ^(j-1)` is
+`∏_{u < v} (x_v - x_u)`, the product over all pairs of rows with `u < v`. -/
+theorem det_vandermonde (n : ℕ) (x : Fin n → ℤ) :
+    det n (Matrix.vandermonde x) = ∏ i : Fin n, ∏ j ∈ Finset.Ioi i, (x j - x i) := by
+  have h := det_eq_mathlib n (Matrix.vandermonde x)
+  rw [Matrix.det_vandermonde] at h
+  exact h
 
 /-! ## Transpositions and signs -/
 
