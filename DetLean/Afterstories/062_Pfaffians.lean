@@ -7524,3 +7524,34 @@ lemma exists_ne_zero_entry (A : Matrix (Fin n) (Fin n) ℤ) (hA : IsAntisymmetri
   · exact not_not.mp (fun hne => hc ⟨i, j, hij, hne⟩)
 
 end PfCanonInd
+
+namespace Det
+namespace PfCanonInd
+
+/-- Padding an antisymmetric matrix by a zero first block stays antisymmetric. -/
+lemma isAntisymmetric_pad (A : Matrix (Fin n) (Fin n) ℤ) (hA : IsAntisymmetric n A) :
+    IsAntisymmetric (2 + n)
+      (Matrix.reindex (m := Fin 2 ⊕ Fin n) (n := Fin 2 ⊕ Fin n) finSumFinEquiv finSumFinEquiv
+        (Matrix.fromBlocks (0 : Matrix (Fin 2) (Fin 2) ℤ) (0 : Matrix (Fin 2) (Fin n) ℤ)
+          (0 : Matrix (Fin n) (Fin 2) ℤ) A)) := by
+  rw [Matrix.reindex_apply]
+  refine ⟨fun x => ?_, fun x y => ?_⟩
+  · rcases hx : finSumFinEquiv.symm x with a | a
+    · rw [Matrix.submatrix_apply, hx, Matrix.fromBlocks_apply₁₁]
+      simp
+    · rw [Matrix.submatrix_apply, hx, Matrix.fromBlocks_apply₂₂]
+      exact hA.1 a
+  · rcases hx : finSumFinEquiv.symm x with a | a <;> rcases hy : finSumFinEquiv.symm y with c | c
+    · simp only [Matrix.submatrix_apply, hx, hy, Matrix.fromBlocks_apply₁₁,
+        Matrix.zero_apply]
+      ring
+    · simp only [Matrix.submatrix_apply, hx, hy, Matrix.fromBlocks_apply₁₂,
+        Matrix.fromBlocks_apply₂₁, Matrix.zero_apply]
+      ring
+    · simp only [Matrix.submatrix_apply, hx, hy, Matrix.fromBlocks_apply₁₂,
+        Matrix.fromBlocks_apply₂₁, Matrix.zero_apply]
+      ring
+    · simp only [Matrix.submatrix_apply, hx, hy, Matrix.fromBlocks_apply₂₂]
+      exact hA.2 a c
+
+end PfCanonInd
