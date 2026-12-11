@@ -7109,3 +7109,18 @@ lemma isAntisymmetric_blockDiagonal {m t : ℕ} (A : Matrix (Fin m) (Fin m) ℤ)
   exact hbase
 
 end PfCanon2
+
+namespace Det
+namespace PfE
+
+variable {n : ℕ}
+
+/-- The diagonal of an elementary matrix is `1`. -/
+lemma E_apply_self (p q : Fin n) (hpq : p ≠ q) (s : ℤ) (i : Fin n) :
+    E n p q s i i = 1 := by
+  rw [E]
+  by_cases h : i = p ∧ i = q
+  · exact absurd (h.1.symm.trans h.2) hpq
+  · rw [if_neg h, if_pos rfl]
+
+end PfE
