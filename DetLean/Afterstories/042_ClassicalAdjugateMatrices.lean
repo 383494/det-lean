@@ -1973,5 +1973,35 @@ theorem fromBlocks_mul {r₁ r₂ u₁ u₂ c₁ c₂ : ℕ}
       Matrix.fromBlocks (A₁₁ * B₁₁ + A₁₂ * B₂₁) (A₁₁ * B₁₂ + A₁₂ * B₂₂)
         (A₂₁ * B₁₁ + A₂₂ * B₂₁) (A₂₁ * B₁₂ + A₂₂ * B₂₂) := by
   exact Matrix.fromBlocks_multiply A₁₁ A₁₂ A₂₁ A₂₂ B₁₁ B₁₂ B₂₁ B₂₂
+/-! ## Block matrices and the Schur complement -/
+
+/-- Schur-complement formula for the determinant of a block matrix over a field, with invertible
+bottom-right block: `det [A B; C D] = det D * det (A - B * D⁻¹ * C)`. -/
+private theorem det_schur {m n : Type*} [Fintype m] [DecidableEq m]
+    [Fintype n] [DecidableEq n] {R : Type*} [Field R]
+    (A : Matrix m m R) (B : Matrix m n R) (C : Matrix n m R) (D : Matrix n n R)
+    (hD : D.det ≠ 0) :
+    (Matrix.fromBlocks A B C D).det = D.det * (A - B * D⁻¹ * C).det := by
+  haveI : Invertible D := Matrix.invertibleOfIsUnitDet (A := D) (isUnit_iff_ne_zero.mpr hD)
+  rw [Matrix.det_fromBlocks₂₂, Matrix.invOf_eq_nonsing_inv]
+
+/-- The top-left block of the inverse of `[A B; C D]` over a field (with invertible `D`) is the
+inverse of the Schur complement `A - B * D⁻¹ * C`. -/
+private theorem inv_fromBlocks_top_left {m n : Type*} [Fintype m] [DecidableEq m]
+    [Fintype n] [DecidableEq n] {R : Type*} [Field R]
+    (A : Matrix m m R) (B : Matrix m n R) (C : Matrix n m R) (D : Matrix n n R)
+    (hD : D.det ≠ 0) (hS : (A - B * D⁻¹ * C).det ≠ 0) :
+    (Matrix.fromBlocks A B C D)⁻¹.toBlocks₁₁ = (A - B * D⁻¹ * C)⁻¹ := by
+  haveI : Invertible D := Matrix.invertibleOfIsUnitDet (A := D) (isUnit_iff_ne_zero.mpr hD)
+  haveI : Invertible (A - B * ⅟ D * C) :=
+    Matrix.invertibleOfIsUnitDet (A := A - B * ⅟ D * C) (by
+      rw [Matrix.invOf_eq_nonsing_inv]
+      exact isUnit_iff_ne_zero.mpr hS)
+  haveI : Invertible (Matrix.fromBlocks A B C D) := Matrix.fromBlocks₂₂Invertible A B C D
+  rw [show (Matrix.fromBlocks A B C D)⁻¹ = ⅟ (Matrix.fromBlocks A B C D) from
+    (Matrix.invOf_eq_nonsing_inv _).symm]
+  rw [Matrix.invOf_fromBlocks₂₂_eq, Matrix.toBlocks_fromBlocks₁₁]
+  have h : A - B * D⁻¹ * C = A - B * ⅟ D * C := by rw [Matrix.invOf_eq_nonsing_inv]
+  rw [h, Matrix.invOf_eq_nonsing_inv]
 
 end Det
