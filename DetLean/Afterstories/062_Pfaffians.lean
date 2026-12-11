@@ -7656,3 +7656,23 @@ lemma eq_transpose_mul_diag_mul {m : ℕ} (M : Matrix (Fin n) (Fin n) ℤ)
   rw [Finset.sum_congr rfl (fun k _ => hstep k)]
 
 end PfCanonInd
+
+namespace Det
+namespace PfCanonInd
+
+/-- A nonzero integer vector has a nonzero entry. -/
+lemma exists_ne_zero_coord {m : ℕ} (v : Fin m → ℤ) (h : v ≠ 0) : ∃ i, v i ≠ 0 := by
+  by_contra hc
+  apply h
+  funext i
+  exact not_not.mp (fun hi => hc ⟨i, hi⟩)
+
+/-- A nonzero matrix has a nonzero entry. -/
+lemma exists_ne_zero_matrix_entry {m : ℕ} (M : Matrix (Fin m) (Fin m) ℤ) (h : M ≠ 0) :
+    ∃ i j, M i j ≠ 0 := by
+  by_contra hc
+  apply h
+  ext i j
+  exact not_not.mp (fun hi => hc ⟨i, j, hi⟩)
+
+end PfCanonInd
