@@ -7612,6 +7612,191 @@ lemma pcTailTerm_eq {n : ℕ} (l : List (Fin n × Fin n)) (hl : l.Nodup)
   rw [List.map_congr_left hper, List.sum_map_add, List.sum_map_mul_left]
   rfl
 
+/-! ### Parity of the inversion count under a permutation -/
+
+/-- A filtered length as a sum of indicators. -/
+lemma length_filter_eq_sum {α : Type} (l : List α) (p : α → Prop) [DecidablePred p] :
+    (l.filter p).length = (l.map (fun x => if p x then 1 else 0)).sum := by
+  induction l with
+  | nil => rfl
+  | cons a l ih =>
+    rw [List.filter_cons, List.map_cons, List.sum_cons, ← ih]
+    by_cases h : p a <;> simp [h, Nat.add_comm]
+
+lemma even_sum_map {β : Type} (l : List β) (f : β → ℕ) (h : ∀ x ∈ l, Even (f x)) :
+    Even (l.map f).sum := by
+  induction l with
+  | nil => exact Even.zero
+  | cons a l ih =>
+    rw [List.map_cons, List.sum_cons]
+    exact Even.add (h a (List.mem_cons_self ..)) (ih (fun x hx => h x (List.mem_cons_of_mem _ hx)))
+
+lemma key_even {n : ℕ} (e : Equiv.Perm (Fin n)) (a x : Fin n) :
+    Even ((if e x < e a then 1 else 0) + (if x < a then 1 else 0) +
+      (if x < a ∧ e a < e x then 1 else 0) + (if a < x ∧ e x < e a then 1 else 0)) := by
+  rcases lt_trichotomy x a with h | h | h
+  · have h1 : ¬ a < x := by omega
+    by_cases hex : e x < e a
+    · have h2 : ¬ e a < e x := by omega
+      rw [if_pos hex, if_pos h, if_neg (by omega : ¬ (x < a ∧ e a < e x)),
+        if_neg (by omega : ¬ (a < x ∧ e x < e a))]
+      norm_num
+    · by_cases hea : e a < e x
+      · rw [if_neg hex, if_pos h, if_pos (by omega : x < a ∧ e a < e x),
+          if_neg (by omega : ¬ (a < x ∧ e x < e a))]
+        norm_num
+      · exfalso
+        have heq : e x = e a := le_antisymm (le_of_not_gt hea) (le_of_not_gt hex)
+        exact absurd (e.injective heq) (ne_of_lt h)
+  · subst h
+    simp
+  · have h1 : ¬ x < a := by omega
+    by_cases hex : e x < e a
+    · have h2 : ¬ e a < e x := by omega
+      rw [if_pos hex, if_neg h1, if_neg (by omega : ¬ (x < a ∧ e a < e x)),
+        if_pos (by omega : a < x ∧ e x < e a)]
+      norm_num
+    · by_cases hea : e a < e x
+      · rw [if_neg hex, if_neg h1, if_neg (by omega : ¬ (x < a ∧ e a < e x)),
+          if_neg (by omega : ¬ (a < x ∧ e x < e a))]
+        norm_num
+      · exfalso
+        have heq : e x = e a := le_antisymm (le_of_not_gt hea) (le_of_not_gt hex)
+        exact absurd (e.injective heq) (ne_of_gt h)
+
+lemma step_parity {n : ℕ} (e : Equiv.Perm (Fin n)) (a : Fin n) (l : List (Fin n)) :
+    Even (((l.map e).filter (fun b => b < e a)).length + (l.filter (fun b => b < a)).length +
+      (l.filter (fun x => x < a ∧ e a < e x)).length +
+      (l.filter (fun x => a < x ∧ e x < e a)).length) := by
+  rw [length_filter_eq_sum (l.map e) (fun b => b < e a),
+    length_filter_eq_sum l (fun b => b < a),
+    length_filter_eq_sum l (fun x => x < a ∧ e a < e x),
+    length_filter_eq_sum l (fun x => a < x ∧ e x < e a)]
+  simp only [List.map_map, Function.comp_apply]
+  rw [← List.sum_map_add, ← List.sum_map_add, ← List.sum_map_add]
+  apply even_sum_map
+  intro x _
+  exact key_even e a x
+
+def crossInv {n : ℕ} (e : Equiv.Perm (Fin n)) (w : List (Fin n)) : ℕ :=
+  (w.map fun x => (w.filter (fun y => y < x ∧ e x < e y)).length).sum
+
+lemma crossInv_nil {n : ℕ} (e : Equiv.Perm (Fin n)) : crossInv e [] = 0 := rfl
+
+lemma filter_cons_length {α : Type} (a : α) (l : List α) (p : α → Bool) :
+    ((a :: l).filter p).length = (if p a then 1 else 0) + (l.filter p).length := by
+  rw [List.filter_cons]
+  by_cases h : p a <;> simp [h, Nat.add_comm]
+
+lemma crossInv_cons {n : ℕ} (e : Equiv.Perm (Fin n)) (a : Fin n) (l : List (Fin n)) :
+    crossInv e (a :: l) = (l.filter (fun y => y < a ∧ e a < e y)).length +
+      ((l.map (fun x => if a < x ∧ e x < e a then 1 else 0)).sum + crossInv e l) := by
+  unfold crossInv
+  rw [List.map_cons, List.sum_cons]
+  have h0 : ((a :: l).filter (fun y => y < a ∧ e a < e y)).length =
+      (l.filter (fun y => y < a ∧ e a < e y)).length := by
+    rw [List.filter_cons]; simp
+  rw [h0, show (l.map (fun x => ((a :: l).filter (fun y => y < x ∧ e x < e y)).length)).sum =
+      (l.map (fun x => (if a < x ∧ e x < e a then 1 else 0) +
+        (l.filter (fun y => y < x ∧ e x < e y)).length)).sum from by
+    apply congrArg List.sum
+    apply List.map_congr_left
+    intro x _
+    rw [filter_cons_length]
+    simp only [decide_eq_true_eq]]
+  rw [List.sum_map_add]
+
+lemma sum_filter_toFinset {α : Type} [DecidableEq α] (l : List α) (hl : l.Nodup)
+    (p : α → Prop) [DecidablePred p] :
+    (∑ x ∈ l.toFinset, if p x then 1 else 0) = (l.filter p).length := by
+  rw [List.sum_toFinset _ hl, length_filter_eq_sum]
+
+lemma crossInv_eq_sum_finset {n : ℕ} (e : Equiv.Perm (Fin n)) (w : List (Fin n))
+    (hw : w.Nodup) :
+    crossInv e w = ∑ x ∈ w.toFinset, ∑ y ∈ w.toFinset, if y < x ∧ e x < e y then 1 else 0 := by
+  unfold crossInv
+  rw [← List.sum_toFinset _ hw]
+  apply Finset.sum_congr rfl
+  intro x _
+  exact (sum_filter_toFinset w hw (fun y => y < x ∧ e x < e y)).symm
+
+lemma invNum_eq_sum {n : ℕ} (e : Equiv.Perm (Fin n)) :
+    invNum e = ∑ p : Fin n × Fin n, if p.1 < p.2 ∧ e p.2 < e p.1 then 1 else 0 := by
+  rw [invNum, Finset.card_filter]
+
+lemma crossInv_eq_invNum {n : ℕ} (e : Equiv.Perm (Fin n)) (w : List (Fin n)) (hw : w.Nodup)
+    (hfull : ∀ x, x ∈ w) : crossInv e w = invNum e := by
+  rw [crossInv_eq_sum_finset e w hw]
+  have hwuniv : w.toFinset = Finset.univ := by
+    ext x
+    simp [hfull x]
+  rw [hwuniv]
+  have h1 : (∑ x : Fin n, ∑ y : Fin n, if y < x ∧ e x < e y then (1:ℕ) else 0) =
+      ∑ p : Fin n × Fin n, (if p.2 < p.1 ∧ e p.1 < e p.2 then (1:ℕ) else 0) := by
+    rw [← Finset.sum_product (Finset.univ : Finset (Fin n)) (Finset.univ : Finset (Fin n))
+      (fun p : Fin n × Fin n => if p.2 < p.1 ∧ e p.1 < e p.2 then (1:ℕ) else 0)]
+    rfl
+  rw [h1, invNum_eq_sum]
+  exact Equiv.sum_comp (Equiv.prodComm (Fin n) (Fin n))
+    (fun p : Fin n × Fin n => if p.1 < p.2 ∧ e p.2 < e p.1 then (1:ℕ) else 0)
+
+lemma even_listInv_map {n : ℕ} (e : Equiv.Perm (Fin n)) (w : List (Fin n)) :
+    Even (listInv (w.map e) + listInv w + crossInv e w) := by
+  induction w with
+  | nil => rw [List.map_nil, crossInv_nil]; exact Even.zero
+  | cons a l ih =>
+    rw [List.map_cons, listInv_cons, listInv_cons, crossInv_cons]
+    have h4 : (l.map (fun x => if a < x ∧ e x < e a then 1 else 0)).sum =
+        (l.filter (fun x => a < x ∧ e x < e a)).length :=
+      (length_filter_eq_sum l (fun x => a < x ∧ e x < e a)).symm
+    rw [h4]
+    have hstep := step_parity e a l
+    have hsum : Even ((((l.map e).filter (fun b => b < e a)).length +
+        (l.filter (fun b => b < a)).length +
+        (l.filter (fun x => x < a ∧ e a < e x)).length +
+        (l.filter (fun x => a < x ∧ e x < e a)).length) +
+        (listInv (l.map e) + listInv l + crossInv e l)) := Even.add hstep ih
+    convert hsum using 1
+    omega
+
+lemma mod_two_eq_of_even_add {A B C : ℕ} (h : Even (A + B + C)) : A % 2 = (B + C) % 2 := by
+  have h' : Even (A + (B + C)) := by rwa [Nat.add_assoc] at h
+  have hiff : Even A ↔ Even (B + C) := Nat.even_add.mp h'
+  rcases Nat.mod_two_eq_zero_or_one A with hA | hA
+  · rcases Nat.mod_two_eq_zero_or_one (B + C) with hBC | hBC
+    · rw [hA, hBC]
+    · exfalso
+      have h2 : Even (B + C) := hiff.mp (by rw [Nat.even_iff]; exact hA)
+      rw [Nat.even_iff, hBC] at h2
+      exact absurd h2 (by norm_num)
+  · rcases Nat.mod_two_eq_zero_or_one (B + C) with hBC | hBC
+    · exfalso
+      have h2 : Even A := hiff.mpr (by rw [Nat.even_iff]; exact hBC)
+      rw [Nat.even_iff, hA] at h2
+      exact absurd h2 (by norm_num)
+    · rw [hA, hBC]
+
+lemma listInv_map_mod {n : ℕ} (e : Equiv.Perm (Fin n)) :
+    ∀ (w : List (Fin n)), w.Nodup → (∀ x, x ∈ w) →
+      listInv (w.map e) % 2 = (listInv w + invNum e) % 2 := by
+  intro w hw hfull
+  have h := even_listInv_map e w
+  rw [crossInv_eq_invNum e w hw hfull] at h
+  exact mod_two_eq_of_even_add h
+
+lemma neg_one_pow_invNum_eq_sign {n : ℕ} (e : Equiv.Perm (Fin n)) :
+    (-1 : ℤ) ^ invNum e = (e.sign : ℤ) := by
+  rcases n with _ | _ | m
+  · have he : e = 1 := Equiv.ext (fun i => i.elim0)
+    subst he
+    decide
+  · haveI : Subsingleton (Fin (0 + 1)) := ⟨fun a b => Fin.ext (by omega)⟩
+    have he : e = 1 := Subsingleton.elim e 1
+    subst he
+    decide
+  · exact (sign_eq_neg_one_pow_invNum (by omega) e).symm
+
+
 end Det
 
 end Det
