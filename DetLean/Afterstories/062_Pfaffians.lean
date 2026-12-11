@@ -6520,3 +6520,121 @@ lemma block_pair (m : ℕ) (x : Fin (2 * m)) :
   omega
 
 end PfCanon2
+
+open Det Finset Equiv Matrix
+
+namespace Det
+namespace Pfsign
+namespace Item31
+
+variable {n : ℕ}
+
+/-- The antisymmetry half of item 31. -/
+theorem pfaffian_swap_antisym (A : Matrix (Fin n) (Fin n) ℤ) (hA : IsAntisymmetric n A)
+    (p q : Fin n) :
+    IsAntisymmetric n (A.submatrix (Equiv.swap p q) (Equiv.swap p q)) :=
+  IsAntisymmetric.submatrix A hA _
+
+/-- For odd order both sides of the swap identity vanish. -/
+theorem pfaffian_swap_odd (A : Matrix (Fin n) (Fin n) ℤ) (hA : IsAntisymmetric n A)
+    (hn : Odd n) (p q : Fin n) :
+    pfaffian n (A.submatrix (Equiv.swap p q) (Equiv.swap p q)) = -pfaffian n A := by
+  have hA' := pfaffian_swap_antisym A hA p q
+  rw [pfaffian_odd n _ hA' hn, pfaffian_odd n A hA hn, neg_zero]
+
+/-- Order `0`: trivial. -/
+theorem pfaffian_swap_zero (A : Matrix (Fin 0) (Fin 0) ℤ) (p q : Fin 0) :
+    pfaffian 0 (A.submatrix (Equiv.swap p q) (Equiv.swap p q)) = -pfaffian 0 A := by
+  exact absurd p.2 (by omega)
+
+/-- Order `1`: trivial. -/
+theorem pfaffian_swap_one (A : Matrix (Fin 1) (Fin 1) ℤ) (p q : Fin 1) :
+    pfaffian 1 (A.submatrix (Equiv.swap p q) (Equiv.swap p q)) = -pfaffian 1 A := by
+  have h : ∀ B : Matrix (Fin 1) (Fin 1) ℤ, pfaffian 1 B = 0 := fun B => by
+    show pfaffian (0 + 1) B = 0
+    rw [pfaffian.eq_2]
+  rw [h, h, neg_zero]
+
+/-- Order `2`: the only swap is `0 1`, and `pf` is the `(0,1)` entry, which
+changes sign under the swap. -/
+theorem pfaffian_swap_two (A : Matrix (Fin 2) (Fin 2) ℤ) (hA : IsAntisymmetric 2 A)
+    (p q : Fin 2) (hpq : p ≠ q) :
+    pfaffian 2 (A.submatrix (Equiv.swap p q) (Equiv.swap p q)) = -pfaffian 2 A := by
+  have hA' := pfaffian_swap_antisym A hA p q
+  rw [(pfaffian_two A hA).1, (pfaffian_two _ hA').1]
+  have hpq' : (p, q) = (0, 1) ∨ (p, q) = (1, 0) := by
+    clear hA hA'
+    revert hpq
+    revert p q
+    decide
+  have h01 : A 0 1 + A 1 0 = 0 := hA.2 0 1
+  rcases hpq' with h | h
+  · obtain ⟨rfl, rfl⟩ := Prod.mk.inj h
+    simp only [Matrix.submatrix_apply, Equiv.swap_apply_left, Equiv.swap_apply_right]
+    linarith
+  · obtain ⟨rfl, rfl⟩ := Prod.mk.inj h
+    simp only [Matrix.submatrix_apply, Equiv.swap_apply_left, Equiv.swap_apply_right]
+    linarith
+
+/-- Order `4`, by the explicit formula `pfaffian_four`. -/
+theorem pfaffian_swap_four (A : Matrix (Fin 4) (Fin 4) ℤ) (hA : IsAntisymmetric 4 A)
+    (p q : Fin 4) (hpq : p ≠ q) :
+    pfaffian 4 (A.submatrix (Equiv.swap p q) (Equiv.swap p q)) = -pfaffian 4 A := by
+  have h01 : A 0 1 + A 1 0 = 0 := hA.2 0 1
+  have h02 : A 0 2 + A 2 0 = 0 := hA.2 0 2
+  have h03 : A 0 3 + A 3 0 = 0 := hA.2 0 3
+  have h12 : A 1 2 + A 2 1 = 0 := hA.2 1 2
+  have h13 : A 1 3 + A 3 1 = 0 := hA.2 1 3
+  have h23 : A 2 3 + A 3 2 = 0 := hA.2 2 3
+  have k01 : A 1 0 = -A 0 1 := by linarith
+  have k02 : A 2 0 = -A 0 2 := by linarith
+  have k03 : A 3 0 = -A 0 3 := by linarith
+  have k12 : A 2 1 = -A 1 2 := by linarith
+  have k13 : A 3 1 = -A 1 3 := by linarith
+  have k23 : A 3 2 = -A 2 3 := by linarith
+  have hpq' : (p, q) = (0, 1) ∨ (p, q) = (0, 2) ∨ (p, q) = (0, 3) ∨ (p, q) = (1, 0) ∨
+      (p, q) = (1, 2) ∨ (p, q) = (1, 3) ∨ (p, q) = (2, 0) ∨ (p, q) = (2, 1) ∨
+      (p, q) = (2, 3) ∨ (p, q) = (3, 0) ∨ (p, q) = (3, 1) ∨ (p, q) = (3, 2) := by
+    clear h01 h02 h03 h12 h13 h23 k01 k02 k03 k12 k13 k23 hA
+    revert hpq
+    revert p q
+    decide
+  rcases hpq' with h | h | h | h | h | h | h | h | h | h | h | h <;>
+    (obtain ⟨rfl, rfl⟩ := Prod.mk.inj h)
+  all_goals
+    rw [(pfaffian_four A hA).1,
+      (pfaffian_four _ (IsAntisymmetric.submatrix A hA _)).1]
+    simp only [Matrix.submatrix_apply, Fin.isValue, Equiv.swap_apply_def, Fin.reduceEq, reduceIte]
+  · ring_nf; linear_combination h01 * A 2 3
+  · rw [k01, k02, k12]; ring
+  · rw [k13, k02, k23, k01, k03]; ring
+  · ring_nf; linear_combination h01 * A 2 3
+  · rw [k12]; ring
+  · rw [k12, k13, k23]; ring
+  · rw [k01, k02, k12]; ring
+  · rw [k12]; ring
+  · rw [k23]; ring
+  · rw [k13, k02, k23, k01, k03]; ring
+  · rw [k12, k13, k23]; ring
+  · rw [k23]; ring
+
+/-! ## The remaining general case
+
+For even `n ≥ 6` the cleanest route is the general reindexing lemma
+
+`pf(A.submatrix e e) = (e.sign : ℤ) * pf A`   (`e : Equiv.Perm (Fin n)`),
+
+from which `e = Equiv.swap p q` (with `sign = -1`) gives the result.  Reducing to
+`pfPerm` (`∑ over fixed-point-free involutions σ of (-1)^crossNum σ · ∏_{i<σi} A i (σ i)`)
+and using the file's `prod_conj` and `sign_eq_neg_one_pow_invNum`, this needs only
+the parity identity, for fixed-point-free involutions `σ`,
+
+`crossNum (e * σ * e⁻¹) + crossNum σ + flipNum e σ ≡ invNum e   (mod 2)`,
+
+which is exactly `crossNum (e * σ * e⁻¹) + crossNum σ ≡ invNum e (mod 2)` together
+with `(-1)^flipNum e σ = (-1)^invNum e`.  Both are combinatorial counting lemmas
+about the crossing/inversion sets that are not yet proved. -/
+
+end Item31
+end Pfsign
+end Det
