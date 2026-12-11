@@ -6803,3 +6803,47 @@ lemma canonicalEntry_odd_castSucc (m : ℕ) (b : ℕ → ℤ) (i j : Fin (2 * m)
   · rw [if_neg h, if_neg (fun hc => h (Fin.ext hc))]
 
 end PfCanon2
+
+namespace Det
+namespace PfCanon2
+
+variable {n : ℕ}
+
+/-- An even and an odd index: the canonical form is `b k` when they lie in the same
+block and vanishes otherwise. -/
+lemma canonicalEntry_even_odd (b : ℕ → ℤ) (k l : ℕ)
+    (h1 : 2 * k < n) (h2 : 2 * l + 1 < n) :
+    canonicalEntry n b ⟨2 * k, h1⟩ ⟨2 * l + 1, h2⟩ = if k = l then b k else 0 := by
+  unfold canonicalEntry
+  by_cases hkl : k = l
+  · subst hkl
+    rw [if_neg (by intro h; have := congrArg Fin.val h; simp only [Fin.val_mk] at this; omega)]
+    rw [if_pos (by omega : 2 * k / 2 = (2 * k + 1) / 2)]
+    rw [if_pos (by omega : 2 * k % 2 = 0)]
+    have hk : ((⟨2 * k, h1⟩ : Fin n) : ℕ) / 2 = k := by
+      simp only [Fin.val_mk]
+      omega
+    rw [hk, if_pos rfl]
+  · rw [if_neg (by intro h; have := congrArg Fin.val h; simp only [Fin.val_mk] at this; omega)]
+    rw [if_neg (by omega : ¬ 2 * k / 2 = (2 * l + 1) / 2), if_neg hkl]
+
+/-- An odd and an even index: the canonical form is `-b k` when they lie in the same
+block and vanishes otherwise. -/
+lemma canonicalEntry_odd_even (b : ℕ → ℤ) (k l : ℕ)
+    (h1 : 2 * k + 1 < n) (h2 : 2 * l < n) :
+    canonicalEntry n b ⟨2 * k + 1, h1⟩ ⟨2 * l, h2⟩ = if k = l then -b k else 0 := by
+  unfold canonicalEntry
+  by_cases hkl : k = l
+  · subst hkl
+    rw [if_neg (by intro h; have := congrArg Fin.val h; simp only [Fin.val_mk] at this; omega)]
+    rw [if_pos (by omega : (2 * k + 1) / 2 = 2 * k / 2)]
+    rw [if_neg (by omega : ¬ (2 * k + 1) % 2 = 0)]
+    have hk : ((⟨2 * k + 1, h1⟩ : Fin n) : ℕ) / 2 = k := by
+      simp only [Fin.val_mk]
+      omega
+    rw [hk]
+    rw [if_pos rfl]
+  · rw [if_neg (by intro h; have := congrArg Fin.val h; simp only [Fin.val_mk] at this; omega)]
+    rw [if_neg (by omega : ¬ (2 * k + 1) / 2 = 2 * l / 2), if_neg hkl]
+
+end PfCanon2
