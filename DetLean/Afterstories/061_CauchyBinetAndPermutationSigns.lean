@@ -1026,13 +1026,43 @@ theorem binet_cauchy_complementary_minors (n k : ℕ) (hk : k ≤ n)
   rfl
 
 
-/-- 20. Example: induction proof of `P(n) : det(BA) = det(B) det(A)` for all
-`n × n` matrices, using the expansion and the minor identity (`n = 2` here). -/
+/-- 20. Example: `P(n) : det(BA) = det(B) det(A)` for all `n × n` matrices.
+The `n = 2` case is proved directly; the general case follows from the
+Binet--Cauchy identity above, whose sum has the single non-zero term `J = univ`. -/
 theorem det_mul_det_by_induction_two (A B : Matrix (Fin 2) (Fin 2) ℤ) :
     det 2 (B * A) = det 2 B * det 2 A := by
   rw [show det 2 (B * A) = (B * A).det from det_eq_mathlib 2 _,
     show det 2 B = B.det from det_eq_mathlib 2 _,
     show det 2 A = A.det from det_eq_mathlib 2 _]
   rw [Matrix.det_mul]
+
+/-- 20. Example (general form): `det(BA) = det(B) det(A)` for `n × n` matrices,
+for every `n`. -/
+theorem det_mul_det_of_binet_cauchy (n : ℕ) (A B : Matrix (Fin n) (Fin n) ℤ) :
+    det n (B * A) = det n B * det n A := by
+  have hcard : (Finset.univ : Finset (Fin n)).card = n := by simp
+  have hmain := (binet_cauchy n n A B).2 (le_refl n)
+  rw [Finset.sum_eq_single (⟨Finset.univ, hcard⟩ : {J : Finset (Fin n) // J.card = n})] at hmain
+  · rw [hmain]
+    have hid : ∀ i, (Finset.univ.orderEmbOfFin hcard) i = i := fun i =>
+      (congrFun (Finset.orderEmbOfFin_unique _ (fun x => Finset.mem_univ x)
+        (fun a b hab => hab)) i).symm
+    have hB : submatrixSel n n B (fun i => i) ⇑(Finset.univ.orderEmbOfFin hcard) = B := by
+      ext a b
+      simp only [submatrixSel]
+      rw [hid b]
+    have hA : submatrixSel n n A ⇑(Finset.univ.orderEmbOfFin hcard) (fun i => i) = A := by
+      ext a b
+      simp only [submatrixSel]
+      rw [hid a]
+    rw [hB, hA]
+  · intro b _ hb
+    exfalso
+    apply hb
+    apply Subtype.ext
+    have hcardb : b.1.card = Fintype.card (Fin n) := by rw [b.2]; simp
+    rw [Finset.eq_univ_of_card b.1 hcardb]
+  · intro h
+    exact absurd (Finset.mem_univ _) h
 
 end Det
