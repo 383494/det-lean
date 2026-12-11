@@ -1533,7 +1533,54 @@ theorem binom_alternating_sum (x : ℚ) (k : ℕ) :
 theorem binom_convolution_example (x y : ℚ) (n : ℕ) :
     ∑ i ∈ Finset.range (n + 1), binom (x + i) i * binom (y + ((n : ℚ) - i)) ((n : ℤ) - i)
       = binom (x + y + n + 1) n := by
-  sorry
+  have hneg : ∀ (z : ℚ) (k : ℕ),
+      binom (-z) (k : ℤ) = (-1 : ℚ) ^ k * binom (z + (k : ℚ) - 1) (k : ℤ) := by
+    intro z k
+    have h := (binom_properties z 0 (k : ℤ)).2.2.2.2.2.1
+    simpa only [zpow_natCast] using h
+  have hswap : ∀ (z : ℚ) (k : ℕ),
+      (-1 : ℚ) ^ k * binom (-z - 1) (k : ℤ) = binom (z + k) (k : ℤ) := by
+    intro z k
+    have h := hneg (z + 1) k
+    rw [show -(z + 1) = -z - 1 by ring,
+      show (z + 1) + (k : ℚ) - 1 = z + k by ring] at h
+    rw [h, ← mul_assoc, ← mul_pow, show (-1 : ℚ) * (-1) = 1 by norm_num, one_pow, one_mul]
+  have hterm : ∀ i ∈ Finset.range (n + 1),
+      binom (x + (i : ℚ)) (i : ℤ) * binom (y + ((n : ℚ) - i)) ((n : ℤ) - i)
+        = (-1 : ℚ) ^ n * (binom (-x - 1) (i : ℤ) * binom (-y - 1) ((n : ℤ) - i)) := by
+    intro i hi
+    rw [Finset.mem_range] at hi
+    have hi' : i ≤ n := by omega
+    rw [show ((n : ℤ) - i) = ((n - i : ℕ) : ℤ) by omega]
+    rw [show y + ((n : ℚ) - i) = y + ((n - i : ℕ) : ℚ) by
+      rw [Nat.cast_sub hi']]
+    have h1 : binom (x + (i : ℚ)) (i : ℤ) = (-1 : ℚ) ^ i * binom (-x - 1) (i : ℤ) := by
+      rw [← hswap x i, mul_comm]
+    have h2 : binom (y + ((n - i : ℕ) : ℚ)) (((n - i : ℕ)) : ℤ)
+        = (-1 : ℚ) ^ (n - i) * binom (-y - 1) (((n - i : ℕ)) : ℤ) := by
+      rw [← hswap y (n - i), mul_comm]
+    rw [h1, h2]
+    have hp : (-1 : ℚ) ^ i * (-1) ^ (n - i) = (-1) ^ n := by
+      rw [← pow_add, Nat.add_sub_cancel' hi']
+    show (-1 : ℚ) ^ i * binom (-x - 1) (i : ℤ)
+          * ((-1) ^ (n - i) * binom (-y - 1) ((n - i : ℕ) : ℤ))
+        = (-1 : ℚ) ^ n * (binom (-x - 1) (i : ℤ) * binom (-y - 1) ((n - i : ℕ) : ℤ))
+    rw [← hp]
+    ring
+  rw [Finset.sum_congr rfl hterm, ← Finset.mul_sum]
+  have hconv : (∑ i ∈ Finset.range (n + 1),
+      binom (-x - 1) (i : ℤ) * binom (-y - 1) ((n : ℤ) - i))
+      = binom (-x - 1 + -y - 1) (n : ℤ) := by
+    have h := binom_add (-y - 1) (-x - 1) n
+    rw [show -y - 1 + (-x - 1) = -x - 1 + -y - 1 by ring] at h
+    rw [h]
+    apply Finset.sum_congr rfl
+    intro i hi
+    rw [mul_comm]
+  rw [hconv]
+  rw [show -x - 1 + -y - 1 = -(x + y + 2) by ring, hneg (x + y + 2) n,
+    show x + y + 2 + (n : ℚ) - 1 = x + y + n + 1 by ring]
+  rw [← mul_assoc, ← mul_pow, show (-1 : ℚ) * (-1) = 1 by norm_num, one_pow, one_mul]
 
 /-- 25. Example: `∑_{i < k} (-1)^i / (i+1) * binom x i = (1 - (-1)^k binom x k) / (x + 1)`
 for `x ≠ -1`, with `∑_{i < k} (-1)^i/(i+1) binom (-1) i = ∑_{j=1}^{k} 1/j`, and for a
