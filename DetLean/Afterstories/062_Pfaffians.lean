@@ -7419,3 +7419,91 @@ lemma E_op_qq (A : Matrix (Fin n) (Fin n) ℤ) (p q : Fin n) (hpq : p ≠ q) (s 
   ring
 
 end PfCanon3
+
+namespace Det
+namespace PfCanon3
+
+variable {n : ℕ}
+
+/-- After the operation on the block `{p,q}` of an antisymmetric matrix the block
+is canonical: `[[0, A p q], [-A p q, 0]]`. -/
+lemma canon_block_step (A : Matrix (Fin n) (Fin n) ℤ) (hA : IsAntisymmetric n A)
+    (p q : Fin n) (hpq : p ≠ q) :
+    ∃ (s : ℤ) (B : Matrix (Fin n) (Fin n) ℤ), IsAntisymmetric n B ∧
+      B = E n q p s * (A * E n p q s) ∧
+      B p q = A p q ∧ B q p = -A p q ∧ B p p = 0 ∧ B q q = 0 ∧
+      (∀ i j : Fin n, i ≠ p → i ≠ q → j ≠ p → j ≠ q → B i j = A i j) := by
+  have hpp0 : A p p = 0 := hA.1 p
+  have hqq0 : A q q = 0 := hA.1 q
+  have hsum : A p q + A q p = 0 := by
+    have := hA.2 p q
+    linarith
+  by_cases hpq0 : A p q = 0
+  · have hqp0 : A q p = 0 := by linarith
+    have hone : E n q p (0 : ℤ) * (A * E n p q 0) = A := by
+      have h1 : E n p q (0 : ℤ) = 1 := by
+        ext i j
+        by_cases h : i = p ∧ j = q
+        · rw [E, if_pos h]
+          rw [Matrix.one_apply_ne (by rintro rfl; exact hpq (h.1.symm.trans h.2))]
+        · rw [E, if_neg h]
+          by_cases hij : i = j
+          · subst hij; simp
+          · rw [if_neg hij, Matrix.one_apply_ne hij]
+      have h2 : E n q p (0 : ℤ) = 1 := by
+        ext i j
+        by_cases h : i = q ∧ j = p
+        · rw [E, if_pos h]
+          rw [Matrix.one_apply_ne (by rintro rfl; exact hpq (h.2.symm.trans h.1))]
+        · rw [E, if_neg h]
+          by_cases hij : i = j
+          · subst hij; simp
+          · rw [if_neg hij, Matrix.one_apply_ne hij]
+      rw [h1, h2, Matrix.mul_one, Matrix.one_mul]
+    exact ⟨0, A, hA, hone.symm, rfl, by rw [hqp0, hpq0, neg_zero], hpp0, hqq0,
+      fun i j _ _ _ _ => rfl⟩
+  · have hqp : A q p = -A p q := by linarith
+    have hdm : A p q ∣ -A q p := by
+      rw [show -A q p = A p q from by rw [hqp]; ring]
+    have hdiveq : -A q p / A p q * A p q = -A q p := Int.ediv_mul_cancel hdm
+    refine ⟨-A q p / A p q,
+      E n q p (-A q p / A p q) * (A * E n p q (-A q p / A p q)),
+      (antisymmetric_row_column_ops n A hA p q hpq _).1, rfl, ?_, ?_, ?_, ?_, ?_⟩
+    · have h1 := E_mul_row n A p q hpq (-A q p / A p q)
+      have h2 := mul_E_column n (E n q p (-A q p / A p q) * A) p q hpq (-A q p / A p q)
+      have hA' : E n q p (-A q p / A p q) * A * E n p q (-A q p / A p q) =
+          E n q p (-A q p / A p q) * (A * E n p q (-A q p / A p q)) := Matrix.mul_assoc _ _ _
+      rw [← hA', h2, h1]
+      simp [hpq, hpp0]
+    · have h1 := E_mul_row n A p q hpq (-A q p / A p q)
+      have h2 := mul_E_column n (E n q p (-A q p / A p q) * A) p q hpq (-A q p / A p q)
+      have hA' : E n q p (-A q p / A p q) * A * E n p q (-A q p / A p q) =
+          E n q p (-A q p / A p q) * (A * E n p q (-A q p / A p q)) := Matrix.mul_assoc _ _ _
+      rw [← hA', h2, h1]
+      have hd : -A q p / A p q * A p q = -A q p := hdiveq
+      simp only [if_neg hpq]
+      rw [hpp0, mul_zero, add_zero]
+      rw [hqp]
+      simp
+    · have h1 := E_mul_row n A p q hpq (-A q p / A p q)
+      have h2 := mul_E_column n (E n q p (-A q p / A p q) * A) p q hpq (-A q p / A p q)
+      have hA' : E n q p (-A q p / A p q) * A * E n p q (-A q p / A p q) =
+          E n q p (-A q p / A p q) * (A * E n p q (-A q p / A p q)) := Matrix.mul_assoc _ _ _
+      rw [← hA', h2, h1]
+      simp [hpq, hpp0]
+    · have h1 := E_mul_row n A p q hpq (-A q p / A p q)
+      have h2 := mul_E_column n (E n q p (-A q p / A p q) * A) p q hpq (-A q p / A p q)
+      have hA' : E n q p (-A q p / A p q) * A * E n p q (-A q p / A p q) =
+          E n q p (-A q p / A p q) * (A * E n p q (-A q p / A p q)) := Matrix.mul_assoc _ _ _
+      rw [← hA', h2, h1]
+      simp [hqq0, hpp0, hqp, hdiveq]
+      
+    · intro i j hip hiq hjp hjq
+      have h1 := E_mul_row n A p q hpq (-A q p / A p q)
+      have h2 := mul_E_column n (E n q p (-A q p / A p q) * A) p q hpq (-A q p / A p q)
+      have hA' : E n q p (-A q p / A p q) * A * E n p q (-A q p / A p q) =
+          E n q p (-A q p / A p q) * (A * E n p q (-A q p / A p q)) := Matrix.mul_assoc _ _ _
+      rw [← hA', h2, h1]
+      simp [hiq, hjq]
+
+end PfCanon3
