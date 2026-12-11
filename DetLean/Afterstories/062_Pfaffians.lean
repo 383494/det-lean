@@ -5549,3 +5549,408 @@ end Det
 
 end Pfsign
 end Det
+
+open Det Matrix
+namespace Det
+namespace Pfsign
+
+variable {m n : ℕ}
+
+lemma inl_val (a : Fin (m+1)) : ((finSumFinEquiv (Sum.inl a) : Fin ((m+1)+(m+1))) : ℕ) = a := by
+  rw [finSumFinEquiv_apply_left]
+  exact Fin.coe_castAdd (m+1) a
+lemma inr_val (b : Fin (m+1)) : ((finSumFinEquiv (Sum.inr b) : Fin ((m+1)+(m+1))) : ℕ) = (m+1) + b := by
+  rw [finSumFinEquiv_apply_right]
+  exact Fin.coe_natAdd (m+1) b
+lemma inr_ne_zero (b : Fin (m+1)) : ((finSumFinEquiv (Sum.inr b) : Fin ((m+1)+(m+1))) : ℕ) ≠ 0 := by
+  rw [inr_val]; omega
+lemma inl_ne_zero (a : Fin (m+1)) (ha : a ≠ 0) : ((finSumFinEquiv (Sum.inl a) : Fin ((m+1)+(m+1))) : ℕ) ≠ 0 := by
+  rw [inl_val]; exact fun h => ha (Fin.ext h)
+lemma inl_zero : (finSumFinEquiv (Sum.inl (0 : Fin (m+1))) : Fin ((m+1)+(m+1))) = 0 := rfl
+
+lemma row0_inl (A : Matrix (Fin (m+1)) (Fin (m+1)) ℤ) (a : Fin (m+1)) :
+    (Det.symplecticEmbedding A) (0 : Fin ((m+1)+(m+1))) (finSumFinEquiv (Sum.inl a)) = 0 := by
+  rw [show (0 : Fin ((m+1)+(m+1))) = finSumFinEquiv (Sum.inl (0 : Fin (m+1))) from rfl]
+  rw [← Det.Pfsign.symBlock_eq_symplecticEmbedding, Det.Pfsign.symBlock_apply]
+  rfl
+lemma row0_inr (A : Matrix (Fin (m+1)) (Fin (m+1)) ℤ) (b : Fin (m+1)) :
+    (Det.symplecticEmbedding A) (0 : Fin ((m+1)+(m+1))) (finSumFinEquiv (Sum.inr b)) = A 0 b := by
+  rw [show (0 : Fin ((m+1)+(m+1))) = finSumFinEquiv (Sum.inl (0 : Fin (m+1))) from rfl]
+  rw [← Det.Pfsign.symBlock_eq_symplecticEmbedding, Det.Pfsign.symBlock_apply]
+  rfl
+
+lemma sum_univ_fin_add {a b : ℕ} (f : Fin (a + b) → ℤ) :
+    ∑ j : Fin (a + b), f j = ∑ x : Fin a ⊕ Fin b, f (finSumFinEquiv x) := by
+  rw [← finSumFinEquiv.sum_comp]
+
+/-- Sum over `Fin ((m+1)+(m+1))` of a function vanishing on the `inl` block. -/
+lemma sum_inr_of_zero_inl (m : ℕ) (F : Fin ((m+1)+(m+1)) → ℤ)
+    (h : ∀ a : Fin (m+1), F (finSumFinEquiv (Sum.inl a)) = 0) :
+    ∑ j : Fin ((m+1)+(m+1)), F j = ∑ b : Fin (m+1), F (finSumFinEquiv (Sum.inr b)) := by
+  rw [sum_univ_fin_add (a := m+1) (b := m+1) F]
+  rw [Fintype.sum_sum_type]
+  have hleft : (∑ a : Fin (m+1), F (finSumFinEquiv (Sum.inl a))) = 0 := by
+    apply Finset.sum_eq_zero; intro a _; exact h a
+  rw [hleft, zero_add]
+
+end Pfsign
+end Det
+
+namespace Det
+namespace Pfsign
+
+/-- Row-`0` expansion of `pf(S A)`, with only the `inr` terms surviving. -/
+lemma pf_symplectic_row0 (m : ℕ) (A : Matrix (Fin (m+1)) (Fin (m+1)) ℤ) :
+    Det.pfaffian ((m+1) + (m+1)) (Det.symplecticEmbedding A) =
+      - ∑ b : Fin (m+1),
+        (-1 : ℤ) ^ ((m+1) + b : ℕ) * A 0 b *
+          Det.pfaffian ((m+1) + (m+1) - 2) (Det.deleteIJ (Det.symplecticEmbedding A) (0 : Fin ((m+1)+(m+1))) (finSumFinEquiv (Sum.inr b)) (by
+            intro h
+            have h1 := congrArg Fin.val h
+            have h2 : ((finSumFinEquiv (Sum.inr b) : Fin ((m+1)+(m+1))) : ℕ) = (m+1) + b := by
+              rw [finSumFinEquiv_apply_right]; exact Fin.coe_natAdd (m+1) b
+            rw [h2] at h1
+            simp only [Fin.val_zero] at h1
+            have hb := b.isLt
+            omega)) := by
+  have hA : Det.IsAntisymmetric ((m+1) + (m+1)) (Det.symplecticEmbedding A) := by
+    rw [← Det.Pfsign.symBlock_eq_symplecticEmbedding]
+    exact Det.Pfsign.symBlock_antisym A
+  rw [Det.Pfsign.pfaffian_row_zero (by omega) _ hA]
+  congr 1
+  let F : Fin ((m+1)+(m+1)) → ℤ := fun j =>
+    if h : (j : ℕ) = 0 then 0
+    else (-1 : ℤ) ^ (j : ℕ) * (Det.symplecticEmbedding A) (0 : Fin ((m+1)+(m+1))) j *
+      Det.pfaffian ((m+1) + (m+1) - 2) (Det.deleteIJ (Det.symplecticEmbedding A) (0 : Fin ((m+1)+(m+1))) j (by
+        intro h
+        have h1 := congrArg Fin.val h
+        simp only [Fin.val_zero] at h1
+        have hb := j.isLt
+        omega))
+  have hgoal : ∑ j : Fin ((m+1)+(m+1)), F j = ∑ b : Fin (m+1),
+      (-1 : ℤ) ^ ((m+1) + b : ℕ) * A 0 b *
+        Det.pfaffian ((m+1) + (m+1) - 2) (Det.deleteIJ (Det.symplecticEmbedding A) (0 : Fin ((m+1)+(m+1))) (finSumFinEquiv (Sum.inr b)) (by
+          intro h
+          have h1 := congrArg Fin.val h
+          have h2 : ((finSumFinEquiv (Sum.inr b) : Fin ((m+1)+(m+1))) : ℕ) = (m+1) + b := by
+            rw [finSumFinEquiv_apply_right]; exact Fin.coe_natAdd (m+1) b
+          rw [h2] at h1
+          simp only [Fin.val_zero] at h1
+          have hb := b.isLt
+          omega)) := by
+    have hside : ∀ a : Fin (m+1), F (finSumFinEquiv (Sum.inl a)) = 0 := by
+      intro a
+      show (if h : ((finSumFinEquiv (Sum.inl a) : Fin ((m+1)+(m+1))) : ℕ) = 0 then 0
+      else (-1 : ℤ) ^ ((finSumFinEquiv (Sum.inl a) : Fin ((m+1)+(m+1))) : ℕ) *
+        (Det.symplecticEmbedding A) (0 : Fin ((m+1)+(m+1))) (finSumFinEquiv (Sum.inl a)) *
+        Det.pfaffian ((m+1) + (m+1) - 2) (Det.deleteIJ (Det.symplecticEmbedding A) (0 : Fin ((m+1)+(m+1))) (finSumFinEquiv (Sum.inl a)) (by
+          intro h
+          have h1 := congrArg Fin.val h
+          have h2 : ((finSumFinEquiv (Sum.inl a) : Fin ((m+1)+(m+1))) : ℕ) = a := by
+            rw [finSumFinEquiv_apply_left]; exact Fin.coe_castAdd (m+1) a
+          rw [h2] at h1
+          simp only [Fin.val_zero] at h1
+          omega))) = 0
+      by_cases ha : ((finSumFinEquiv (Sum.inl a) : Fin ((m+1)+(m+1))) : ℕ) = 0
+      · rw [dif_pos ha]
+      · rw [dif_neg ha, row0_inl]
+        ring
+    rw [sum_inr_of_zero_inl m F hside]
+    apply Finset.sum_congr rfl
+    intro b _
+    show (if h : ((finSumFinEquiv (Sum.inr b) : Fin ((m+1)+(m+1))) : ℕ) = 0 then 0
+      else (-1 : ℤ) ^ ((finSumFinEquiv (Sum.inr b) : Fin ((m+1)+(m+1))) : ℕ) *
+        (Det.symplecticEmbedding A) (0 : Fin ((m+1)+(m+1))) (finSumFinEquiv (Sum.inr b)) *
+        Det.pfaffian ((m+1) + (m+1) - 2) (Det.deleteIJ (Det.symplecticEmbedding A) (0 : Fin ((m+1)+(m+1))) (finSumFinEquiv (Sum.inr b)) (by
+          intro h
+          have h1 := congrArg Fin.val h
+          have h2 : ((finSumFinEquiv (Sum.inr b) : Fin ((m+1)+(m+1))) : ℕ) = (m+1) + b := by
+            rw [finSumFinEquiv_apply_right]; exact Fin.coe_natAdd (m+1) b
+          rw [h2] at h1
+          simp only [Fin.val_zero] at h1
+          have hb := b.isLt
+          omega))) = _
+    rw [dif_neg (inr_ne_zero b), row0_inr]
+    have hexp : ((finSumFinEquiv (Sum.inr b) : Fin ((m+1)+(m+1))) : ℕ) = (m+1) + (b : ℕ) := inr_val b
+    rw [show (-1 : ℤ) ^ ((finSumFinEquiv (Sum.inr b) : Fin ((m+1)+(m+1))) : ℕ) = (-1 : ℤ) ^ ((m+1) + (b : ℕ)) from by rw [hexp]]
+  exact hgoal
+
+end Pfsign
+end Det
+
+namespace Det
+open Finset Matrix
+namespace Pfsign
+variable {m : ℕ}
+
+
+lemma val_succAbove {n : ℕ} (p : Fin (n+1)) (i : Fin n) :
+    ((p.succAbove i : Fin (n+1)) : ℕ) =
+      if (i : ℕ) < (p : ℕ) then (i : ℕ) else (i : ℕ) + 1 := by
+  rw [Fin.succAbove]
+  by_cases h : (i : ℕ) < (p : ℕ)
+  · rw [if_pos (Fin.lt_def.mpr h), if_pos h]
+    rfl
+  · rw [if_neg (fun hh => h (Fin.lt_def.mp hh)), if_neg h]
+    simp only [Fin.val_succ]
+
+lemma val_succAbove_zero (m : ℕ) (y : Fin ((m+1)+m)) :
+    ((Fin.succAbove (0 : Fin ((m+1)+(m+1))) y : Fin ((m+1)+(m+1))) : ℕ) = (y : ℕ) + 1 := by
+  have h := val_succAbove (p := (0 : Fin ((m+1)+(m+1)))) (i := y)
+  simp only [Fin.val_zero] at h
+  rw [h, if_neg (by omega)]
+
+lemma predAbove_zero_inr_val (m : ℕ) (b : Fin (m+1)) :
+    ((Fin.predAbove (0 : Fin ((m+1)+m)) (finSumFinEquiv (m := m+1) (n := m+1) (Sum.inr b) : Fin ((m+1)+m+1)) : Fin ((m+1)+m)) : ℕ) = m + b := by
+  haveI : NeZero ((m+1) + m) := ⟨by omega⟩
+  have hne : (finSumFinEquiv (m := m+1) (n := m+1) (Sum.inr b) : Fin ((m+1)+m+1)) ≠ 0 := by
+    intro h
+    have h1 : ((finSumFinEquiv (m := m+1) (n := m+1) (Sum.inr b) : Fin ((m+1)+m+1)) : ℕ) = (m+1) + b := by
+      simp only [finSumFinEquiv_apply_right, Fin.coe_natAdd]
+    have h2 : ((0 : Fin ((m+1)+m+1)) : ℕ) = 0 := rfl
+    rw [h, h2] at h1
+    omega
+  rw [Fin.predAbove_zero_of_ne_zero hne, Fin.coe_pred]
+  have h1 : ((finSumFinEquiv (m := m+1) (n := m+1) (Sum.inr b) : Fin ((m+1)+m+1)) : ℕ) = (m+1) + b := by
+    simp only [finSumFinEquiv_apply_right, Fin.coe_natAdd]
+  omega
+
+lemma finSumFinEquiv_symm_val {a b : ℕ} (z : Fin (a+b)) :
+    (finSumFinEquiv (m := a) (n := b)).symm z =
+      if h : (z : ℕ) < a then Sum.inl (⟨z, h⟩ : Fin a)
+      else Sum.inr (⟨z - a, by omega⟩ : Fin b) := by
+  induction z using Fin.addCases with
+  | left y =>
+    have hy : ((Fin.castAdd b y : Fin (a+b)) : ℕ) < a := y.isLt
+    rw [dif_pos hy, finSumFinEquiv_symm_apply_castAdd]
+    congr 1
+  | right y =>
+    have hy : ¬ (((Fin.natAdd a y : Fin (a+b))) : ℕ) < a := by
+      simp only [Fin.coe_natAdd]; omega
+    rw [dif_neg hy, finSumFinEquiv_symm_apply_natAdd]
+    congr 1
+    exact Fin.ext (by simp only [Fin.val_mk, Fin.coe_natAdd]; omega)
+
+-- LHS value computation
+lemma lhs_val (M : ℕ) (b : Fin (M+2)) (x : Fin ((M+2)+(M+2)-2)) :
+    ((Fin.succAbove (0 : Fin ((M+2)+(M+2)))
+      (Fin.succAbove (Fin.predAbove (0 : Fin ((M+2)+(M+1))) (finSumFinEquiv (m := M+2) (n := M+2) (Sum.inr b))) x) : Fin ((M+2)+(M+2))) : ℕ) =
+      (if (x : ℕ) < (M+1) + (b : ℕ) then (x : ℕ) else (x : ℕ) + 1) + 1 := by
+  rw [val_succAbove_zero (m := M+1)]
+  rw [val_succAbove (p := (Fin.predAbove (0 : Fin ((M+2)+(M+1))) (finSumFinEquiv (m := M+2) (n := M+2) (Sum.inr b)) : Fin ((M+2)+(M+1)))) (i := x)]
+  rw [predAbove_zero_inr_val (m := M+1)]
+
+-- RHS value computation
+lemma rhs_val (M : ℕ) (b : Fin (M+2)) (x : Fin ((M+2)+(M+2)-2)) :
+    ((finSumFinEquiv (m := M+2) (n := M+2)
+        (Sum.map (Fin.succAbove (0 : Fin (M+2))) (Fin.succAbove b)
+          (finSumFinEquiv (m := M+1) (n := M+1).symm
+            (finCongr (by omega : (M+2)+(M+2)-2 = (M+1) + (M+1)) x))) : Fin ((M+2)+(M+2))) : ℕ) =
+      (if (x : ℕ) < (M+1) + (b : ℕ) then (x : ℕ) else (x : ℕ) + 1) + 1 := by
+  have hval : ((finCongr (by omega : (M+2)+(M+2)-2 = (M+1) + (M+1)) x : Fin ((M+1)+(M+1))) : ℕ) = (x : ℕ) := by
+    simp only [finCongr_apply, Fin.coe_cast]
+  have hsplit := finSumFinEquiv_symm_val (a := M+1) (b := M+1) (finCongr (by omega : (M+2)+(M+2)-2 = (M+1) + (M+1)) x)
+  rw [hsplit]
+  have hxlt := x.isLt
+  by_cases h1 : (x : ℕ) < M + 1
+  · rw [dif_pos (by omega), Sum.map_inl, finSumFinEquiv_apply_left, Fin.coe_castAdd]
+    show ((Fin.succAbove (0 : Fin (M+2)) ⟨_, by omega⟩ : Fin (M+2)) : ℕ) = _
+    rw [val_succAbove, Fin.val_zero, if_neg (by omega)]
+    rw [if_pos (by omega : (x:ℕ) < (M+1) + (b:ℕ))]
+    simp only [Fin.val_mk]
+    rw [hval]
+  · rw [dif_neg (by omega), Sum.map_inr, finSumFinEquiv_apply_right, Fin.coe_natAdd]
+    show ((M+2) + ((Fin.succAbove b ⟨_, by omega⟩ : Fin (M+2)) : ℕ)) = _
+    rw [val_succAbove]
+    simp only [Fin.val_mk]
+    rw [hval]
+    by_cases h2 : (x : ℕ) - (M+1) < (b : ℕ)
+    · rw [if_pos h2, if_pos (by omega : (x:ℕ) < (M+1) + (b:ℕ))]
+      omega
+    · rw [if_neg h2, if_neg (by omega : ¬ (x:ℕ) < (M+1) + (b:ℕ))]
+      omega
+
+lemma delEmbI_val (M : ℕ) (b : Fin (M+2)) (x : Fin ((M+2)+(M+2)-2)) :
+    ((Fin.succAbove (0 : Fin ((M+2)+(M+2)))
+      (Fin.succAbove (Fin.predAbove (0 : Fin ((M+2)+(M+1))) (finSumFinEquiv (m := M+2) (n := M+2) (Sum.inr b))) x) : Fin ((M+2)+(M+2))) : ℕ) =
+    ((finSumFinEquiv (m := M+2) (n := M+2)
+        (Sum.map (Fin.succAbove (0 : Fin (M+2))) (Fin.succAbove b)
+          (finSumFinEquiv (m := M+1) (n := M+1).symm
+            (finCongr (by omega : (M+2)+(M+2)-2 = (M+1) + (M+1)) x)))) : ℕ) := by
+  rw [lhs_val, rhs_val]
+
+lemma delEmbI_eq (M : ℕ) (b : Fin (M+2)) (x : Fin ((M+2)+(M+2)-2)) :
+    Fin.succAbove (0 : Fin ((M+2)+(M+2)))
+      (Fin.succAbove (Fin.predAbove (0 : Fin ((M+2)+(M+1))) (finSumFinEquiv (m := M+2) (n := M+2) (Sum.inr b))) x) =
+    finSumFinEquiv (m := M+2) (n := M+2)
+        (Sum.map (Fin.succAbove (0 : Fin (M+2))) (Fin.succAbove b)
+          (finSumFinEquiv (m := M+1) (n := M+1).symm
+            (finCongr (by omega : (M+2)+(M+2)-2 = (M+1) + (M+1)) x))) := by
+  apply Fin.ext
+  rw [delEmbI_val]
+
+end Pfsign
+end Det
+
+namespace Det
+open Finset Matrix
+namespace Pfsign
+variable {m : ℕ}
+
+lemma deleteIJ_symplectic (M : ℕ) (A : Matrix (Fin (M+2)) (Fin (M+2)) ℤ) (b : Fin (M+2)) :
+    Det.deleteIJ (Det.symplecticEmbedding A) (0 : Fin ((M+2)+(M+2))) (finSumFinEquiv (Sum.inr b))
+      (fun h => by
+        have h1 := congrArg Fin.val h
+        have h2 : ((finSumFinEquiv (Sum.inr b) : Fin ((M+2)+(M+2))) : ℕ) = (M+2) + b := by
+          rw [finSumFinEquiv_apply_right]; exact Fin.coe_natAdd (M+2) b
+        rw [h2] at h1
+        simp only [Fin.val_zero] at h1
+        have hb := b.isLt
+        omega) =
+    (Det.symplecticEmbedding (A.submatrix (Fin.succAbove (0 : Fin (M+2))) (Fin.succAbove b))).submatrix
+      (finCongr (by omega : (M+2)+(M+2)-2 = (M+1) + (M+1)))
+      (finCongr (by omega : (M+2)+(M+2)-2 = (M+1) + (M+1))) := by
+  rw [Det.deleteIJ.eq_def]
+  simp only [Fin.val_zero]
+  rw [Matrix.submatrix_submatrix]
+  ext x y
+  rw [Matrix.submatrix_apply, Matrix.submatrix_apply]
+  show Det.symplecticEmbedding A
+    (Fin.succAbove (0 : Fin ((M+2)+(M+2))) (Fin.succAbove (Fin.predAbove (0 : Fin ((M+2)+(M+1))) (finSumFinEquiv (m := M+2) (n := M+2) (Sum.inr b))) x))
+    (Fin.succAbove (0 : Fin ((M+2)+(M+2))) (Fin.succAbove (Fin.predAbove (0 : Fin ((M+2)+(M+1))) (finSumFinEquiv (m := M+2) (n := M+2) (Sum.inr b))) y)) =
+    Det.symplecticEmbedding (A.submatrix (Fin.succAbove (0 : Fin (M+2))) (Fin.succAbove b)) ((finCongr (by omega : (M+2)+(M+2)-2 = (M+1) + (M+1))) x) ((finCongr (by omega : (M+2)+(M+2)-2 = (M+1) + (M+1))) y)
+  rw [delEmbI_eq M b x, delEmbI_eq M b y]
+  set u := finSumFinEquiv.symm (finCongr (by omega : (M+2)+(M+2)-2 = (M+1) + (M+1)) x)
+  set v := finSumFinEquiv.symm (finCongr (by omega : (M+2)+(M+2)-2 = (M+1) + (M+1)) y)
+  have hx : finSumFinEquiv (m := M+1) (n := M+1) u = finCongr (by omega : (M+2)+(M+2)-2 = (M+1) + (M+1)) x :=
+    Equiv.apply_symm_apply _ _
+  have hy : finSumFinEquiv (m := M+1) (n := M+1) v = finCongr (by omega : (M+2)+(M+2)-2 = (M+1) + (M+1)) y :=
+    Equiv.apply_symm_apply _ _
+  rw [← hx, ← hy]
+  rw [← Det.Pfsign.symBlock_eq_symplecticEmbedding, ← Det.Pfsign.symBlock_eq_symplecticEmbedding]
+  rw [Det.Pfsign.symBlock_apply, Det.Pfsign.symBlock_apply]
+  rcases u with a | c <;> rcases v with a' | c' <;>
+    simp only [Sum.map_inl, Sum.map_inr, Matrix.fromBlocks_apply₁₁, Matrix.fromBlocks_apply₁₂,
+      Matrix.fromBlocks_apply₂₁, Matrix.fromBlocks_apply₂₂, Matrix.submatrix_apply,
+      Matrix.zero_apply, Matrix.transpose_apply, Matrix.neg_apply]
+
+end Pfsign
+end Det
+
+namespace Det
+open Finset Matrix
+namespace Pfsign
+variable {m : ℕ}
+
+lemma pfaffian_submatrix_finCongr {n m : ℕ} (h : n = m) (A : Matrix (Fin m) (Fin m) ℤ) :
+    Det.pfaffian m A = Det.pfaffian n (A.submatrix (finCongr h) (finCongr h)) := by
+  cases h
+  simp [finCongr, Matrix.submatrix_id_id]
+
+lemma detRec_succ_row_zero (n : ℕ) (A : Matrix (Fin (n+1)) (Fin (n+1)) ℤ) :
+    Det.det (n+1) A = ∑ j : Fin (n+1), (-1 : ℤ) ^ (j : ℕ) * A 0 j *
+      Det.det n (A.submatrix (Fin.succ (n := n)) (Fin.succAbove j)) := by
+  show Det.detRec (n+1) A = _
+  rw [Det.det_eq_mathlib, Matrix.det_succ_row_zero]
+  refine Finset.sum_congr rfl fun j _ => ?_
+  congr 1
+  exact (Det.det_eq_mathlib n (A.submatrix Fin.succ j.succAbove)).symm
+
+lemma hid (M : ℕ) : M + M * (M - 1) / 2 = (M + 1) * M / 2 := by
+  rcases M with _ | k
+  · rfl
+  · rw [show (k+1) * ((k+1) - 1) = (k+1) * k from rfl]
+    rw [show (k+1) * k = k * (k+1) from by ring]
+    have h : (k+1+1) * (k+1) = k * (k+1) + (k+1) * 2 := by ring
+    rw [h, Nat.add_mul_div_right (k * (k+1)) (k+1) (by norm_num : 0 < 2)]
+    omega
+
+lemma sign_id (M b : ℕ) :
+    -(-1 : ℤ) ^ (M + 1 + b) * (-1 : ℤ) ^ (M * (M - 1) / 2) = (-1 : ℤ) ^ ((M+1) * M / 2) * (-1 : ℤ) ^ b := by
+  have h1 : (-1 : ℤ) ^ (M + 1 + b) = (-1 : ℤ) ^ (M + b + 1) := by ring_nf
+  rw [h1, pow_succ]
+  have h2 : (-1 : ℤ) ^ ((M+1) * M / 2) = (-1 : ℤ) ^ (M + M * (M - 1) / 2) := by rw [hid]
+  rw [h2, pow_add]
+  ring
+
+end Pfsign
+end Det
+
+namespace Det
+open Finset Matrix
+namespace Pfsign
+variable {m : ℕ}
+
+lemma detRec_row0' (M : ℕ) (A : Matrix (Fin (M+2)) (Fin (M+2)) ℤ) :
+    Det.det (M+2) A = ∑ j : Fin (M+2), (-1 : ℤ) ^ (j : ℕ) * A 0 j *
+      Det.det (M+1) (A.submatrix (Fin.succAbove 0) (Fin.succAbove j)) := by
+  rw [detRec_succ_row_zero (M+1) A]
+  apply Finset.sum_congr rfl
+  intro j _
+  rw [show (Fin.succ (n := M+1)) = (Fin.succAbove (0 : Fin (M+2))) from by
+    rw [Fin.succAbove_zero]]
+
+lemma sign_t (M : ℕ) :
+    (-1 : ℤ) ^ ((M+2) * (M+1) / 2) = (-1 : ℤ) ^ (M+1) * (-1 : ℤ) ^ ((M+1) * M / 2) := by
+  rw [← hid (M+1)]
+  rw [show (M+1) - 1 = M from rfl, pow_add]
+
+theorem pf_symplecticEmbedding (m : ℕ) (A : Matrix (Fin m) (Fin m) ℤ) :
+    Det.pfaffian (m + m) (Det.symplecticEmbedding A) = (-1 : ℤ) ^ (m * (m - 1) / 2) * Det.det m A := by
+  revert A
+  induction m using Nat.strong_induction_on with
+  | _ m ih =>
+    intro A
+    rcases m with _ | _ | M
+    · rw [Det.pfaffian]
+      show (1 : ℤ) = _
+      rw [show Det.det 0 A = 1 from rfl]
+      norm_num
+    · rw [Det.pfaffian]
+      rw [show Det.det 1 A = A 0 0 from by
+        show Det.detRec 1 A = A 0 0
+        rw [Det.detRec]
+        rw [Fin.sum_univ_one]
+        norm_num
+        rw [Det.detRec_zero]
+        ring]
+      norm_num
+      show Det.symplecticEmbedding A 0 1 = A 0 0
+      rw [show Det.symplecticEmbedding A 0 1 = A 0 0 from by
+        rw [Det.symplecticEmbedding, Matrix.reindex_apply]
+        simp only [Matrix.submatrix_apply, Equiv.symm_apply_apply]
+        have h0 : finSumFinEquiv.symm (0 : Fin (1+1)) = Sum.inl 0 := rfl
+        have h1 : finSumFinEquiv.symm (1 : Fin (1+1)) = Sum.inr 0 := rfl
+        rw [h0, h1, Matrix.fromBlocks_apply₁₂]]
+    · have hrow := pf_symplectic_row0 (M+1) A
+      rw [hrow]
+      have hdel : ∀ b : Fin (M+2),
+          Det.pfaffian ((M+2)+(M+2)-2) (Det.deleteIJ (Det.symplecticEmbedding A) (0 : Fin ((M+2)+(M+2))) (finSumFinEquiv (Sum.inr b)) (by
+            intro h
+            have h1 := congrArg Fin.val h
+            have h2 : ((finSumFinEquiv (Sum.inr b) : Fin ((M+2)+(M+2))) : ℕ) = (M+2) + b := by
+              rw [finSumFinEquiv_apply_right]; exact Fin.coe_natAdd (M+2) b
+            rw [h2] at h1
+            simp only [Fin.val_zero] at h1
+            have hb := b.isLt
+            omega)) =
+          (-1 : ℤ) ^ ((M+1) * M / 2) * Det.det (M+1) ((A.submatrix (Fin.succAbove (0 : Fin (M+2))) (Fin.succAbove b))) := by
+        intro b
+        rw [deleteIJ_symplectic M A b]
+        rw [(pfaffian_submatrix_finCongr (n := (M+2)+(M+2)-2) (m := (M+1)+(M+1)) (by omega) _).symm]
+        exact ih (M+1) (by omega) _
+      rw [Finset.sum_congr rfl (fun b _ => by rw [hdel b])]
+      rw [← Finset.sum_neg_distrib]
+      rw [show (∑ b : Fin (M+2), -((-1 : ℤ) ^ ((M+2) + (b:ℕ)) * A 0 b *
+            ((-1 : ℤ) ^ ((M+1) * M / 2) * Det.det (M+1) (A.submatrix (Fin.succAbove 0) (Fin.succAbove b))))) =
+          ∑ b : Fin (M+2), (-1 : ℤ) ^ ((M+2) * (M+1) / 2) *
+            ((-1 : ℤ) ^ (b:ℕ) * A 0 b * Det.det (M+1) (A.submatrix (Fin.succAbove 0) (Fin.succAbove b))) from by
+        apply Finset.sum_congr rfl
+        intro b _
+        rw [sign_t M]
+        rw [show M + 2 + (b:ℕ) = (M+1) + (1 + (b:ℕ)) from by ring, pow_add, pow_add]
+        rw [show (-1 : ℤ) ^ 1 = -1 from by norm_num]
+        ring]
+      rw [← Finset.mul_sum]
+      rw [← detRec_row0' M A]
+      rfl
