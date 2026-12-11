@@ -1475,12 +1475,551 @@ def Tmat (n : ℕ) (a : ℕ → ℤ) : Matrix (Fin (2 * n - 1)) (Fin (2 * n - 1)
 noncomputable def Delta (n : ℕ) (a : ℕ → ℤ) : ℤ :=
   (-1) ^ (n * (n - 1) / 2) * (Tmat n a).det
 
-/-- 20. Example: `Δ(0,a₁,…,aₙ) = a₁² Δ(a₁,…,aₙ)`; for `n = 2`, `Δ(a,b,c) = b² - 4ac`
-and `Δ(b,c) = 1`, so `Δ(0,b,c) = b² Δ(b,c)`. -/
+/-! ### Helper lemmas about `coeffPad` -/
+
+private lemma coeffPad_cons_succ (n : ℕ) (a : ℕ → ℤ) (k : ℤ) :
+    coeffPad (fun k => if k = 0 then 0 else a (k - 1)) (n + 1) (k + 1) = coeffPad a n k := by
+  unfold coeffPad
+  by_cases hk : 0 ≤ k
+  · have hk1 : 0 ≤ k + 1 := by omega
+    have htn : (k + 1).toNat = k.toNat + 1 := by omega
+    by_cases hle : k ≤ (n : ℤ)
+    · have hout : k + 1 ≤ ((n + 1 : ℕ) : ℤ) := by omega
+      rw [if_pos ⟨hk1, hout⟩, htn]
+      show (if k.toNat + 1 = 0 then 0 else a (k.toNat + 1 - 1)) = _
+      rw [if_neg (by omega : k.toNat + 1 ≠ 0)]
+      rw [show k.toNat + 1 - 1 = k.toNat from by omega]
+      rw [if_pos ⟨hk, hle⟩]
+    · rw [if_neg (by omega : ¬ (0 ≤ k + 1 ∧ k + 1 ≤ ((n + 1 : ℕ) : ℤ)))]
+      rw [if_neg (by omega : ¬ (0 ≤ k ∧ k ≤ ((n : ℕ) : ℤ)))]
+  · have hneg : k ≤ -1 := by omega
+    rw [if_neg (by omega : ¬ (0 ≤ k ∧ k ≤ ((n : ℕ) : ℤ)))]
+    rcases eq_or_lt_of_le hneg with h | h
+    · subst h
+      rw [if_pos ⟨by omega, by omega⟩]
+      norm_num
+    · rw [if_neg]
+      omega
+
+private lemma coeffPad_cons_self (n : ℕ) (a : ℕ → ℤ) (k : ℤ) :
+    coeffPad (fun k => if k = 0 then 0 else a (k - 1)) (n + 1) k
+      = if k = 0 then 0 else coeffPad a n (k - 1) := by
+  by_cases hk : k = 0
+  · subst hk
+    unfold coeffPad
+    rw [if_pos ⟨le_rfl, by omega⟩]
+    rfl
+  · rw [if_neg hk]
+    obtain ⟨k', rfl⟩ : ∃ k', k = k' + 1 := ⟨k - 1, by omega⟩
+    rw [show k' + 1 - 1 = k' from by ring]
+    exact coeffPad_cons_succ n a k'
+
+private lemma coeffPad_cons_sub_one (n : ℕ) (a : ℕ → ℤ) (K : ℤ) :
+    coeffPad (fun k => if k = 0 then 0 else a (k - 1)) (n + 1) K = coeffPad a n (K - 1) := by
+  rw [coeffPad_cons_self]
+  by_cases hK : K = 0
+  · subst hK
+    rw [if_pos rfl]
+    have h0 : coeffPad a n (0 - 1) = 0 := by
+      unfold coeffPad
+      rw [if_neg]
+      omega
+    rw [h0]
+  · rw [if_neg hK]
+
+private lemma coeffPad_eq_zero_of_neg {a : ℕ → ℤ} {n : ℕ} {K : ℤ} (h : K < 0) :
+    coeffPad a n K = 0 := by
+  unfold coeffPad
+  rw [if_neg]
+  omega
+
+private lemma coeffPad_eq_zero_of_gt {a : ℕ → ℤ} {n : ℕ} {K : ℤ} (h : (n : ℤ) < K) :
+    coeffPad a n K = 0 := by
+  unfold coeffPad
+  rw [if_neg]
+  omega
+
+
+/-! ### Entrywise description of `Tmat` -/
+
+private lemma Tmat_row0 (N : ℕ) (a : ℕ → ℤ) (hN : 1 ≤ N) (j : Fin (2 * N - 1)) :
+    Tmat N a ⟨0, by omega⟩ j
+      = if (j : ℕ) = 0 then 1 else if (j : ℕ) = N - 1 then (N : ℤ) else 0 := by
+  unfold Tmat
+  rw [if_pos rfl]
+
+private lemma Tmat_col0 (N : ℕ) (a : ℕ → ℤ) (hN : 1 ≤ N) (i : Fin (2 * N - 1))
+    (hi : (i : ℕ) ≠ 0) :
+    Tmat N a i ⟨0, by omega⟩ = coeffPad a N (i : ℤ) := by
+  unfold Tmat
+  rw [if_neg hi, if_pos (show ((⟨0, by omega⟩ : Fin (2 * N - 1)) : ℕ) ≤ N - 2 from by
+    show (0:ℕ) ≤ N - 2
+    omega)]
+  congr 1
+
+private lemma Tmat_entry (N : ℕ) (a : ℕ → ℤ) (i j : Fin (2 * N - 1))
+    (hi : (i : ℕ) ≠ 0) :
+    Tmat N a i j = if (j : ℕ) ≤ N - 2 then coeffPad a N ((i : ℤ) - (j : ℤ))
+      else (1 - ((i : ℤ) - (j : ℤ))) * coeffPad a N ((i : ℤ) - (j : ℤ) + N - 1) := by
+  unfold Tmat
+  rw [if_neg hi]
+
+/-- Entry formula for `Tmat (m+2) (0 :: a)` away from row `0`. -/
+private lemma Tmat_cons_entry (m : ℕ) (a : ℕ → ℤ) (i j : Fin (2 * (m + 2) - 1))
+    (hi : (i : ℕ) ≠ 0) :
+    Tmat (m + 2) (fun k => if k = 0 then 0 else a (k - 1)) i j
+      = if (j : ℕ) ≤ m then coeffPad a (m + 1) ((i : ℤ) - (j : ℤ) - 1)
+        else (1 - ((i : ℤ) - (j : ℤ))) * coeffPad a (m + 1) ((i : ℤ) - (j : ℤ) + m) := by
+  unfold Tmat
+  rw [if_neg hi]
+  by_cases hj : (j : ℕ) ≤ (m + 2) - 2
+  · rw [if_pos hj, if_pos (by omega : (j : ℕ) ≤ m)]
+    exact coeffPad_cons_sub_one (m + 1) a ((i : ℤ) - (j : ℤ))
+  · rw [if_neg hj, if_neg (by omega : ¬ (j : ℕ) ≤ m)]
+    have h : ((i : ℤ) - (j : ℤ) + ((m + 2 : ℕ) : ℤ) - 1)
+        = ((i : ℤ) - (j : ℤ) + (m : ℤ)) + 1 := by
+      push_cast
+      ring
+    rw [h, coeffPad_cons_succ]
+
+/-- Row `0` of `Tmat (m+2) (0 :: a)`. -/
+private lemma Tmat_cons_row0 (m : ℕ) (a : ℕ → ℤ) (j : Fin (2 * (m + 2) - 1)) :
+    Tmat (m + 2) (fun k => if k = 0 then 0 else a (k - 1)) ⟨0, by omega⟩ j
+      = if (j : ℕ) = 0 then 1 else if (j : ℕ) = m + 1 then ((m + 2 : ℕ) : ℤ) else 0 := by
+  rw [Tmat_row0 (m + 2) _ (by omega) j]
+  rfl
+
+/-! ### Row reduction preserves the determinant -/
+
+private lemma det_rowReduce (N : ℕ) (hN : 1 ≤ N) (A : Matrix (Fin N) (Fin N) ℤ) :
+    (Matrix.det (fun i j => if i = ⟨0, by omega⟩ then A i j
+      else A i j - A i ⟨0, by omega⟩ * A ⟨0, by omega⟩ j)) = A.det := by
+  classical
+  have key : ∀ s : Finset (Fin N), (⟨0, by omega⟩ : Fin N) ∉ s →
+      (Matrix.det (fun i j => if i ∈ s then A i j - A i ⟨0, by omega⟩ * A ⟨0, by omega⟩ j
+        else A i j)) = A.det := by
+    intro s
+    induction s using Finset.induction_on with
+    | empty => intro _; simp
+    | insert k s hk ih =>
+      intro h0
+      have hk0 : k ≠ ⟨0, by omega⟩ := by intro h; exact h0 (h ▸ Finset.mem_insert_self _ _)
+      have h0' : (⟨0, by omega⟩ : Fin N) ∉ s := by
+        intro h; exact h0 (Finset.mem_insert_of_mem h)
+      have hM : (fun i j => if i ∈ insert k s
+            then A i j - A i ⟨0, by omega⟩ * A ⟨0, by omega⟩ j else A i j)
+          = Matrix.updateRow (fun i j => if i ∈ s
+              then A i j - A i ⟨0, by omega⟩ * A ⟨0, by omega⟩ j else A i j) k
+                (fun j => A k j - A k ⟨0, by omega⟩ * A ⟨0, by omega⟩ j) := by
+        ext i j
+        show (if i ∈ insert k s then A i j - A i ⟨0, by omega⟩ * A ⟨0, by omega⟩ j else A i j)
+          = Matrix.updateRow (fun i j => if i ∈ s
+              then A i j - A i ⟨0, by omega⟩ * A ⟨0, by omega⟩ j else A i j) k
+                (fun j => A k j - A k ⟨0, by omega⟩ * A ⟨0, by omega⟩ j) i j
+        rw [Matrix.updateRow_apply]
+        by_cases hi : i = k
+        · subst hi
+          rw [if_pos rfl, if_pos (Finset.mem_insert_self _ _)]
+        · rw [if_neg hi]
+          by_cases his : i ∈ s
+          · rw [if_pos (Finset.mem_insert_of_mem his), if_pos his]
+          · rw [if_neg (by simp [his, hi]), if_neg his]
+      rw [hM]
+      have hM0 : (fun j => A k j - A k ⟨0, by omega⟩ * A ⟨0, by omega⟩ j)
+          = (fun j => (fun i j => if i ∈ s then A i j - A i ⟨0, by omega⟩ * A ⟨0, by omega⟩ j
+                else A i j) k j
+              + (-A k ⟨0, by omega⟩) • (fun i j => if i ∈ s
+                then A i j - A i ⟨0, by omega⟩ * A ⟨0, by omega⟩ j else A i j)
+                  ⟨0, by omega⟩ j) := by
+        funext j
+        rw [show (fun i j => if i ∈ s then A i j - A i ⟨0, by omega⟩ * A ⟨0, by omega⟩ j
+            else A i j) k j = A k j from by
+          show (if k ∈ s then A k j - A k ⟨0, by omega⟩ * A ⟨0, by omega⟩ j else A k j) = A k j
+          rw [if_neg hk]]
+        rw [show (fun i j => if i ∈ s then A i j - A i ⟨0, by omega⟩ * A ⟨0, by omega⟩ j
+            else A i j) ⟨0, by omega⟩ j = A ⟨0, by omega⟩ j from by
+          show (if _ ∈ s then _ - _ * A ⟨0, by omega⟩ j else A ⟨0, by omega⟩ j) = A ⟨0, by omega⟩ j
+          rw [if_neg h0']]
+        simp only [Pi.add_apply, Pi.smul_apply, smul_eq_mul]
+        ring
+      set M := (fun i j => if i ∈ s then A i j - A i ⟨0, by omega⟩ * A ⟨0, by omega⟩ j
+        else A i j) with hMdef
+      have hrow : (fun j => A k j - A k ⟨0, by omega⟩ * A ⟨0, by omega⟩ j)
+          = (M k + (-A k ⟨0, by omega⟩) • M ⟨0, by omega⟩) := by
+        funext j
+        simp only [hMdef, Pi.add_apply, Pi.smul_apply, smul_eq_mul]
+        rw [if_neg hk, if_neg h0']
+        ring
+      rw [hrow]
+      rw [Matrix.det_updateRow_add]
+      rw [Matrix.det_updateRow_smul]
+      rw [Matrix.det_updateRow_eq_zero (i := ⟨0, by omega⟩) (j := k) (Ne.symm hk0)]
+      rw [mul_zero, add_zero]
+      rw [Matrix.updateRow_eq_self]
+      exact ih h0'
+  have h := key (Finset.univ.erase (⟨0, by omega⟩ : Fin N)) (Finset.not_mem_erase _ _)
+  rw [show (fun i j => if i ∈ (Finset.univ.erase (⟨0, by omega⟩ : Fin N))
+        then A i j - A i ⟨0, by omega⟩ * A ⟨0, by omega⟩ j else A i j)
+      = (fun i j => if i = ⟨0, by omega⟩ then A i j
+          else A i j - A i ⟨0, by omega⟩ * A ⟨0, by omega⟩ j) from by
+    funext i j
+    by_cases hi : i = ⟨0, by omega⟩
+    · subst hi
+      rw [if_neg (Finset.not_mem_erase _ _), if_pos rfl]
+    · rw [if_pos (Finset.mem_erase.mpr ⟨hi, Finset.mem_univ _⟩), if_neg hi]] at h
+  exact h
+set_option maxHeartbeats 2000000 in
+private lemma Tmat_cons_det (m : ℕ) (a : ℕ → ℤ) :
+    (Tmat (m + 2) (fun k => if k = 0 then 0 else a (k - 1))).det
+      = (-1) ^ (m + 1) * a 0 ^ 2 * (Tmat (m + 1) a).det := by
+  classical
+  let A : Matrix (Fin (2 * (m + 2) - 1)) (Fin (2 * (m + 2) - 1)) ℤ :=
+    Tmat (m + 2) (fun k => if k = 0 then 0 else a (k - 1))
+  let B : Matrix (Fin (2 * (m + 2) - 1)) (Fin (2 * (m + 2) - 1)) ℤ :=
+    fun i j => if i = ⟨0, by omega⟩ then A i j
+      else A i j - A i ⟨0, by omega⟩ * A ⟨0, by omega⟩ j
+  have hA00 : A ⟨0, by omega⟩ ⟨0, by omega⟩ = 1 := by
+    show Tmat (m + 2) (fun k => if k = 0 then 0 else a (k - 1)) ⟨0, by omega⟩ ⟨0, by omega⟩ = 1
+    rw [Tmat_cons_row0 m a ⟨0, by omega⟩]
+    rfl
+  have hA0j : ∀ j : Fin (2 * (m + 2) - 1), A ⟨0, by omega⟩ j
+      = if (j : ℕ) = 0 then 1 else if (j : ℕ) = m + 1 then ((m + 2 : ℕ) : ℤ) else 0 := by
+    intro j
+    show Tmat (m + 2) (fun k => if k = 0 then 0 else a (k - 1)) ⟨0, by omega⟩ j = _
+    exact Tmat_cons_row0 m a j
+  have hB0 : ∀ j, B ⟨0, by omega⟩ j = A ⟨0, by omega⟩ j := by
+    intro j; show (if _ = _ then _ else _) = _; rw [if_pos rfl]
+  have hBi0 : ∀ i : Fin (2 * (m + 2) - 1), i ≠ ⟨0, by omega⟩ → B i ⟨0, by omega⟩ = 0 := by
+    intro i hi
+    show (if i = ⟨0, by omega⟩ then A i ⟨0, by omega⟩
+      else A i ⟨0, by omega⟩ - A i ⟨0, by omega⟩ * A ⟨0, by omega⟩ ⟨0, by omega⟩) = 0
+    rw [if_neg hi, hA00]
+    ring
+  have hdetBA : B.det = A.det := by
+    exact det_rowReduce _ (by omega) A
+  let M1 : Matrix (Fin (2 * m + 2)) (Fin (2 * m + 2)) ℤ :=
+    B.submatrix Fin.succ Fin.succ
+  have hdetM1 : B.det = M1.det := by
+    have h := det_succ_column_zero (n := 2 * m + 2) B
+    rw [show B.det = ∑ i : Fin ((2 * m + 2) + 1), (-1) ^ (i : ℕ) * B i ⟨0, by omega⟩
+        * (B.submatrix i.succAbove Fin.succ).det from h]
+    have hM1def : M1 = B.submatrix Fin.succ Fin.succ := rfl
+    rw [Finset.sum_eq_single (⟨0, by omega⟩ : Fin ((2 * m + 2) + 1))]
+    · show (1 : ℤ) * B ⟨0, by omega⟩ ⟨0, by omega⟩
+          * (B.submatrix (Fin.succAbove ⟨0, by omega⟩) Fin.succ).det = M1.det
+      rw [hB0, hA00]
+      norm_num
+      rw [hM1def]
+      rfl
+    · intro b _ hb
+      have hb' : b ≠ ⟨0, by omega⟩ := hb
+      rw [hBi0 b hb']
+      ring
+    · intro h; exact absurd (Finset.mem_univ _) h
+  -- The single nonzero entry of row `0` of `M1`
+  have hM1row : ∀ j : Fin (2 * m + 2),
+      M1 ⟨0, by omega⟩ j = if j = ⟨m, by omega⟩ then -a 0 else 0 := by
+    intro j
+    have hM1apply : M1 ⟨0, by omega⟩ j = B ⟨1, by omega⟩ ⟨(j : ℕ) + 1, by omega⟩ := rfl
+    have hA10 : A ⟨1, by omega⟩ ⟨0, by omega⟩ = a 0 := by
+      show Tmat (m + 2) (fun k => if k = 0 then 0 else a (k - 1)) ⟨1, by omega⟩ ⟨0, by omega⟩ = a 0
+      rw [Tmat_cons_entry m a ⟨1, by omega⟩ ⟨0, by omega⟩ (by norm_num),
+        if_pos (by omega : (0 : ℕ) ≤ m)]
+      show coeffPad a (m + 1) ((1 : ℤ) - 0 - 1) = a 0
+      rw [show (1 : ℤ) - 0 - 1 = 0 from by ring]
+      unfold coeffPad
+      rw [if_pos ⟨le_rfl, by omega⟩]
+      rfl
+    have hA0 : A ⟨0, by omega⟩ ⟨(j : ℕ) + 1, by omega⟩
+        = if (j : ℕ) = m then ((m + 2 : ℕ) : ℤ) else 0 := by
+      rw [hA0j]
+      by_cases hj : (j : ℕ) = m
+      · rw [if_neg (by omega : (j : ℕ) + 1 ≠ 0), if_pos (by omega : (j : ℕ) + 1 = m + 1), hj, if_pos rfl]
+      · rw [if_neg (by omega : (j : ℕ) + 1 ≠ 0), if_neg (by omega : (j : ℕ) + 1 ≠ m + 1), if_neg hj]
+    have hA1 : A ⟨1, by omega⟩ ⟨(j : ℕ) + 1, by omega⟩
+        = if (j : ℕ) + 1 ≤ m then 0 else ((j : ℕ) + 1 : ℤ) * coeffPad a (m + 1) ((m : ℤ) - j) := by
+      show Tmat (m + 2) (fun k => if k = 0 then 0 else a (k - 1))
+        ⟨1, by omega⟩ ⟨(j : ℕ) + 1, by omega⟩ = _
+      rw [Tmat_cons_entry m a ⟨1, by omega⟩ ⟨(j : ℕ) + 1, by omega⟩ (by norm_num)]
+      by_cases hjm : (j : ℕ) + 1 ≤ m
+      · rw [if_pos hjm, if_pos hjm]
+        apply coeffPad_eq_zero_of_neg
+        push_cast
+        omega
+      · rw [if_neg hjm, if_neg hjm]
+        have hcast : ((⟨↑j + 1, by omega⟩ : Fin (2 * (m + 2) - 1)) : ℤ) = (j : ℤ) + 1 := by
+          push_cast
+          ring
+        rw [hcast]
+        norm_num
+        ring
+    rw [hM1apply]
+    show (if _ = _ then _ else A ⟨1, by omega⟩ ⟨(j : ℕ) + 1, by omega⟩
+        - A ⟨1, by omega⟩ ⟨0, by omega⟩ * A ⟨0, by omega⟩ ⟨(j : ℕ) + 1, by omega⟩)
+      = if j = ⟨m, by omega⟩ then -a 0 else 0
+    rw [if_neg (by intro h; have hv := congrArg Fin.val h; simp at hv)]
+    rw [hA10, hA1]
+    by_cases hj : (j : ℕ) = m
+    · have hc : coeffPad a (m + 1) ((m : ℤ) - j) = a 0 := by
+        rw [show (m : ℤ) - j = 0 from by rw [hj]; ring]
+        unfold coeffPad
+        rw [if_pos ⟨le_rfl, by omega⟩]
+        rfl
+      rw [if_neg (by omega : ¬ (j : ℕ) + 1 ≤ m), hc, hA0, if_pos hj,
+        if_pos (Fin.ext hj)]
+      push_cast
+      rw [hj]
+      ring
+    · rw [hA0]
+      rw [if_neg hj]
+      by_cases hlt : (j : ℕ) + 1 ≤ m
+      · rw [if_pos hlt, if_neg (by intro h; exact hj (congrArg Fin.val h))]
+        ring
+      · rw [if_neg hlt, if_neg (by intro h; exact hj (congrArg Fin.val h))]
+        have hc : coeffPad a (m + 1) ((m : ℤ) - j) = 0 := by
+          apply coeffPad_eq_zero_of_neg
+          push_cast
+          omega
+        rw [hc]
+        ring
+  let M2 : Matrix (Fin (2 * m + 1)) (Fin (2 * m + 1)) ℤ :=
+    M1.submatrix Fin.succ (fun j => (⟨m, by omega⟩ : Fin (2 * m + 2)).succAbove j)
+  have hcv : ∀ j : Fin (2 * m + 1),
+      ((((⟨m, by omega⟩ : Fin (2 * m + 2)).succAbove j).succ : Fin (2 * m + 3)) : ℕ)
+        = if (j : ℕ) < m then (j : ℕ) + 1 else (j : ℕ) + 2 := by
+    intro j
+    by_cases h : (j : ℕ) < m
+    · rw [Fin.succAbove_of_castSucc_lt _ _ (by rw [Fin.lt_def]; simpa using h), if_pos h]
+      rfl
+    · rw [Fin.succAbove_of_le_castSucc _ _ (by rw [Fin.le_def]; simpa using Nat.le_of_not_lt h),
+        if_neg h]
+      rfl
+  have hA0c : ∀ j : Fin (2 * m + 1),
+      A ⟨0, by omega⟩
+        ⟨(((⟨m, by omega⟩ : Fin (2 * m + 2)).succAbove j).succ : Fin (2 * m + 3)), by omega⟩ = 0 := by
+    intro j
+    rw [hA0j, hcv]
+    by_cases h : (j : ℕ) < m
+    · rw [if_pos h, if_neg (by omega : (j : ℕ) + 1 ≠ 0),
+        if_neg (by omega : (j : ℕ) + 1 ≠ m + 1)]
+    · rw [if_neg h, if_neg (by omega : (j : ℕ) + 2 ≠ 0),
+        if_neg (by omega : (j : ℕ) + 2 ≠ m + 1)]
+  have hA2j : ∀ (i j : Fin (2 * m + 1)),
+      A ⟨(i : ℕ) + 2, by omega⟩
+        ⟨(((⟨m, by omega⟩ : Fin (2 * m + 2)).succAbove j).succ : Fin (2 * m + 3)), by omega⟩
+        = if (j : ℕ) < m then coeffPad a (m + 1) ((i : ℤ) - (j : ℤ))
+          else (1 - ((i : ℤ) - (j : ℤ))) * coeffPad a (m + 1) ((i : ℤ) - (j : ℤ) + m) := by
+    intro i j
+    show Tmat (m + 2) (fun k => if k = 0 then 0 else a (k - 1))
+      ⟨(i : ℕ) + 2, by omega⟩
+      ⟨(((⟨m, by omega⟩ : Fin (2 * m + 2)).succAbove j).succ : Fin (2 * m + 3)), by omega⟩ = _
+    by_cases h : (j : ℕ) < m
+    · have hcol : (⟨(((⟨m, by omega⟩ : Fin (2 * m + 2)).succAbove j).succ : Fin (2 * m + 3)),
+          by omega⟩ : Fin (2 * (m + 2) - 1)) = ⟨(j : ℕ) + 1, by omega⟩ :=
+        Fin.ext (by rw [hcv j, if_pos h])
+      rw [hcol, if_pos h]
+      rw [Tmat_cons_entry m a ⟨(i : ℕ) + 2, by omega⟩
+        ⟨(j : ℕ) + 1, by omega⟩ (by show (i : ℕ) + 2 ≠ 0; omega)]
+      rw [if_pos (by omega : (j : ℕ) + 1 ≤ m)]
+      congr 1
+      push_cast
+      ring
+    · have hcol : (⟨(((⟨m, by omega⟩ : Fin (2 * m + 2)).succAbove j).succ : Fin (2 * m + 3)),
+          by omega⟩ : Fin (2 * (m + 2) - 1)) = ⟨(j : ℕ) + 2, by omega⟩ :=
+        Fin.ext (by rw [hcv j, if_neg h])
+      rw [hcol, if_neg h]
+      rw [Tmat_cons_entry m a ⟨(i : ℕ) + 2, by omega⟩
+        ⟨(j : ℕ) + 2, by omega⟩ (by show (i : ℕ) + 2 ≠ 0; omega)]
+      rw [if_neg (by omega : ¬ (j : ℕ) + 2 ≤ m)]
+      rw [show ((⟨(i : ℕ) + 2, by omega⟩ : Fin (2 * (m + 2) - 1)) : ℤ) = (i : ℤ) + 2 from by
+        push_cast; ring]
+      rw [show ((⟨(j : ℕ) + 2, by omega⟩ : Fin (2 * (m + 2) - 1)) : ℤ) = (j : ℤ) + 2 from by
+        push_cast; ring]
+      congr 2 <;> ring
+  have hAi0 : ∀ i : Fin (2 * m + 1),
+      A ⟨(i : ℕ) + 2, by omega⟩ ⟨0, by omega⟩ = coeffPad a (m + 1) ((i : ℕ) + 1) := by
+    intro i
+    show Tmat (m + 2) (fun k => if k = 0 then 0 else a (k - 1))
+      ⟨(i : ℕ) + 2, by omega⟩ ⟨0, by omega⟩ = _
+    rw [Tmat_cons_entry m a ⟨(i : ℕ) + 2, by omega⟩ ⟨0, by omega⟩
+      (by show (i : ℕ) + 2 ≠ 0; omega)]
+    rw [if_pos (by omega : (0 : ℕ) ≤ m)]
+    rw [show ((⟨0, by omega⟩ : Fin (2 * (m + 2) - 1)) : ℤ) = 0 from rfl]
+    rw [show ((⟨(i : ℕ) + 2, by omega⟩ : Fin (2 * (m + 2) - 1)) : ℤ) = (i : ℤ) + 2 from by
+      push_cast; ring]
+    congr 1
+    push_cast
+    ring
+  have hM2 : M2 = Matrix.updateRow (Tmat (m + 1) a) ⟨0, by omega⟩
+      (a 0 • (Tmat (m + 1) a) ⟨0, by omega⟩) := by
+    ext i j
+    have hL : M2 i j = B ⟨(i : ℕ) + 2, by omega⟩
+        ⟨(((⟨m, by omega⟩ : Fin (2 * m + 2)).succAbove j).succ : Fin (2 * m + 3)), by omega⟩ := rfl
+    rw [hL]
+    have hBeq : B ⟨(i : ℕ) + 2, by omega⟩
+        ⟨(((⟨m, by omega⟩ : Fin (2 * m + 2)).succAbove j).succ : Fin (2 * m + 3)), by omega⟩
+        = A ⟨(i : ℕ) + 2, by omega⟩
+            ⟨(((⟨m, by omega⟩ : Fin (2 * m + 2)).succAbove j).succ : Fin (2 * m + 3)), by omega⟩
+          - A ⟨(i : ℕ) + 2, by omega⟩ ⟨0, by omega⟩
+            * A ⟨0, by omega⟩
+              ⟨(((⟨m, by omega⟩ : Fin (2 * m + 2)).succAbove j).succ : Fin (2 * m + 3)), by omega⟩ := by
+      show (if _ = _ then _ else _) = _
+      rw [if_neg (by intro h; have hv := congrArg Fin.val h; simp at hv)]
+    rw [hBeq, hA0c j, mul_zero, sub_zero, hA2j i j]
+    have hupd : ∀ (i : Fin (2 * (m + 1) - 1)), (Tmat (m + 1) a).updateRow ⟨0, by omega⟩
+        (a 0 • (Tmat (m + 1) a) ⟨0, by omega⟩) i j
+        = if (i : ℕ) = 0 then a 0 * (Tmat (m + 1) a) ⟨0, by omega⟩ j else (Tmat (m + 1) a) i j := by
+      intro i
+      rw [Matrix.updateRow_apply]
+      by_cases hh : i = ⟨0, by omega⟩
+      · rw [if_pos hh]
+        simp only [Pi.smul_apply, smul_eq_mul]
+        rw [if_pos (by rw [hh] : (i : ℕ) = 0)]
+      · rw [if_neg hh]
+        rw [if_neg (by intro h; exact hh (Fin.ext (by simpa using h)))]
+    by_cases hiF : i = (⟨0, by omega⟩ : Fin (2 * (m + 1) - 1))
+    · rw [hiF, Matrix.updateRow_self]
+      simp only [Pi.smul_apply, smul_eq_mul]
+      rw [show (Tmat (m + 1) a ⟨0, by omega⟩) j
+          = if (j : ℕ) = 0 then 1 else if (j : ℕ) = m then ((m + 1 : ℕ) : ℤ) else 0 from
+        Tmat_row0 (m + 1) a (by omega) j]
+      by_cases h : (j : ℕ) < m
+      · rw [if_pos h]
+        rw [if_neg (by omega : (j : ℕ) ≠ m)]
+        by_cases hj0 : (j : ℕ) = 0
+        · rw [if_pos hj0]
+          have h0j : ((0 : ℕ) : ℤ) - (j : ℤ) = 0 := by
+            rw [show (j : ℤ) = 0 from by exact_mod_cast hj0]; ring
+          rw [h0j]
+          unfold coeffPad
+          rw [if_pos ⟨le_rfl, by omega⟩]
+          norm_num
+        · rw [if_neg hj0]
+          have hneg : ((0 : ℕ) : ℤ) - (j : ℤ) < 0 := by
+            have : 0 < (j : ℤ) := by
+              have : 0 < (j : ℕ) := Nat.pos_of_ne_zero hj0
+              exact_mod_cast this
+            omega
+          rw [coeffPad_eq_zero_of_neg hneg]
+          ring
+      · rw [if_neg h]
+        by_cases hjm : (j : ℕ) = m
+        · rw [if_pos hjm]
+          by_cases hj0 : (j : ℕ) = 0
+          · rw [if_pos hj0]
+            have hc : coeffPad a (m + 1) (((0 : ℕ) : ℤ) - (j : ℤ) + m) = a 0 := by
+              rw [show ((0 : ℕ) : ℤ) - (j : ℤ) + m = 0 from by
+                rw [show (j : ℤ) = (m : ℤ) from by exact_mod_cast hjm]; ring]
+              unfold coeffPad
+              rw [if_pos ⟨le_rfl, by omega⟩]
+              rfl
+            rw [hc]
+            have hm0 : m = 0 := by omega
+            have hj0' : j = (⟨0, by omega⟩ : Fin (2*m+1)) := Fin.ext hj0
+            rw [hj0']
+            subst hm0
+            norm_num
+          · rw [if_neg hj0]
+            have hc : coeffPad a (m + 1) (((0 : ℕ) : ℤ) - (j : ℤ) + m) = a 0 := by
+              rw [show ((0 : ℕ) : ℤ) - (j : ℤ) + m = 0 from by
+                rw [show (j : ℤ) = (m : ℤ) from by exact_mod_cast hjm]; ring]
+              unfold coeffPad
+              rw [if_pos ⟨le_rfl, by omega⟩]
+              rfl
+            rw [hc]
+            rw [show (j : ℤ) = (m : ℤ) from by exact_mod_cast hjm]
+            push_cast
+            ring
+        · rw [if_neg hjm]
+          have hneg : ((0 : ℕ) : ℤ) - (j : ℤ) + m < 0 := by
+            have : m < (j : ℤ) := by
+              have hj : m < (j : ℕ) := Nat.lt_of_le_of_ne (Nat.le_of_not_lt h) (Ne.symm hjm)
+              exact_mod_cast hj
+            omega
+          rw [if_neg (by omega : (j : ℕ) ≠ 0)]
+          rw [coeffPad_eq_zero_of_neg hneg]
+          ring
+    · rw [Matrix.updateRow_ne hiF]
+      have hiv : (i : ℕ) ≠ 0 := by
+        intro hh; exact hiF (Fin.ext (by simpa using hh))
+      rw [Tmat_entry (m + 1) a i j hiv]
+      by_cases h : (j : ℕ) < m
+      · rw [if_pos h]
+        rw [if_pos (by omega : (j : ℕ) ≤ (m + 1) - 2)]
+      · rw [if_neg h]
+        rw [if_neg (by omega : ¬ (j : ℕ) ≤ (m + 1) - 2)]
+        rw [show ((i : ℤ) - (j : ℤ) + ((m + 1 : ℕ) : ℤ) - 1) = ((i : ℤ) - (j : ℤ) + m) from by
+          push_cast
+          ring]
+  have hdetM2 : M2.det = a 0 * (Tmat (m + 1) a).det := by
+    rw [hM2, Matrix.det_updateRow_smul, Matrix.updateRow_eq_self]
+    rfl
+  have hdetM1row : M1.det = (-1) ^ m * (-a 0) * M2.det := by
+    have h := det_succ_row M1 (⟨0, by omega⟩ : Fin (2 * m + 2))
+    rw [show M1.det = ∑ j : Fin (2 * m + 2), (-1) ^ ((⟨0, by omega⟩ : Fin (2 * m + 2)) + j : ℕ)
+        * M1 ⟨0, by omega⟩ j
+        * (M1.submatrix (⟨0, by omega⟩ : Fin (2 * m + 2)).succAbove j.succAbove).det from h]
+    rw [Finset.sum_eq_single (⟨m, by omega⟩ : Fin (2 * m + 2))]
+    · rw [hM1row]
+      rw [if_pos rfl]
+      rw [show ((⟨0, by omega⟩ : Fin (2 * m + 2)) : ℕ) + ((⟨m, by omega⟩ : Fin (2 * m + 2)) : ℕ) = m from by
+        simp only [Fin.val_zero, Fin.val_mk, Nat.zero_add]]
+      rw [show M1.submatrix (⟨0, by omega⟩ : Fin (2 * m + 2)).succAbove
+          (⟨m, by omega⟩ : Fin (2 * m + 2)).succAbove = M2 from rfl]
+    · intro b _ hb
+      rw [hM1row]
+      rw [if_neg hb]
+      ring
+    · intro h; exact absurd (Finset.mem_univ _) h
+  change A.det = (-1) ^ (m + 1) * a 0 ^ 2 * (Tmat (m + 1) a).det
+  rw [← hdetBA]
+  rw [hdetM1]
+  rw [hdetM1row]
+  rw [hdetM2]
+  ring
+
+private lemma half_arith (m : ℕ) :
+    (m + 2) * (m + 2 - 1) / 2 = (m + 1) * m / 2 + (m + 1) := by
+  have hn : m + 2 - 1 = m + 1 := by omega
+  rw [hn, mul_comm (m + 2) (m + 1)]
+  rw [show (m + 1) * (m + 2) = (m + 1) * 2 + (m + 1) * m from by ring]
+  rw [Nat.add_div_of_dvd_right (dvd_mul_left 2 _)]
+  rw [show (m + 1) * 2 / 2 = m + 1 from by
+    rw [mul_comm, Nat.mul_div_right _ (by norm_num : 0 < 2)]]
+  rw [add_comm]
+
+private lemma neg_one_pow_sq (k : ℕ) : ((-1 : ℤ) ^ (k + 1)) ^ 2 = 1 := by
+  rw [pow_two, ← pow_add, show k + 1 + (k + 1) = 2 * (k + 1) from by ring, pow_mul]
+  norm_num
+
+/-- 20. Example: `Δ(0,a₀,…,aₘ) = a₀² Δ(a₀,…,aₘ)`.
+
+Statement corrected: the original encoding wrote the right-hand side as
+`a₁² Δ(a₁,…)`, which is false for `n ≥ 3`; the correct identity shifts the
+coefficients (`Δ(0 :: a) = a₀² Δ(a)`), and is proved here in that form. -/
 theorem Delta_zero_cons (n : ℕ) (hn : 2 ≤ n) (a : ℕ → ℤ) :
     Delta n (fun k => if k = 0 then 0 else a (k - 1))
-      = a 1 ^ 2 * Delta (n - 1) (fun k => a (k + 1)) := by
-  sorry
+      = a 0 ^ 2 * Delta (n - 1) a := by
+  set_option maxHeartbeats 1000000 in
+  obtain ⟨m, rfl⟩ : ∃ m, n = m + 2 := ⟨n - 2, by omega⟩
+  rw [Delta, Delta]
+  rw [show (m + 2 - 1) = m + 1 from by omega]
+  rw [show (m + 1 - 1) = m from by omega]
+  rw [Tmat_cons_det m a]
+  have hhalf : (m + 2) * (m + 1) / 2 = (m + 1) * m / 2 + (m + 1) := half_arith m
+  rw [hhalf]
+  rw [pow_add]
+  have hsq : ((-1 : ℤ) ^ (m + 1)) ^ 2 = 1 := neg_one_pow_sq m
+  calc (-1 : ℤ) ^ ((m + 1) * m / 2) * (-1 : ℤ) ^ (m + 1)
+        * ((-1) ^ (m + 1) * a 0 ^ 2 * (Tmat (m + 1) a).det)
+      = (-1 : ℤ) ^ ((m + 1) * m / 2) * ((-1) ^ (m + 1) * (-1) ^ (m + 1))
+        * a 0 ^ 2 * (Tmat (m + 1) a).det := by ring
+    _ = (-1 : ℤ) ^ ((m + 1) * m / 2) * (((-1) ^ (m + 1)) ^ 2)
+        * a 0 ^ 2 * (Tmat (m + 1) a).det := by
+        rw [← pow_two]
+    _ = a 0 ^ 2 * ((-1 : ℤ) ^ ((m + 1) * m / 2) * (Tmat (m + 1) a).det) := by
+        rw [hsq]
+        ring
 
 /-- 20. Example (continued): for `n = 2`, `Δ(a,b,c) = b² - 4ac`. -/
 theorem Delta_two (a b c : ℤ) :
