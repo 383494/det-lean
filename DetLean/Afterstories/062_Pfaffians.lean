@@ -6255,3 +6255,91 @@ lemma canonicalEntry_tail (b : ℕ → ℤ) (i j : Fin n) :
     · rw [if_neg (by omega : ¬ ((i:ℕ)/2+1) = ((j:ℕ)/2+1)), if_neg h]
 
 end PfCanon2
+
+namespace Det
+namespace PfCanon2
+
+variable {n : ℕ}
+
+lemma canonicalEntry_first (b : ℕ → ℤ) (i j : Fin (n + 2)) (hi : (i : ℕ) < 2) (hj : (j : ℕ) < 2) :
+    canonicalEntry (n + 2) b i j = canonicalEntry 2 b ⟨(i : ℕ), hi⟩ ⟨(j : ℕ), hj⟩ := by
+  rcases i with ⟨a, ha⟩
+  rcases j with ⟨c, hc⟩
+  simp only at hi hj
+  interval_cases a <;> interval_cases c <;> simp [canonicalEntry]
+
+lemma canonicalEntry_tail (b : ℕ → ℤ) (i j : Fin n) :
+    canonicalEntry (n + 2) b ⟨(i : ℕ) + 2, Nat.add_lt_add_right i.isLt 2⟩
+        ⟨(j : ℕ) + 2, Nat.add_lt_add_right j.isLt 2⟩ =
+      canonicalEntry n (fun k => b (k + 1)) i j := by
+  unfold canonicalEntry
+  have h2i : ((⟨(i : ℕ) + 2, by omega⟩ : Fin (n + 2)) : ℕ) = (i : ℕ) + 2 := rfl
+  have h2j : ((⟨(j : ℕ) + 2, by omega⟩ : Fin (n + 2)) : ℕ) = (j : ℕ) + 2 := rfl
+  rw [h2i, h2j]
+  have hdiv : ∀ x : ℕ, (x + 2) / 2 = x / 2 + 1 := fun x => by omega
+  have hmod : ∀ x : ℕ, (x + 2) % 2 = x % 2 := fun x => by omega
+  rw [hdiv, hdiv]
+  by_cases hij : i = j
+  · subst hij
+    simp
+  · rw [if_neg (show ¬ (⟨(i:ℕ)+2, _⟩ : Fin (n+2)) = ⟨(j:ℕ)+2, _⟩ from fun h => hij (Fin.ext (by simp at h; omega))),
+      if_neg hij]
+    by_cases h : (i : ℕ) / 2 = (j : ℕ) / 2
+    · rw [if_pos (by omega : (i:ℕ)/2+1 = (j:ℕ)/2+1), if_pos h]
+      by_cases hi : (i : ℕ) % 2 = 0
+      · rw [hmod, if_pos hi]
+      · rw [hmod, if_neg hi]
+    · rw [if_neg (by omega : ¬ ((i:ℕ)/2+1) = ((j:ℕ)/2+1)), if_neg h]
+
+/-- Entries with one index in the first block and the other in the tail vanish. -/
+lemma canonicalEntry_mixed (b : ℕ → ℤ) (i j : Fin (n + 2)) (hi : (i : ℕ) < 2) (hj : 2 ≤ (j : ℕ)) :
+    canonicalEntry (n + 2) b i j = 0 := by
+  rcases i with ⟨a, ha⟩
+  rcases j with ⟨c, hc⟩
+  simp only at hi hj
+  unfold canonicalEntry
+  have hne : ¬ (⟨a, ha⟩ : Fin (n + 2)) = ⟨c, hc⟩ := by
+    intro h
+    have := congrArg Fin.val h
+    simp only at this
+    omega
+  rw [if_neg hne]
+  have hdiv : ¬ a / 2 = c / 2 := by omega
+  rw [if_neg hdiv]
+
+/-- The canonical form of order `n+2` splits into its first block and its tail. -/
+lemma canonicalEntry_split (b : ℕ → ℤ) (i j : Fin (n + 2)) :
+    canonicalEntry (n + 2) b i j =
+      (if h : (i : ℕ) < 2 ∧ (j : ℕ) < 2 then
+        canonicalEntry 2 b ⟨(i : ℕ), h.1⟩ ⟨(j : ℕ), h.2⟩ else 0) +
+      (if h : 2 ≤ (i : ℕ) ∧ 2 ≤ (j : ℕ) then
+        canonicalEntry n (fun k => b (k + 1)) ⟨(i : ℕ) - 2, by have := i.isLt; omega⟩
+          ⟨(j : ℕ) - 2, by have := j.isLt; omega⟩
+        else 0) := by
+  by_cases hi : (i : ℕ) < 2
+  · by_cases hj : (j : ℕ) < 2
+    · rw [dif_pos ⟨hi, hj⟩, dif_neg (by omega), add_zero]
+      exact canonicalEntry_first b i j hi hj
+    · rw [dif_neg (by omega), dif_neg (by omega), zero_add]
+      exact canonicalEntry_mixed b i j hi (by omega)
+  · by_cases hj : (j : ℕ) < 2
+    · rw [dif_neg (by omega), dif_neg (by omega), zero_add]
+      rw [show canonicalEntry (n + 2) b i j = -canonicalEntry (n + 2) b j i from
+        eq_neg_of_add_eq_zero_left (PfDetSq.canonicalEntry_skew (n + 2) b i j)]
+      rw [canonicalEntry_mixed b j i hj (by omega)]
+      ring
+    · rw [dif_neg (by omega), dif_pos ⟨by omega, by omega⟩, zero_add]
+      have hi2 : 2 ≤ (i : ℕ) := by omega
+      have hj2 : 2 ≤ (j : ℕ) := by omega
+      have hi' : (i : ℕ) - 2 < n := by have := i.isLt; omega
+      have hj' : (j : ℕ) - 2 < n := by have := j.isLt; omega
+      have h := canonicalEntry_tail b ⟨(i : ℕ) - 2, hi'⟩ ⟨(j : ℕ) - 2, hj'⟩
+      convert h using 2
+      · ext
+        simp
+        omega
+      · ext
+        simp
+        omega
+
+end PfCanon2
