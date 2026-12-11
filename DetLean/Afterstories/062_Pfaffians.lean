@@ -7298,3 +7298,38 @@ lemma E_apply_diag (p q : Fin n) (hpq : p ≠ q) (s : ℤ) (i : Fin n) : E n p q
   · rw [if_neg h, if_pos rfl]
 
 end PfCanon3
+
+namespace Det
+namespace PfCanon3
+
+variable {n : ℕ}
+
+/-- Left multiplication by `E q p s` only changes row `q`. -/
+lemma E_mul_apply_of_ne (A : Matrix (Fin n) (Fin n) ℤ) (p q : Fin n) (hpq : p ≠ q) (s : ℤ)
+    (i j : Fin n) (hi : i ≠ q) :
+    (E n q p s * A) i j = A i j := by
+  rw [E_mul_row n A p q hpq s]
+  simp [hi]
+
+/-- Left multiplication by `E q p s` adds `s` times row `p` to row `q`. -/
+lemma E_mul_apply_q (A : Matrix (Fin n) (Fin n) ℤ) (p q : Fin n) (hpq : p ≠ q) (s : ℤ)
+    (j : Fin n) :
+    (E n q p s * A) q j = A q j + s * A p j := by
+  rw [E_mul_row n A p q hpq s]
+  simp
+
+/-- Right multiplication by `E p q s` adds `s` times column `p` to column `q`. -/
+lemma mul_E_apply_q (A : Matrix (Fin n) (Fin n) ℤ) (p q : Fin n) (hpq : p ≠ q) (s : ℤ)
+    (i : Fin n) :
+    (A * E n p q s) i q = A i q + s * A i p := by
+  rw [mul_E_column n A p q hpq s]
+  simp
+
+/-- Right multiplication by `E p q s` only changes column `q`. -/
+lemma mul_E_apply_of_ne (A : Matrix (Fin n) (Fin n) ℤ) (p q : Fin n) (hpq : p ≠ q) (s : ℤ)
+    (i j : Fin n) (hj : j ≠ q) :
+    (A * E n p q s) i j = A i j := by
+  rw [mul_E_column n A p q hpq s]
+  simp [hj]
+
+end PfCanon3
