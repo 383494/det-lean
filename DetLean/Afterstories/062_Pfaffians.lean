@@ -8823,3 +8823,23 @@ lemma selMat_apply_col1 (p q : Fin n) (hpq : p ≠ q) (i : Fin n) :
   simp [selMat, h]
 
 end PfCanonInd
+
+namespace Det
+namespace PfCanonInd
+
+variable {n : ℕ}
+
+/-- The `n`-index `0` of a matrix with `2 ≤ n`. -/
+def z0 (hn : 2 ≤ n) : Fin n := ⟨0, by omega⟩
+/-- The `n`-index `1` of a matrix with `2 ≤ n`. -/
+def o1 (hn : 2 ≤ n) : Fin n := ⟨1, by omega⟩
+
+lemma z0_val (hn : 2 ≤ n) : ((z0 hn : Fin n) : ℕ) = 0 := rfl
+lemma o1_val (hn : 2 ≤ n) : ((o1 hn : Fin n) : ℕ) = 1 := rfl
+lemma o1_ne_z0 (hn : 2 ≤ n) : o1 hn ≠ z0 hn := by
+  intro h
+  have := congrArg Fin.val h
+  simp only [z0_val, o1_val] at this
+  omega
+
+end PfCanonInd
