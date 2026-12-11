@@ -9139,3 +9139,56 @@ noncomputable def interPerm (m : ℕ) : Equiv.Perm (Fin (m + m)) :=
       fun y => ⟨interInvFun m y, interInvFun_right m y⟩⟩
 
 end PfCanonInd
+
+namespace Det
+namespace PfCanonInd
+
+variable {n : ℕ}
+
+/-- The complement embedding of a block `{p,q}`: the increasing enumeration of
+`Fin n \ {p, q}`. -/
+noncomputable def complEmb {n : ℕ} (p q : Fin n) (hpq : p ≠ q) : Fin (n - 2) → Fin n :=
+  fun a => (Finset.orderEmbOfFin (Finset.univ \ {p, q}) (by
+    rw [Finset.card_sdiff (Finset.subset_univ _), Finset.card_univ, Fintype.card_fin,
+      Finset.card_pair hpq])) a
+
+/-- The complement embedding avoids `p` and `q`. -/
+lemma complEmb_mem {n : ℕ} (p q : Fin n) (hpq : p ≠ q) (a : Fin (n - 2)) :
+    complEmb p q hpq a ∈ (Finset.univ \ {p, q} : Finset (Fin n)) :=
+  Finset.orderEmbOfFin_mem _ _ _
+
+lemma complEmb_ne_p {n : ℕ} (p q : Fin n) (hpq : p ≠ q) (a : Fin (n - 2)) :
+    complEmb p q hpq a ≠ p := by
+  have h := complEmb_mem p q hpq a
+  rw [Finset.mem_sdiff, Finset.mem_insert] at h
+  exact fun hh => h.2 (Or.inl hh)
+
+lemma complEmb_ne_q {n : ℕ} (p q : Fin n) (hpq : p ≠ q) (a : Fin (n - 2)) :
+    complEmb p q hpq a ≠ q := by
+  have h := complEmb_mem p q hpq a
+  rw [Finset.mem_sdiff, Finset.mem_insert, Finset.mem_singleton] at h
+  exact fun hh => h.2 (Or.inr hh)
+
+/-- The complement embedding is strictly monotone. -/
+lemma complEmb_strictMono {n : ℕ} (p q : Fin n) (hpq : p ≠ q) :
+    StrictMono (complEmb p q hpq) :=
+  (Finset.orderEmbOfFin (Finset.univ \ {p, q}) _).strictMono
+
+/-- `p` and `q` together with the complement of `{p, q}` exhaust `Fin n`. -/
+lemma exists_eq_pq_or_compl (p q : Fin n) (hpq : p ≠ q) (x : Fin n) :
+    x = p ∨ x = q ∨ ∃ a : Fin (n - 2), complEmb p q hpq a = x := by
+  by_cases hp : x = p
+  · exact Or.inl hp
+  by_cases hq : x = q
+  · exact Or.inr (Or.inl hq)
+  · have hx : x ∈ (Finset.univ \ {p, q} : Finset (Fin n)) := by
+      rw [Finset.mem_sdiff, Finset.mem_insert, Finset.mem_singleton]
+      exact ⟨Finset.mem_univ _, fun h => h.elim hp hq⟩
+    have hcard : (Finset.univ \ {p, q} : Finset (Fin n)).card = n - 2 := by
+      rw [Finset.card_sdiff (Finset.subset_univ _), Finset.card_univ, Fintype.card_fin,
+        Finset.card_pair hpq]
+    refine Or.inr (Or.inr ⟨(Finset.univ \ {p, q}).orderIsoOfFin hcard |>.symm ⟨x, hx⟩, ?_⟩)
+    show ((Finset.univ \ {p, q}).orderEmbOfFin hcard) ((Finset.univ \ {p, q}).orderIsoOfFin hcard |>.symm ⟨x, hx⟩) = x
+    rw [← Finset.coe_orderIsoOfFin_apply, OrderIso.apply_symm_apply]
+
+end PfCanonInd
