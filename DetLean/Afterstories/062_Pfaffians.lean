@@ -9051,3 +9051,89 @@ lemma pfaffian_firstBlock (c : ℤ) : pfaffian 2 (!![0, c; -c, 0]) = c := by
 
 
 end PfCanonInd
+
+namespace Det
+namespace PfCanonInd
+
+/-- The interleaving map from `Fin (m+m)` to the two halves. -/
+def interMap (m : ℕ) : Fin (m + m) → Fin m ⊕ Fin m :=
+  fun x => if (x : ℕ) % 2 = 0 then Sum.inl ⟨(x : ℕ) / 2, by omega⟩
+    else Sum.inr ⟨(x : ℕ) / 2, by omega⟩
+
+/-- The interleaving map on indices. -/
+def interPermFun (m : ℕ) : Fin (m + m) → Fin (m + m) :=
+  fun x => finSumFinEquiv (interMap m x)
+
+/-- The inverse interleaving: `y ↦ 2y` for `y < m` and `y ↦ 2(y-m)+1` otherwise. -/
+def interInvFun (m : ℕ) : Fin (m + m) → Fin (m + m) :=
+  fun y =>
+    if h : (y : ℕ) < m then ⟨2 * (y : ℕ), by omega⟩
+    else ⟨2 * ((y : ℕ) - m) + 1, by have := y.isLt; omega⟩
+
+lemma interPermFun_val (m : ℕ) (x : Fin (m + m)) :
+    (interPermFun m x : ℕ) = if (x : ℕ) % 2 = 0 then (x : ℕ) / 2 else m + (x : ℕ) / 2 := by
+  rw [interPermFun]
+  by_cases h : (x : ℕ) % 2 = 0
+  · rw [if_pos h]
+    have hmap : interMap m x = Sum.inl ⟨(x : ℕ) / 2, by omega⟩ := by
+      rw [interMap, if_pos h]
+    rw [hmap]
+    show ((finSumFinEquiv ((Sum.inl ⟨(x : ℕ) / 2, _⟩) : Fin m ⊕ Fin m) : Fin (m + m)) : ℕ) =
+      (x : ℕ) / 2
+    rw [finSumFinEquiv_apply_left]
+    exact Fin.coe_castAdd m _
+  · rw [if_neg h]
+    have hmap : interMap m x = Sum.inr ⟨(x : ℕ) / 2, by omega⟩ := by
+      rw [interMap, if_neg h]
+    rw [hmap]
+    show ((finSumFinEquiv ((Sum.inr ⟨(x : ℕ) / 2, _⟩) : Fin m ⊕ Fin m) : Fin (m + m)) : ℕ) =
+      m + (x : ℕ) / 2
+    rw [finSumFinEquiv_apply_right]
+    exact Fin.coe_natAdd m _
+
+lemma interInvFun_val (m : ℕ) (y : Fin (m + m)) :
+    (interInvFun m y : ℕ) = if (y : ℕ) < m then 2 * (y : ℕ) else 2 * ((y : ℕ) - m) + 1 := by
+  rw [interInvFun]
+  by_cases h : (y : ℕ) < m
+  · rw [dif_pos h, if_pos h]
+  · rw [dif_neg h, if_neg h]
+
+lemma interInvFun_left (m : ℕ) : Function.LeftInverse (interInvFun m) (interPermFun m) := by
+  intro x
+  apply Fin.ext
+  rw [interInvFun_val, interPermFun_val]
+  by_cases h : (x : ℕ) % 2 = 0
+  · rw [if_pos h]
+    have hx : (x : ℕ) < m + m := x.isLt
+    have h2 : (x : ℕ) / 2 < m := by omega
+    rw [if_pos h2]
+    omega
+  · rw [if_neg h]
+    have hx : (x : ℕ) < m + m := x.isLt
+    have h2 : ¬ m + (x : ℕ) / 2 < m := by omega
+    rw [if_neg h2]
+    omega
+
+lemma interInvFun_right (m : ℕ) : Function.RightInverse (interInvFun m) (interPermFun m) := by
+  intro y
+  apply Fin.ext
+  show ((interPermFun m (interInvFun m y)) : ℕ) = (y : ℕ)
+  rw [interPermFun_val, interInvFun_val]
+  by_cases h : (y : ℕ) < m
+  · rw [if_pos h]
+    have hy : (2 * (y : ℕ)) % 2 = 0 := by omega
+    rw [if_pos hy]
+    omega
+  · rw [if_neg h]
+    have hy : ¬ (2 * ((y : ℕ) - m) + 1) % 2 = 0 := by omega
+    rw [if_neg hy]
+    have hy2 : (y : ℕ) < m + m := y.isLt
+    omega
+
+/-- The interleaving permutation of `Fin (m+m)`. -/
+noncomputable def interPerm (m : ℕ) : Equiv.Perm (Fin (m + m)) :=
+  Equiv.ofBijective (interPermFun m)
+    ⟨fun a b h => by rw [← interInvFun_left m a, ← interInvFun_left m b, h],
+      fun y => ⟨interInvFun m y, interInvFun_right m y⟩⟩
+
+end PfCanonInd
