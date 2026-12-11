@@ -2381,6 +2381,31 @@ noncomputable def Tmat (h : ℚ) (s : ℕ) (x : ℚ) : Matrix (Fin s) (Fin s) �
 noncomputable def Pst (s : ℕ) (t0 : ℚ) : Matrix (Fin s) (Fin s) ℚ :=
   fun i j => binom ((i : ℚ) + t0) (j : ℤ)
 
+private lemma tfa_eq_prod (x h : ℚ) (n : ℕ) :
+    fa x (n : ℤ) h = ∏ k ∈ Finset.range n, (x - (k : ℚ) * h) := by
+  rw [fa, if_pos (by positivity), Int.toNat_natCast]
+  induction n with
+  | zero => simp
+  | succ k ih =>
+    rw [Finset.prod_range_succ, ← ih]
+
+private lemma tfa_zero (x h : ℚ) : fa x 0 h = 1 := by
+  rw [fa, if_pos (by norm_num : (0:ℤ) ≤ 0), show (0:ℤ).toNat = 0 from rfl, Nat.rec_zero]
+
+private lemma tfa_zero_of_pos (h : ℚ) (n : ℤ) (hn : 0 < n) : fa 0 n h = 0 := by
+  have hN : n = (n.toNat : ℤ) := (Int.toNat_of_nonneg (by omega)).symm
+  rw [hN, tfa_eq_prod]
+  have hpos : 0 < n.toNat := by omega
+  exact Finset.prod_eq_zero (i := 0) (Finset.mem_range.mpr hpos) (by simp)
+
+private lemma tbin_lt (i j : ℕ) (hij : i < j) : binom (i : ℚ) (j : ℤ) = 0 :=
+  (binom_properties 0 (i : ℤ) (j : ℤ)).2.2.2.2.2.2.2.2.2.1 (by positivity) (by omega)
+
+private lemma tbin_diag (i : ℕ) : binom (i : ℚ) (i : ℤ) = 1 := by
+  have h := (binom_properties (i : ℚ) (i : ℤ) 0).2.2.2.2.2.2.2.2.2.2 (by omega : (0 : ℤ) ≤ (i : ℤ))
+  rw [sub_zero] at h
+  exact h.symm.trans (by rw [binom, if_pos rfl])
+
 /-- 38. Theorem: for `T(x;h;s)`: it is lower triangular, `det T = 1`, `T(x) T(y) = T(x+y)`,
 and `T(0) = I`. -/
 theorem Tmat_properties (h x y : ℚ) (s : ℕ) (hs : 0 < s) :
@@ -2388,7 +2413,62 @@ theorem Tmat_properties (h x y : ℚ) (s : ℕ) (hs : 0 < s) :
     (Tmat h s x).det = 1 ∧
     Tmat h s x * Tmat h s y = Tmat h s (x + y) ∧
     Tmat h s 0 = 1 := by
-  sorry
+  have := hs
+  have htri : ∀ i j : Fin s, i < j → Tmat h s x i j = 0 := by
+    intro i j hij
+    simp only [Tmat]
+    exact mul_eq_zero_of_left (tbin_lt (i : ℕ) (j : ℕ) (by exact_mod_cast hij)) _
+  have htriD : (Tmat h s x).BlockTriangular OrderDual.toDual := by
+    intro i j hij
+    exact htri i j hij
+  have hdet : (Tmat h s x).det = 1 := by
+    rw [Matrix.det_of_lowerTriangular (Tmat h s x) htriD]
+    apply Finset.prod_eq_one
+    intro i _
+    simp only [Tmat]
+    rw [tbin_diag (i : ℕ), show ((i : ℤ) - (i : ℤ)) = 0 by ring, tfa_zero]
+    ring
+  have hmul : Tmat h s x * Tmat h s y = Tmat h s (x + y) := by
+    ext i j
+    rw [Matrix.mul_apply, Finset.sum_fin_eq_sum_range]
+    have hterm : ∀ k ∈ Finset.range s,
+        (if hk : k < s then Tmat h s x i ⟨k, hk⟩ * Tmat h s y ⟨k, hk⟩ j else 0)
+        = binom (i : ℚ) (k : ℤ) * fa x ((i : ℤ) - (k : ℤ)) h
+          * binom (k : ℚ) (j : ℤ) * fa y ((k : ℤ) - (j : ℤ)) h := by
+      intro k hk
+      rw [dif_pos (Finset.mem_range.mp hk)]
+      simp only [Tmat, Fin.val_mk]
+      ring
+    rw [Finset.sum_congr rfl hterm]
+    rw [← Finset.sum_subset (show Finset.range ((i : ℕ) + 1) ⊆ Finset.range s from by
+      intro k hk
+      rw [Finset.mem_range] at hk ⊢
+      have := i.isLt
+      omega)]
+    · rw [fa_convolution]
+      simp only [Tmat]
+    · intro k hk hk'
+      rw [Finset.mem_range] at hk hk'
+      have hki : (i : ℕ) < k := by
+        simp only [Finset.mem_range, not_lt] at hk'
+        omega
+      rw [tbin_lt (i : ℕ) k hki]
+      ring
+  have hone : Tmat h s 0 = 1 := by
+    ext i j
+    simp only [Tmat, Matrix.one_apply]
+    by_cases hij : i = j
+    · subst hij
+      rw [tbin_diag (i : ℕ), show ((i : ℤ) - (i : ℤ)) = 0 by ring, tfa_zero]
+      simp
+    · have hne : (i : ℕ) ≠ (j : ℕ) := fun h => hij (Fin.ext h)
+      rw [if_neg hij]
+      rcases lt_or_gt_of_ne hne with hlt | hgt
+      · rw [tbin_lt (i : ℕ) (j : ℕ) hlt]
+        ring
+      · rw [tfa_zero_of_pos h ((i : ℤ) - (j : ℤ)) (by omega)]
+        ring
+  exact ⟨htri, hdet, hmul, hone⟩
 
 /-- 39. Theorem: for `P`, `Q` and `D` as above, `P Q = Q P = 1`, `det P = det Q = 1`,
 `D D = 1` and `Q = D P D`. -/
