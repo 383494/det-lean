@@ -7333,3 +7333,50 @@ lemma mul_E_apply_of_ne (A : Matrix (Fin n) (Fin n) ℤ) (p q : Fin n) (hpq : p 
   simp [hj]
 
 end PfCanon3
+
+namespace Det
+namespace PfCanon3
+
+variable {n : ℕ}
+
+/-- The two-row/column operation `E q p s * (A * E p q s)` is `A` with the
+`{p,q}` block replaced by `[[0, c], [d, f]]` and all other entries unchanged. -/
+lemma E_op_eq_update (A : Matrix (Fin n) (Fin n) ℤ) (p q : Fin n) (hpq : p ≠ q) (s : ℤ) :
+    E n q p s * (A * E n p q s) =
+      fun i j =>
+        if i = q ∧ j = q then A q q + s * A p q + (s * A q p + s * (s * A p p))
+        else if i = q then A q j + s * A p j
+        else if j = q then A i q + s * A i p
+        else A i j := by
+  ext i j
+  by_cases hi : i = q <;> by_cases hj : j = q
+  · rw [if_pos ⟨hi, hj⟩]
+    have h1 := E_mul_row n A p q hpq s
+    have h2 := mul_E_column n (E n q p s * A) p q hpq s
+    have hA' : E n q p s * A * E n p q s = E n q p s * (A * E n p q s) := Matrix.mul_assoc _ _ _
+    rw [← hA', h2, h1]
+    rw [hi, hj]
+    simp
+    ring
+  · rw [if_neg (by tauto), if_pos hi]
+    have h1 := E_mul_row n A p q hpq s
+    have h2 := mul_E_column n (E n q p s * A) p q hpq s
+    have hA' : E n q p s * A * E n p q s = E n q p s * (A * E n p q s) := Matrix.mul_assoc _ _ _
+    rw [← hA', h2, h1]
+    rw [hi]
+    simp [hj]
+  · rw [if_neg (by tauto), if_neg hi]
+    have h1 := E_mul_row n A p q hpq s
+    have h2 := mul_E_column n (E n q p s * A) p q hpq s
+    have hA' : E n q p s * A * E n p q s = E n q p s * (A * E n p q s) := Matrix.mul_assoc _ _ _
+    rw [← hA', h2, h1]
+    rw [hj]
+    simp [hi]
+  · rw [if_neg (by tauto), if_neg hi, if_neg hj]
+    have h1 := E_mul_row n A p q hpq s
+    have h2 := mul_E_column n (E n q p s * A) p q hpq s
+    have hA' : E n q p s * A * E n p q s = E n q p s * (A * E n p q s) := Matrix.mul_assoc _ _ _
+    rw [← hA', h2, h1]
+    simp [hi, hj]
+
+end PfCanon3
