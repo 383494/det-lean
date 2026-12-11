@@ -6039,3 +6039,14 @@ lemma E_apply_col (p q : Fin n) (s : ℤ) (i : Fin n) :
   simp [E]
 
 end PfCanon2
+
+namespace Det
+namespace PfCanon2
+
+/-- The 2x2 canonical block is the antisymmetric matrix with `b` above the diagonal. -/
+lemma canonicalEntry_two_eq (b : ℕ → ℤ) :
+    canonicalEntry 2 b = !![0, b 0; -b 0, 0] := by
+  ext i j
+  fin_cases i <;> fin_cases j <;> simp [canonicalEntry]
+
+end PfCanon2
