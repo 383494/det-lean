@@ -7152,3 +7152,59 @@ lemma canonicalEntry_congr (b b' : ℕ → ℤ)
     · rw [if_neg hd, if_neg hd]
 
 end PfCanon3
+
+namespace Det
+
+open Finset Equiv
+
+/-! ## List inversion helpers for the crossing parity -/
+
+/-- The number of inversions of a list. -/
+def listInv {α : Type} [LinearOrder α] : List α → ℕ
+  | [] => 0
+  | a :: l => (l.filter (fun b => b < a)).length + listInv l
+
+lemma listInv_cons {α : Type} [LinearOrder α] (a : α) (l : List α) :
+    listInv (a :: l) = (l.filter (fun b => b < a)).length + listInv l := rfl
+
+lemma listInv_one {α : Type} [LinearOrder α] (a : α) : listInv [a] = 0 := rfl
+
+lemma listInv_pair {α : Type} [LinearOrder α] (a b : α) :
+    listInv [a, b] = if b < a then 1 else 0 := by
+  rw [listInv_cons, listInv_one, List.filter_cons, List.filter_nil, add_zero]
+  by_cases h : b < a <;> simp [h]
+
+/-- Mapping an order embedding preserves the inversion count. -/
+lemma listInv_map {α β : Type} [LinearOrder α] [LinearOrder β] (f : α ↪o β)
+    (l : List α) : listInv (l.map f) = listInv l := by
+  induction l with
+  | nil => rfl
+  | cons a l ih =>
+    rw [List.map_cons, listInv_cons, ih, listInv_cons]
+    congr 1
+    rw [List.filter_map, List.length_map]
+    apply congrArg List.length
+    apply List.filter_congr
+    intro b _
+    simp only [Function.comp_apply, decide_eq_decide]
+    exact f.lt_iff_lt
+
+/-- Inserting an element at the end adds the pairs it inverts. -/
+lemma listInv_append_singleton {α : Type} [LinearOrder α] (l : List α) (a : α) :
+    listInv (l ++ [a]) = listInv l + (l.filter (fun b => a < b)).length := by
+  induction l with
+  | nil => rfl
+  | cons b t ih =>
+    rw [List.cons_append, listInv_cons, ih, listInv_cons]
+    have h1 : ((t ++ [a]).filter (fun c => c < b)).length =
+        (t.filter (fun c => c < b)).length + (if a < b then 1 else 0) := by
+      rw [List.filter_append, List.filter_cons, List.filter_nil, List.length_append]
+      by_cases h : a < b <;> simp [h]
+    have h2 : ((b :: t).filter (fun c => a < c)).length =
+        (t.filter (fun c => a < c)).length + (if a < b then 1 else 0) := by
+      rw [List.filter_cons]
+      by_cases h : a < b <;> simp [h]
+    rw [h1, h2]
+    omega
+
+end Det
