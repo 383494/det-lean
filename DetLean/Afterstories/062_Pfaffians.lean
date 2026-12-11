@@ -7208,3 +7208,27 @@ lemma listInv_append_singleton {α : Type} [LinearOrder α] (l : List α) (a : �
     omega
 
 end Det
+
+namespace Det
+namespace PfCanon3
+
+variable {n : ℕ}
+
+/-- The canonical form is congruent to the matrix with the block values
+reversed: `canonicalEntry n b` and `canonicalEntry n b'` agree at `(i,j)` when
+`b` and `b'` agree on every block index up to `n/2`. -/
+lemma canonicalEntry_eq_of_blocks (b : ℕ → ℤ) (B : Matrix (Fin n) (Fin n) ℤ)
+    (hB : ∀ k, k < n / 2 + 1 → ∀ i j : Fin n, (i : ℕ) / 2 = k → (j : ℕ) / 2 = k →
+      B i j = canonicalEntry n b i j)
+    (hzero : ∀ i j : Fin n, (i : ℕ) / 2 ≠ (j : ℕ) / 2 → B i j = 0) :
+    B = canonicalEntry n b := by
+  ext i j
+  by_cases h : (i : ℕ) / 2 = (j : ℕ) / 2
+  · exact hB ((i : ℕ) / 2) (by have := i.isLt; omega) i j rfl h.symm
+  · rw [hzero i j h]
+    unfold canonicalEntry
+    by_cases hij : i = j
+    · rw [if_pos hij]
+    · rw [if_neg hij, if_neg h]
+
+end PfCanon3
