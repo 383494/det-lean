@@ -9192,3 +9192,29 @@ lemma exists_eq_pq_or_compl (p q : Fin n) (hpq : p ≠ q) (x : Fin n) :
     rw [← Finset.coe_orderIsoOfFin_apply, OrderIso.apply_symm_apply]
 
 end PfCanonInd
+
+namespace Det
+namespace PfCanonInd
+
+variable {K V : Type*} [Field K] [AddCommGroup V] [Module K V] [FiniteDimensional K V]
+
+omit [FiniteDimensional K V] in
+/-- A nondegenerate alternating form has a trivial radical: a vector orthogonal to
+everything is zero. -/
+lemma eq_zero_of_orthogonal_all (B : LinearMap.BilinForm K V) (hnd : B.Nondegenerate)
+    (x : V) (h : ∀ y, B x y = 0) : x = 0 :=
+  hnd x h
+
+omit [FiniteDimensional K V] in
+/-- The orthogonal complement of `⊤` is `⊥` for a nondegenerate form. -/
+lemma orthogonal_top_eq_bot (B : LinearMap.BilinForm K V) (hnd : B.Nondegenerate)
+    (hR : B.IsRefl) : B.orthogonal ⊤ = ⊥ := by
+  rw [eq_bot_iff]
+  intro x hx
+  rw [Submodule.mem_bot]
+  refine eq_zero_of_orthogonal_all B hnd x (fun y => ?_)
+  have hy := LinearMap.BilinForm.isOrtho_def.mp ((LinearMap.BilinForm.mem_orthogonal_iff.mp hx) y
+    Submodule.mem_top)
+  exact hR y x hy
+
+end PfCanonInd
