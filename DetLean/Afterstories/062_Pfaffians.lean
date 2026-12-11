@@ -4026,4 +4026,94 @@ end Pfsign
 
 
 
+
+/-! ## Column-0 expansion of the pfaffian -/
+
+namespace Pfsign
+open Finset
+
+/-- The summands of the row-`0` and column-`0` expansions agree at each index. -/
+lemma summand_eq {n : ℕ} (A : Matrix (Fin n) (Fin n) ℤ) (hA : Det.IsAntisymmetric n A) (i : Fin n) :
+    (if h : (i : ℕ) = 0 then (0 : ℤ)
+      else (-1 : ℤ) ^ ((i : ℕ) + 1) * A ⟨0, by omega⟩ i *
+        Det.pfaffian (n - 2) (Det.deleteIJ A ⟨0, by omega⟩ i
+          (fun h0 => h (congrArg Fin.val h0).symm))) =
+    (if h : (i : ℕ) = 0 then (0 : ℤ)
+      else (-1 : ℤ) ^ ((i : ℕ) + Det.ρ (i : ℤ) 0 + 1) * A i ⟨0, by omega⟩ *
+        Det.pfaffian (n - 2) (Det.deleteIJ A ⟨0, by omega⟩ i
+          (fun h0 => h (congrArg Fin.val h0).symm))) := by
+  by_cases hi : (i : ℕ) = 0
+  · rw [dif_pos hi, dif_pos hi]
+  · rw [dif_neg hi, dif_neg hi]
+    have hneg : A ⟨0, by omega⟩ i = -A i ⟨0, by omega⟩ := by
+      have h := hA.2 i ⟨0, by omega⟩
+      have h0 : A i i = 0 := hA.1 i
+      omega
+    rw [hneg]
+    have h0i : (0 : ℤ) < (i : ℤ) := by exact_mod_cast Nat.pos_of_ne_zero hi
+    have hi0 : ¬(i : ℤ) < 0 := by omega
+    have hrho0 : Det.ρ (i : ℤ) 0 = 1 := by
+      unfold Det.ρ
+      rw [if_neg hi0]
+    have hr03 : Det.ρ (0 : ℤ) (i : ℤ) = 0 := by
+      unfold Det.ρ
+      rw [if_pos h0i]
+    have hexp : (i : ℕ) + Det.ρ (i : ℤ) 0 = ((i : ℕ) + 1) + Det.ρ (0 : ℤ) (i : ℤ) := by
+      rw [hrho0, hr03]
+    rw [hexp]
+    ring_nf
+    rw [hr03, pow_zero, mul_one]
+
+/-- Column-`0` expansion. -/
+lemma pfaffian_column_zero {n : ℕ} (hn : 2 ≤ n) (A : Matrix (Fin n) (Fin n) ℤ)
+    (hA : Det.IsAntisymmetric n A) :
+    Det.pfaffian n A = ∑ i : Fin n,
+      if h : (i : ℕ) = 0 then 0
+      else (-1 : ℤ) ^ ((i : ℕ) + Det.ρ (i : ℤ) 0 + 1) * A i ⟨0, by omega⟩ *
+        Det.pfaffian (n - 2) (Det.deleteIJ A ⟨0, by omega⟩ i
+          (fun h0 => h (congrArg Fin.val h0).symm)) := by
+  have hrow := pfaffian_row_zero hn A hA
+  have hsum := Finset.sum_congr (rfl : (Finset.univ : Finset (Fin n)) = Finset.univ)
+    (fun i (_ : i ∈ (Finset.univ : Finset (Fin n))) => summand_eq A hA i)
+  have hneg : (-∑ j : Fin n, (if h : (j : ℕ) = 0 then (0 : ℤ)
+      else (-1 : ℤ) ^ (j : ℕ) * A ⟨0, by omega⟩ j *
+        Det.pfaffian (n - 2) (Det.deleteIJ A ⟨0, by omega⟩ j
+          (fun h0 => h (congrArg Fin.val h0).symm)))) =
+      ∑ j : Fin n, (if h : (j : ℕ) = 0 then (0 : ℤ)
+      else -((-1 : ℤ) ^ (j : ℕ) * A ⟨0, by omega⟩ j *
+        Det.pfaffian (n - 2) (Det.deleteIJ A ⟨0, by omega⟩ j
+          (fun h0 => h (congrArg Fin.val h0).symm)))) := by
+    rw [← Finset.sum_neg_distrib]
+    refine Finset.sum_congr rfl (fun j _ => ?_)
+    by_cases hj : (j : ℕ) = 0
+    · simp only [hj, dif_pos, neg_zero]
+    · simp only [dif_neg hj, neg_mul]
+  rw [hrow, hneg]
+  refine Finset.sum_congr rfl (fun j _ => ?_)
+  by_cases hj : (j : ℕ) = 0
+  · have h0 : A ⟨0, by omega⟩ ⟨0, by omega⟩ = 0 := hA.1 _
+    simp only [hj, dif_pos, h0, mul_zero]
+  · simp only [dif_neg hj]
+    have hneg2 : A ⟨0, by omega⟩ j = -A j ⟨0, by omega⟩ := by
+      have h := hA.2 j ⟨0, by omega⟩
+      have h0 : A j j = 0 := hA.1 j
+      omega
+    rw [hneg2]
+    have h0i : (0 : ℤ) < (j : ℤ) := by exact_mod_cast Nat.pos_of_ne_zero hj
+    have hj0 : ¬(j : ℤ) < 0 := by omega
+    have hrho0 : Det.ρ (j : ℤ) 0 = 1 := by
+      unfold Det.ρ
+      rw [if_neg hj0]
+    have hr03 : Det.ρ (0 : ℤ) (j : ℤ) = 0 := by
+      unfold Det.ρ
+      rw [if_pos h0i]
+    have hexp : (j : ℕ) + Det.ρ (j : ℤ) 0 = ((j : ℕ) + 1) + Det.ρ (0 : ℤ) (j : ℤ) := by
+      rw [hrho0, hr03]
+    rw [hexp]
+    ring_nf
+    rw [hr03, pow_zero, mul_one]
+
+
+end Pfsign
+
 end Det
