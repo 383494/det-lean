@@ -9374,3 +9374,47 @@ lemma restrict_nondegenerate_of_isCompl (B : LinearMap.BilinForm K V)
   exact Subtype.ext hz0'
 
 end PfCanonInd
+
+namespace Det
+namespace PfCanonInd
+
+variable {K V : Type*} [Field K] [AddCommGroup V] [Module K V] [FiniteDimensional K V]
+
+omit [FiniteDimensional K V] in
+/-- The span of two vectors pairing nontrivially is disjoint from its orthogonal
+complement. -/
+lemma disjoint_span_pair_orthogonal (B : LinearMap.BilinForm K V) (hB : B.IsAlt)
+    {e f : V} (hef : B e f ≠ 0) :
+    Disjoint (Submodule.span K {e, f}) (B.orthogonal (Submodule.span K {e, f})) := by
+  rw [Submodule.disjoint_def]
+  intro v hv hv'
+  -- v = a e + b f, orthogonal to e and f
+  obtain ⟨a, b, rfl⟩ := Submodule.mem_span_pair.mp hv
+  have he : B e (a • e + b • f) = 0 := LinearMap.BilinForm.isOrtho_def.mp
+    ((LinearMap.BilinForm.mem_orthogonal_iff.mp hv') e (Submodule.subset_span (by simp)))
+  have hf : B f (a • e + b • f) = 0 := LinearMap.BilinForm.isOrtho_def.mp
+    ((LinearMap.BilinForm.mem_orthogonal_iff.mp hv') f (Submodule.subset_span (by simp)))
+  simp only [map_add, map_smul, LinearMap.add_apply, LinearMap.smul_apply, smul_eq_mul,
+    hB.self_eq_zero, mul_zero, add_zero] at he hf
+  have hfe : B f e = -B e f := by
+    have h0 : -(B e) f = (B f) e := hB.neg_eq e f
+    have h0' : B f e = - B e f := h0.symm
+    exact h0'
+  rw [hfe] at hf
+  have hb : b * B e f = 0 := by rw [zero_add] at he; exact he
+  have ha : a * B e f = 0 := by
+    show a * B e f = 0
+    have hf' : a * -B e f = 0 := hf
+    rwa [mul_neg, neg_eq_zero] at hf'
+  have hb0 : b = 0 := by
+    rcases mul_eq_zero.mp hb with h | h
+    · exact h
+    · exact absurd h hef
+  have ha0 : a = 0 := by
+    rcases mul_eq_zero.mp ha with h | h
+    · exact h
+    · exact absurd h hef
+  rw [ha0, hb0]
+  simp
+
+end PfCanonInd
