@@ -6005,3 +6005,20 @@ lemma mem_map_filter {σ : Equiv.Perm (Fin (m + t))} {x : Fin m ⊕ Fin t} :
     exact (Equiv.symm_apply_apply finSumFinEquiv x).symm ▸ rfl
 
 end PfProd
+
+namespace Det
+namespace PfCanon2
+
+variable {n : ℕ}
+
+/-- The first two indices of a matrix of order `n+2` are the indices `0`, `1` of the block,
+and the rest are the indices shifted by two. -/
+lemma fin_two_cases (x : Fin (n + 2)) :
+    x = (0 : Fin (n + 2)) ∨ x = (1 : Fin (n + 2)) ∨ ∃ a : Fin n, x = ⟨a + 2, by omega⟩ := by
+  rcases Nat.eq_zero_or_pos (x : ℕ) with h | h
+  · exact Or.inl (Fin.ext (by simp [h]))
+  · rcases Nat.eq_or_lt_of_le (Nat.succ_le_of_lt h) with h1 | h1
+    · exact Or.inr (Or.inl (Fin.ext (by simp [← h1])))
+    · refine Or.inr (Or.inr ⟨⟨(x : ℕ) - 2, by omega⟩, Fin.ext (by simp; omega)⟩)
+
+end PfCanon2
