@@ -193,6 +193,216 @@ theorem det_vandermonde (n : ℕ) (x : Fin n → ℤ) :
   rw [Matrix.det_vandermonde] at h
   exact h
 
+/-! ## The companion matrix -/
+
+open Matrix
+
+/-- The companion matrix of the polynomial `x ^ n + a 0 * x ^ (n-1) + ... + a n`:
+`x` on the diagonal (except the last), `-1` on the subdiagonal, and the last column
+`a n, a (n-1), ..., a 1` with `a 0 * x + a 1` at the bottom. -/
+def companion (n : ℕ) (x : ℤ) (a : Fin (n+1) → ℤ) : Matrix (Fin n) (Fin n) ℤ :=
+  fun i j =>
+    if j.val + 1 = n then
+      if i.val + 1 = n then a 0 * x + a 1 else a ⟨n - i.val, by omega⟩
+    else if i.val = j.val then x
+    else if i.val = j.val + 1 then -1
+    else 0
+
+lemma castSucc_zero_eq (m : ℕ) : ((0 : Fin (m+1)).castSucc : Fin (m+2)) = 0 := by
+  apply Fin.ext
+  simp
+
+lemma castSucc_one_eq (m : ℕ) (hm : 1 ≤ m) : ((1 : Fin (m+1)).castSucc : Fin (m+2)) = 1 := by
+  apply Fin.ext
+  simp
+  omega
+
+-- submatrix deleting row 0 and column 0
+lemma companion_submatrix_zero (m : ℕ) (x : ℤ) (a : Fin (m+2) → ℤ) :
+    (companion (m+1) x a).submatrix Fin.succ Fin.succ
+      = companion m x (fun i => a i.castSucc) := by
+  ext i j
+  have hj : j.val < m := j.isLt
+  have hcast : ((Fin.castSucc j : Fin (m+1)) : ℕ) = j.val := by simp
+  simp only [Matrix.submatrix_apply, companion, Fin.val_succ, hcast]
+  by_cases h : j.val + 1 = m
+  · rw [if_pos (by omega : j.val + 1 + 1 = m + 1), if_pos h]
+    by_cases hi : i.val + 1 = m
+    · rw [if_pos (by omega : i.val + 1 + 1 = m + 1), if_pos hi]
+      have h0 : ((0 : Fin (m+1)).castSucc : Fin (m+2)) = 0 := castSucc_zero_eq m
+      have h1 : ((1 : Fin (m+1)).castSucc : Fin (m+2)) = 1 := castSucc_one_eq m (by omega)
+      simp only [h0, h1]
+    · rw [if_neg (by omega : ¬ i.val + 1 + 1 = m + 1), if_neg hi]
+      congr 1
+      apply Fin.ext
+      simp only [Fin.val_mk, Fin.coe_castSucc]
+      omega
+  · rw [if_neg (by omega : ¬ j.val + 1 + 1 = m + 1), if_neg h]
+    by_cases h2 : i.val = j.val
+    · rw [if_pos (by omega : i.val + 1 = j.val + 1), if_pos h2]
+    · rw [if_neg (by omega : ¬ i.val + 1 = j.val + 1), if_neg h2]
+      by_cases h3 : i.val = j.val + 1
+      · rw [if_pos (by omega : i.val + 1 = j.val + 1 + 1), if_pos h3]
+      · rw [if_neg (by omega : ¬ i.val + 1 = j.val + 1 + 1), if_neg h3]
+
+lemma det_upperTriangular' (N : ℕ) (A : Matrix (Fin N) (Fin N) ℤ)
+    (h : ∀ i j : Fin N, j < i → A i j = 0) :
+    det N A = ∏ i : Fin N, A i i := by
+  show detRec N A = _
+  rw [det_eq_mathlib]
+  exact Matrix.det_of_upperTriangular (fun i j hij => h i j hij)
+
+-- submatrix deleting row 0 and the last column
+lemma companion_submatrix_last (m : ℕ) (x : ℤ) (a : Fin (m+2) → ℤ) :
+    det m ((companion (m+1) x a).submatrix Fin.succ (Fin.last m).succAbove)
+      = (-1) ^ m := by
+  rw [Fin.succAbove_last]
+  have htri : ∀ i j : Fin m, j < i →
+      (companion (m+1) x a).submatrix Fin.succ Fin.castSucc i j = 0 := by
+    intro i j hji
+    simp only [Matrix.submatrix_apply, companion, Fin.val_succ, Fin.coe_castSucc]
+    rw [if_neg (by omega : ¬ j.val + 1 = m + 1),
+        if_neg (by omega : ¬ i.val + 1 = j.val),
+        if_neg (by omega : ¬ i.val + 1 = j.val + 1)]
+  have hdiag : ∀ i : Fin m,
+      (companion (m+1) x a).submatrix Fin.succ Fin.castSucc i i = -1 := by
+    intro i
+    simp only [Matrix.submatrix_apply, companion, Fin.val_succ, Fin.coe_castSucc]
+    rw [if_neg (by omega : ¬ i.val + 1 = m + 1),
+        if_neg (by omega : ¬ i.val + 1 = i.val)]
+    simp
+  calc det m ((companion (m+1) x a).submatrix Fin.succ Fin.castSucc)
+      = ∏ i : Fin m, (companion (m+1) x a).submatrix Fin.succ Fin.castSucc i i :=
+        det_upperTriangular' _ _ htri
+    _ = ∏ _i : Fin m, (-1 : ℤ) := Finset.prod_congr rfl fun i _ => hdiag i
+    _ = (-1) ^ m := by simp
+
+lemma companion_row_zero_zero (M : ℕ) (hM : 1 ≤ M) (x : ℤ) (a : Fin (M+2) → ℤ) :
+    companion (M+1) x a 0 0 = x := by
+  simp only [companion, Fin.val_zero, zero_add]
+  rw [if_neg (by omega : ¬ (1 = M + 1))]
+  simp
+
+lemma companion_row_zero_last (M : ℕ) (hM : 1 ≤ M) (x : ℤ) (a : Fin (M+2) → ℤ) :
+    companion (M+1) x a 0 (Fin.last M) = a (Fin.last (M+1)) := by
+  simp only [companion, Fin.val_zero, zero_add, Fin.val_last]
+  rw [if_neg (by omega : ¬ (1 = M + 1))]
+  congr 1
+
+lemma companion_row_zero_other (M : ℕ) (hM : 1 ≤ M) (x : ℤ) (a : Fin (M+2) → ℤ)
+    (j : Fin (M+1)) (hj0 : j ≠ 0) (hjl : j ≠ Fin.last M) :
+    companion (M+1) x a 0 j = 0 := by
+  have hj : j.val < M + 1 := j.isLt
+  have hjne : j.val ≠ 0 := by intro h; apply hj0; exact Fin.ext (by simpa using h)
+  have hjle : j.val ≠ M := by
+    intro h; apply hjl; exact Fin.ext (by simpa using h)
+  simp only [companion, Fin.val_zero, zero_add]
+  split_ifs with h1 h2 h3 h4
+  all_goals first
+    | rfl
+    | (exfalso; omega)
+
+lemma sum_eq_ends (M : ℕ) (hM : 1 ≤ M) (f : Fin (M+1) → ℤ)
+    (hf : ∀ j, j ≠ 0 → j ≠ Fin.last M → f j = 0) :
+    ∑ j : Fin (M+1), f j = f 0 + f (Fin.last M) := by
+  obtain ⟨M', rfl⟩ : ∃ M', M = M' + 1 := ⟨M - 1, by omega⟩
+  rw [Fin.sum_univ_castSucc, Fin.sum_univ_succ]
+  have h0 : ((0 : Fin (M'+1)).castSucc : Fin (M'+2)) = 0 := by
+    apply Fin.ext
+    simp
+  rw [h0]
+  have hz : ∑ i : Fin M', f (i.succ.castSucc) = 0 := by
+    apply Finset.sum_eq_zero
+    intro i _
+    apply hf
+    · intro h
+      have := congrArg Fin.val h
+      simp at this
+    · intro h
+      have := congrArg Fin.val h
+      simp at this
+      omega
+  rw [hz]
+  ring
+
+lemma sum_pow_succ (M : ℕ) (a : Fin (M+1) → ℤ) (x : ℤ) :
+    x * (∑ i : Fin (M+1), a i * x ^ (M - (i : ℕ)))
+      = ∑ i : Fin (M+1), a i * x ^ (M + 1 - (i : ℕ)) := by
+  rw [Finset.mul_sum]
+  apply Finset.sum_congr rfl
+  intro i _
+  have h : M + 1 - (i : ℕ) = (M - (i : ℕ)) + 1 := by omega
+  rw [h, pow_succ]
+  ring
+
+lemma neg_one_mul_self (M : ℕ) (y : ℤ) : (-1 : ℤ) ^ M * y * (-1) ^ M = y := by
+  have hsgn : (-1 : ℤ) ^ M * (-1) ^ M = 1 := by
+    rw [← pow_add, show M + M = 2 * M by ring, pow_mul]
+    norm_num
+  rw [mul_comm ((-1) ^ M * y) ((-1) ^ M), ← mul_assoc, hsgn, one_mul]
+
+lemma det_companion_aux (n : ℕ) : 1 ≤ n → ∀ (x : ℤ) (a : Fin (n+1) → ℤ),
+    det n (companion n x a) = ∑ i : Fin (n+1), a i * x ^ (n - (i : ℕ)) := by
+  induction n using Nat.strong_induction_on with
+  | h n ih =>
+    intro hn x a
+    obtain ⟨M, rfl⟩ : ∃ M, n = M + 1 := ⟨n - 1, by omega⟩
+    cases M with
+    | zero =>
+      -- n = 1
+      show detRec 1 (companion 1 x a) = _
+      rw [detRec_one, Fin.sum_univ_two]
+      have h00 : companion 1 x a 0 0 = a 0 * x + a 1 := by
+        simp [companion]
+      rw [h00]
+      norm_num
+    | succ K =>
+      -- n = K + 2, so M = K + 1 ≥ 1
+      have hM : 1 ≤ K + 1 := by omega
+      have hA : det (K + 2) (companion (K + 2) x a)
+          = ∑ j : Fin (K + 2), (-1) ^ (j : ℕ) * companion (K + 2) x a 0 j *
+              det (K + 1) ((companion (K + 2) x a).submatrix Fin.succ j.succAbove) := by
+        show detRec (K + 2) (companion (K + 2) x a) = _
+        rw [det_eq_mathlib, Matrix.det_succ_row_zero]
+        refine Finset.sum_congr rfl fun j _ => ?_
+        rw [← det_eq_mathlib]
+        rfl
+      have hf : ∀ j : Fin (K + 2), j ≠ 0 → j ≠ Fin.last (K + 1) →
+          (-1) ^ (j : ℕ) * companion (K + 2) x a 0 j *
+              det (K + 1) ((companion (K + 2) x a).submatrix Fin.succ j.succAbove) = 0 := by
+        intro j hj0 hjl
+        rw [companion_row_zero_other (K + 1) hM x a j hj0 hjl, mul_zero, zero_mul]
+      have hterm0 :
+          (-1) ^ ((0 : Fin (K + 2)) : ℕ) * companion (K + 2) x a 0 0 *
+              det (K + 1) ((companion (K + 2) x a).submatrix Fin.succ (0 : Fin (K + 2)).succAbove)
+            = x * det (K + 1) (companion (K + 1) x (fun i => a i.castSucc)) := by
+        rw [Fin.val_zero, pow_zero, one_mul, companion_row_zero_zero (K + 1) hM x a,
+          Fin.succAbove_zero, companion_submatrix_zero (K + 1) x a]
+      have htermlast :
+          (-1) ^ ((Fin.last (K + 1) : Fin (K + 2)) : ℕ) *
+              companion (K + 2) x a 0 (Fin.last (K + 1)) *
+              det (K + 1) ((companion (K + 2) x a).submatrix Fin.succ (Fin.last (K + 1)).succAbove)
+            = (-1) ^ (K + 1) * a (Fin.last (K + 2)) * (-1) ^ (K + 1) := by
+        rw [Fin.val_last, companion_row_zero_last (K + 1) hM x a,
+          companion_submatrix_last (K + 1) x a]
+      have hsum := sum_eq_ends (K + 1) (by omega)
+        (fun j : Fin (K + 2) => (-1) ^ (j : ℕ) * companion (K + 2) x a 0 j *
+              det (K + 1) ((companion (K + 2) x a).submatrix Fin.succ j.succAbove)) hf
+      rw [hA, hsum]
+      simp only [hterm0, htermlast]
+      rw [ih (K + 1) (by omega) hM x (fun i => a i.castSucc)]
+      -- final arithmetic
+      have hx : x * (∑ i : Fin (K + 2), a i.castSucc * x ^ (K + 1 - (i : ℕ)))
+          = ∑ i : Fin (K + 2), a i.castSucc * x ^ (K + 2 - (i : ℕ)) :=
+        sum_pow_succ (K + 1) (fun i => a i.castSucc) x
+      rw [hx, neg_one_mul_self]
+      conv_rhs => rw [Fin.sum_univ_castSucc]
+      simp only [Fin.coe_castSucc, Fin.val_last, Nat.sub_self, pow_zero, mul_one]
+
+theorem det_companion (n : ℕ) (hn : 1 ≤ n) (x : ℤ) (a : Fin (n+1) → ℤ) :
+    det n (companion n x a) = ∑ i : Fin (n+1), a i * x ^ (n - (i : ℕ)) :=
+  det_companion_aux n hn x a
+
 /-! ## Transpositions and signs -/
 
 /-- 8. Definition: the transposition swapping positions `i` and `j` of a list. -/
