@@ -8212,3 +8212,96 @@ lemma canonicalEntry_block_odd (b : ℕ → ℤ) (i j : Fin n) (hij : i ≠ j)
   unfold canonicalEntry
   rw [if_neg hij, if_pos h2, if_neg h3]
 end PfCanonInd
+
+namespace Det
+namespace PfCanonInd
+
+variable {n : ℕ}
+
+lemma canonicalEntry_tail2 (b : ℕ → ℤ) (a c : Fin n) :
+    canonicalEntry (2 + n) b
+      (⟨2 + (a : ℕ), by omega⟩ : Fin (2 + n))
+      (⟨2 + (c : ℕ), by omega⟩ : Fin (2 + n)) = canonicalEntry n (fun k => b (k + 1)) a c := by
+  unfold canonicalEntry
+  have hdiv : ∀ x : ℕ, (2 + x) / 2 = x / 2 + 1 := fun x => by omega
+  have hmod : ∀ x : ℕ, (2 + x) % 2 = x % 2 := fun x => by omega
+  rw [hdiv, hdiv, hmod]
+  by_cases hac : a = c
+  · rw [if_pos (by
+      have : (a : ℕ) = (c : ℕ) := congrArg Fin.val hac
+      exact Fin.ext (by simp [this])), if_pos hac]
+  · rw [if_neg (by
+      intro h
+      exact hac (Fin.ext (by have := congrArg Fin.val h; simp at this; omega))), if_neg hac]
+    by_cases h : (a : ℕ) / 2 = (c : ℕ) / 2
+    · rw [if_pos (by omega : (a : ℕ) / 2 + 1 = (c : ℕ) / 2 + 1), if_pos h]
+    · rw [if_neg (by omega), if_neg h]
+
+/-- The `2×2` block matrix `[[0, c], [-c, 0]]`. -/
+def firstBlock (c : ℤ) : Matrix (Fin 2) (Fin 2) ℤ := !![0, c; -c, 0]
+
+/-- The canonical form splits into its first `2×2` block and the shifted tail. -/
+lemma canonicalEntry_block_split (b : ℕ → ℤ) :
+    canonicalEntry (2 + n) b =
+      Matrix.reindex (m := Fin 2 ⊕ Fin n) (n := Fin 2 ⊕ Fin n)
+        (finSumFinEquiv (m := 2) (n := n)) (finSumFinEquiv (m := 2) (n := n))
+        (Matrix.fromBlocks (firstBlock (b 0)) (0 : Matrix (Fin 2) (Fin n) ℤ)
+          (0 : Matrix (Fin n) (Fin 2) ℤ) (canonicalEntry n (fun k => b (k + 1)))) := by
+  ext i j
+  rw [Matrix.reindex_apply, Matrix.submatrix_apply]
+  rcases hx : (finSumFinEquiv (m := 2) (n := n)).symm i with a | a <;>
+    rcases hy : (finSumFinEquiv (m := 2) (n := n)).symm j with c | c
+  · rw [Matrix.fromBlocks_apply₁₁]
+    have hi : i = finSumFinEquiv (Sum.inl a) := by rw [← hx]; simp
+    have hj : j = finSumFinEquiv (Sum.inl c) := by rw [← hy]; simp
+    rw [hi, hj]
+    have hiv : (finSumFinEquiv (m := 2) (n := n) (Sum.inl a) : Fin (2 + n)) = ⟨(a : ℕ), by omega⟩ := rfl
+    have hjv : (finSumFinEquiv (m := 2) (n := n) (Sum.inl c) : Fin (2 + n)) = ⟨(c : ℕ), by omega⟩ := rfl
+    rw [hiv, hjv]
+    fin_cases a <;> fin_cases c <;> simp [canonicalEntry, firstBlock]
+  · rw [Matrix.fromBlocks_apply₁₂, Matrix.zero_apply]
+    have hi : i = finSumFinEquiv (Sum.inl a) := by rw [← hx]; simp
+    have hj : j = finSumFinEquiv (Sum.inr c) := by rw [← hy]; simp
+    rw [hi, hj]
+    have hiv : (finSumFinEquiv (m := 2) (n := n) (Sum.inl a) : Fin (2 + n)) = ⟨(a : ℕ), by omega⟩ := rfl
+    have hjv : (finSumFinEquiv (m := 2) (n := n) (Sum.inr c) : Fin (2 + n)) = ⟨2 + (c : ℕ), by omega⟩ := rfl
+    rw [hiv, hjv]
+    unfold canonicalEntry
+    rw [if_neg (by
+      intro h'
+      have := congrArg Fin.val h'
+      simp only [Fin.val_mk] at this
+      omega)]
+    rw [if_neg (by
+      show ¬ (a : ℕ) / 2 = (2 + (c : ℕ)) / 2
+      have hd : (2 + (c : ℕ)) / 2 = (c : ℕ) / 2 + 1 := by omega
+      have ha : (a : ℕ) / 2 = 0 := by have := a.isLt; omega
+      omega)]
+  · rw [Matrix.fromBlocks_apply₂₁, Matrix.zero_apply]
+    have hi : i = finSumFinEquiv (Sum.inr a) := by rw [← hx]; simp
+    have hj : j = finSumFinEquiv (Sum.inl c) := by rw [← hy]; simp
+    rw [hi, hj]
+    have hiv : (finSumFinEquiv (m := 2) (n := n) (Sum.inr a) : Fin (2 + n)) = ⟨2 + (a : ℕ), by omega⟩ := rfl
+    have hjv : (finSumFinEquiv (m := 2) (n := n) (Sum.inl c) : Fin (2 + n)) = ⟨(c : ℕ), by omega⟩ := rfl
+    rw [hiv, hjv]
+    unfold canonicalEntry
+    rw [if_neg (by
+      intro h'
+      have := congrArg Fin.val h'
+      simp only [Fin.val_mk] at this
+      omega)]
+    rw [if_neg (by
+      show ¬ (2 + (a : ℕ)) / 2 = (c : ℕ) / 2
+      have hd : (2 + (a : ℕ)) / 2 = (a : ℕ) / 2 + 1 := by omega
+      have hc : (c : ℕ) / 2 = 0 := by have := c.isLt; omega
+      omega)]
+  · rw [Matrix.fromBlocks_apply₂₂]
+    have hi : i = finSumFinEquiv (Sum.inr a) := by rw [← hx]; simp
+    have hj : j = finSumFinEquiv (Sum.inr c) := by rw [← hy]; simp
+    rw [hi, hj]
+    have hiv : (finSumFinEquiv (m := 2) (n := n) (Sum.inr a) : Fin (2 + n)) = ⟨2 + (a : ℕ), by omega⟩ := rfl
+    have hjv : (finSumFinEquiv (m := 2) (n := n) (Sum.inr c) : Fin (2 + n)) = ⟨2 + (c : ℕ), by omega⟩ := rfl
+    rw [hiv, hjv]
+    exact canonicalEntry_tail2 b a c
+
+end PfCanonInd
