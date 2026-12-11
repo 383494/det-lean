@@ -1092,7 +1092,124 @@ theorem charCoeff_adjugate_cayley_hamilton (n : ℕ) (A : Matrix (Fin n) (Fin n)
     adjugate n (-A) = ∑ k ∈ Finset.range n, charCoeff n A k • matPow A (n - 1 - k) ∧
     adjugate n A = (-1) ^ (n - 1) • adjugate n (-A) ∧
     ∑ k ∈ Finset.range (n + 1), charCoeff n A k • matPow A (n - k) = 0 := by
-  sorry
+  constructor
+  · rcases n with _ | n'
+    · exact Subsingleton.elim _ _
+    set P : Polynomial (Matrix (Fin (n' + 1)) (Fin (n' + 1)) ℤ) :=
+      matPolyEquiv (Matrix.adjugate (Matrix.charmatrix A)) with hPdef
+    have hP : P * (Polynomial.X - Polynomial.C A)
+        = A.charpoly.map (algebraMap ℤ (Matrix (Fin (n' + 1)) (Fin (n' + 1)) ℤ)) := by
+      rw [hPdef]
+      have h := Matrix.adjugate_mul (Matrix.charmatrix A)
+      have h2 := congrArg matPolyEquiv h
+      simp only [map_mul, map_sub, map_one, matPolyEquiv_charmatrix] at h2
+      rw [matPolyEquiv_smul_one] at h2
+      rw [show (Matrix.charmatrix A).det = A.charpoly from rfl] at h2
+      exact h2
+    have hrec : ∀ k : ℕ, k < n' + 1 → P.coeff k
+        = P.coeff (k + 1) * A + (charCoeff (n' + 1) A (n' - k)) • 1 := by
+      intro k hk
+      have h := congrArg (fun p => p.coeff (k + 1)) hP
+      simp only [mul_sub, Polynomial.coeff_sub, Polynomial.coeff_mul_X,
+        Polynomial.coeff_mul_C, Polynomial.coeff_map] at h
+      rw [Algebra.algebraMap_eq_smul_one] at h
+      have h' : P.coeff k = A.charpoly.coeff (k + 1) • 1 + P.coeff (k + 1) * A :=
+        (sub_eq_iff_eq_add.mp h)
+      have hc : A.charpoly.coeff (k + 1) = charCoeff (n' + 1) A (n' - k) := by
+        have hh := charpoly_coeff (n' + 1) A (n' - k) (by omega)
+        rwa [show n' + 1 - (n' - k) = k + 1 from by omega] at hh
+      rw [hc] at h'
+      rw [h']
+      exact add_comm _ _
+    have hdeg : ∀ (i j : Fin (n' + 1)),
+        ((Matrix.adjugate (Matrix.charmatrix A)) i j).natDegree ≤ n' := by
+      intro i j
+      rw [Matrix.adjugate_fin_succ_eq_det_submatrix]
+      refine Polynomial.natDegree_mul_le.trans ?_
+      have h1 : Polynomial.natDegree ((-1 : Polynomial ℤ) ^ ((j : ℕ) + (i : ℕ))) = 0 := by
+        rw [show (-1 : Polynomial ℤ) ^ ((j : ℕ) + (i : ℕ))
+            = Polynomial.C ((-1 : ℤ) ^ ((j : ℕ) + (i : ℕ))) from by simp]
+        exact Polynomial.natDegree_C _
+      rw [h1, Nat.zero_add]
+      have hD : (Matrix.charmatrix A).submatrix j.succAbove i.succAbove
+          = (Polynomial.X : Polynomial ℤ) •
+              ((1 : Matrix (Fin (n' + 1)) (Fin (n' + 1)) ℤ).submatrix j.succAbove i.succAbove).map Polynomial.C
+            + (-(A.submatrix j.succAbove i.succAbove)).map Polynomial.C := by
+        apply Matrix.ext
+        intro a b
+        simp only [Matrix.submatrix_apply, Matrix.charmatrix_apply, Matrix.add_apply,
+          Matrix.map_apply, Matrix.smul_apply, Matrix.one_apply, Matrix.diagonal_apply,
+          Pi.smul_apply, smul_eq_mul, Polynomial.C_neg]
+        rw [Matrix.neg_apply, Matrix.submatrix_apply]
+        by_cases h : (j.succAbove a : Fin (n' + 1)) = i.succAbove b
+        · simp only [if_pos h, mul_one]
+          rw [map_one, mul_one, map_neg]
+          ring
+        · simp only [if_neg h, mul_zero, zero_add]
+          rw [map_neg]
+          simp
+      rw [hD]
+      simpa using Polynomial.natDegree_det_X_add_C_le
+        ((1 : Matrix (Fin (n' + 1)) (Fin (n' + 1)) ℤ).submatrix j.succAbove i.succAbove)
+        (-(A.submatrix j.succAbove i.succAbove))
+    have hPtop : P.coeff (n' + 1) = 0 := by
+      ext i j
+      rw [Matrix.zero_apply, hPdef, matPolyEquiv_coeff_apply]
+      exact Polynomial.coeff_eq_zero_of_natDegree_lt (lt_of_le_of_lt (hdeg i j) (by omega))
+    have hmonic : A.charpoly.coeff (n' + 1) = 1 := by
+      have h := A.charpoly_monic.coeff_natDegree
+      rwa [Matrix.charpoly_natDegree_eq_dim, Fintype.card_fin] at h
+    have hmain : ∀ k ≤ n' + 1, P.coeff ((n' + 1) - k)
+        = ∑ j ∈ Finset.range k, charCoeff (n' + 1) A j • A ^ (k - 1 - j) := by
+      intro k
+      induction k with
+      | zero =>
+        intro _
+        rw [Nat.sub_zero, Finset.range_zero, Finset.sum_empty]
+        exact hPtop
+      | succ k ih =>
+        intro hk
+        have hk' : k ≤ n' + 1 := by omega
+        have h1 : P.coeff ((n' + 1) - (k + 1))
+            = P.coeff ((n' + 1) - k) * A + charCoeff (n' + 1) A k • 1 := by
+          have hh := hrec ((n' + 1) - (k + 1)) (by omega)
+          rw [show n' - ((n' + 1) - (k + 1)) = k from by omega,
+            show (n' + 1) - (k + 1) + 1 = (n' + 1) - k from by omega] at hh
+          exact hh
+        rw [h1, ih hk', Finset.sum_mul, Finset.sum_range_succ]
+        congr 1
+        · apply Finset.sum_congr rfl
+          intro j hj
+          rw [Finset.mem_range] at hj
+          rw [smul_mul_assoc, ← pow_succ, show k - 1 - j + 1 = k - j from by omega,
+            show k + 1 - 1 - j = k - j from by omega]
+        · rw [show k + 1 - 1 - k = 0 from by omega, pow_zero]
+    have hadj0 : adjugate (n' + 1) (-A) = P.coeff 0 := by
+      have hmap : (Matrix.charmatrix A).map (Polynomial.eval 0) = -A := by
+        ext i j
+        rw [Matrix.map_apply, Matrix.charmatrix_apply, Matrix.neg_apply, Matrix.diagonal_apply]
+        by_cases h : i = j
+        · subst h
+          simp
+        · rw [if_neg h]
+          simp [h]
+      have hadjmap : adjugate (n' + 1) (-A)
+          = (Matrix.adjugate (Matrix.charmatrix A)).map (Polynomial.eval 0) := by
+        have h := RingHom.map_adjugate (Polynomial.evalRingHom 0) (Matrix.charmatrix A)
+        rw [← hmap]
+        exact h.symm
+      ext i j
+      rw [hPdef, matPolyEquiv_coeff_apply, Polynomial.coeff_zero_eq_eval_zero, hadjmap,
+        Matrix.map_apply]
+    rw [hadj0]
+    have hfin := hmain (n' + 1) le_rfl
+    rw [Nat.sub_self] at hfin
+    rw [hfin]
+    apply Finset.sum_congr rfl
+    intro k hk
+    rw [Finset.mem_range] at hk
+    rw [matPow_eq_pow]
+  · exact ⟨adjugate_neg_eq_smul n A, charCoeff_sum_matPow_eq_zero n A⟩
 
 /-- 10. Example: for `n = 2`, `det (xI - A) = x² - (a+d)x + (ad - cb)` for
 `A = [[a,b],[c,d]]`, and the Cayley–Hamilton identity holds. -/
