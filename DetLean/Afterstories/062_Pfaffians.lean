@@ -7037,3 +7037,38 @@ lemma permMat_transpose (σ : Equiv.Perm (Fin n)) :
     simp
 
 end PfCanon2
+
+namespace Det
+namespace PfCanon2
+
+variable {n : ℕ}
+
+/-- The block matrix `[[0, D], [-Dᵀ, 0]]` is antisymmetric for every `D`. -/
+lemma isAntisymmetric_block_zero (D : Matrix (Fin n) (Fin n) ℤ) :
+    IsAntisymmetric (n + n)
+      (Matrix.reindex finSumFinEquiv finSumFinEquiv
+        (Matrix.fromBlocks (0 : Matrix (Fin n) (Fin n) ℤ) D (-Dᵀ) 0)) := by
+  have hbase : IsAntisymmetric (n + n)
+      ((Matrix.fromBlocks (0 : Matrix (Fin n) (Fin n) ℤ) D (-Dᵀ) 0).submatrix
+        (finSumFinEquiv.symm : Fin (n + n) → Fin n ⊕ Fin n)
+        (finSumFinEquiv.symm : Fin (n + n) → Fin n ⊕ Fin n)) := by
+    refine ⟨fun x => ?_, fun x y => ?_⟩
+    · rcases hx : finSumFinEquiv.symm x with a | a
+      · simp only [Matrix.submatrix_apply, hx, Matrix.fromBlocks_apply₁₁, Matrix.zero_apply]
+      · simp only [Matrix.submatrix_apply, hx, Matrix.fromBlocks_apply₂₂, Matrix.zero_apply]
+    · rcases hx : finSumFinEquiv.symm x with a | a <;> rcases hy : finSumFinEquiv.symm y with c | c
+      · simp only [Matrix.submatrix_apply, hx, hy, Matrix.fromBlocks_apply₁₁,
+          Matrix.zero_apply]
+        ring
+      · simp only [Matrix.submatrix_apply, hx, hy, Matrix.fromBlocks_apply₁₂,
+          Matrix.fromBlocks_apply₂₁, Matrix.neg_apply, Matrix.transpose_apply]
+        ring
+      · simp only [Matrix.submatrix_apply, hx, hy, Matrix.fromBlocks_apply₁₂,
+          Matrix.fromBlocks_apply₂₁, Matrix.neg_apply, Matrix.transpose_apply]
+        ring
+      · simp only [Matrix.submatrix_apply, hx, hy, Matrix.fromBlocks_apply₂₂,
+          Matrix.zero_apply]
+        ring
+  exact hbase
+
+end PfCanon2
