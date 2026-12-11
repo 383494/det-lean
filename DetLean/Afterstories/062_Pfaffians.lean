@@ -9665,3 +9665,54 @@ lemma isCompl_span_pair_orthogonal (B : LinearMap.BilinForm K V) (hnd : B.Nondeg
     simp
 
 end PfCanonInd
+
+namespace Det
+namespace PfCanonInd
+
+variable {K V : Type*} [Field K] [AddCommGroup V] [Module K V] [FiniteDimensional K V]
+
+omit [FiniteDimensional K V] in
+/-- Scaling the second vector: the span of `{e, c • f}` is the span of `{e, f}` for
+nonzero `c`. -/
+lemma span_pair_smul (e f : V) {c : K} (hc : c ≠ 0) :
+    Submodule.span K {e, c • f} = Submodule.span K {e, f} := by
+  apply le_antisymm
+  · rw [Submodule.span_le]
+    intro x hx
+    rw [Set.mem_insert_iff, Set.mem_singleton_iff] at hx
+    rcases hx with rfl | rfl
+    · exact Submodule.subset_span (by simp)
+    · exact Submodule.smul_mem _ _ (Submodule.subset_span (by simp))
+  · rw [Submodule.span_le]
+    intro x hx
+    rw [Set.mem_insert_iff, Set.mem_singleton_iff] at hx
+    rcases hx with rfl | hx2
+    · exact Submodule.subset_span (by simp)
+    · rw [hx2]
+      have hf' : c⁻¹ • (c • f) = f := by rw [smul_smul, inv_mul_cancel₀ hc, one_smul]
+      have hmem : c • f ∈ Submodule.span K {e, c • f} := Submodule.subset_span (by simp)
+      have h2 : c⁻¹ • (c • f) ∈ Submodule.span K {e, c • f} := Submodule.smul_mem _ _ hmem
+      rw [hf'] at h2
+      exact h2
+
+/-- The orthogonal complement of a nontrivially pairing pair span has codimension `2`. -/
+lemma finrank_orthogonal_span_pair_add_two' (B : LinearMap.BilinForm K V)
+    (hB : B.IsAlt) {e f : V} (hef : B e f ≠ 0) :
+    finrank K (B.orthogonal (Submodule.span K {e, f})) + 2 = finrank K V := by
+  have hfe : B f e ≠ 0 := by
+    intro h
+    have h' := hB.isRefl f e
+    rw [h] at h'
+    exact hef (h' rfl)
+  have hfe1 : B ((B f e)⁻¹ • f) e = 1 := by
+    have h := LinearMap.map_smul B ((B f e)⁻¹) f
+    have h2 := congrArg (fun g => g e) h
+    simp only [LinearMap.smul_apply, smul_eq_mul] at h2
+    rw [h2]
+    exact inv_mul_cancel₀ hfe
+  have hspan : Submodule.span K {e, (B f e)⁻¹ • f} = Submodule.span K {e, f} :=
+    span_pair_smul e f (inv_ne_zero hfe)
+  rw [← hspan]
+  exact Det.PfSignSq.finrank_orthogonal_span_pair_add_two hB hfe1
+
+end PfCanonInd
