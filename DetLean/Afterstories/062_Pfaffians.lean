@@ -6752,7 +6752,21 @@ theorem pfaffian_blocks (m : ℕ) :
       pfaffian (m + m) (symplecticEmbedding A) = (-1 : ℤ) ^ (m * (m - 1) / 2) * det m A) ∧
     (pfaffian (m + m) (K m) = (-1 : ℤ) ^ (m * (m - 1) / 2)) ∧
     (∀ b : Fin m → ℤ, pfaffian (m + m) (blockAntisymmetric m b) = (-1 : ℤ) ^ (m * (m - 1) / 2) * ∏ i : Fin m, b i) := by
-  sorry
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · intro n t A D hA hD
+    exact Det.Det.pfaffian_blockDiagonalSum n t A D
+  · intro A
+    exact Det.Det.Pfsign.pf_symplecticEmbedding m A
+  · have hK : Det.symplecticEmbedding (1 : Matrix (Fin m) (Fin m) ℤ) = K m := by
+      rw [symplecticEmbedding, K, Matrix.transpose_one]
+    rw [← hK]
+    rw [Det.Det.Pfsign.pf_symplecticEmbedding m (1 : Matrix (Fin m) (Fin m) ℤ)]
+    have hdet1 : Det.det m (1 : Matrix (Fin m) (Fin m) ℤ) = 1 := by
+      show detRec m (1 : Matrix (Fin m) (Fin m) ℤ) = 1
+      rw [det_eq_mathlib, Matrix.det_one]
+    rw [hdet1, mul_one]
+  · intro b
+    exact (Det.Det.pfaffian_blockAntisymmetric m b).1
 
 namespace Det
 namespace PfCanon2
