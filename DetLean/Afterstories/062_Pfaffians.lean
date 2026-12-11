@@ -3961,4 +3961,69 @@ lemma pfaffian_row_zero {n : ℕ} (hn : 2 ≤ n) (A : Matrix (Fin n) (Fin n) ℤ
 
 end Pfsign
 
+
+/-! ## `deleteIJ` as an explicit submatrix -/
+
+namespace Pfsign
+
+/-- The index embedding of `deleteIJ · 0 j`, as a strictly monotone map. -/
+def delEmb {n : ℕ} (j : Fin (n + 2)) : Fin (n + 2 - 2) → Fin (n + 2) :=
+  fun a => Fin.succAbove ⟨0, by omega⟩ (Fin.succAbove (Fin.predAbove ⟨0, by omega⟩ j) a)
+
+lemma delEmb_strictMono {n : ℕ} (j : Fin (n + 2)) : StrictMono (delEmb j) :=
+  (Fin.strictMono_succAbove _).comp (Fin.strictMono_succAbove _)
+
+lemma deleteIJ_eq_submatrix {n : ℕ} (A : Matrix (Fin (n + 2)) (Fin (n + 2)) ℤ) (j : Fin (n + 2))
+    (hj : (⟨0, by omega⟩ : Fin (n + 2)) ≠ j) :
+    Det.deleteIJ A ⟨0, by omega⟩ j hj = A.submatrix (delEmb j) (delEmb j) := by
+  match n with
+  | 0 => ext a; exact Fin.elim0 a
+  | 1 =>
+    ext a
+    have ha : (a : ℕ) < 1 := a.isLt
+    have : a = 0 := Fin.ext (by omega)
+    rw [this]
+    rfl
+  | k + 2 =>
+    rw [Det.deleteIJ.eq_def]
+    rfl
+
+/-- The index embedding of the `(n+2)`-point row-`i` deletion, composed back to `Fin (n+2)`. -/
+def delEmbI {n : ℕ} (i j : Fin (n + 2)) : Fin (n + 2 - 2) → Fin (n + 2) :=
+  fun a => Fin.succAbove i (Fin.succAbove (Fin.predAbove i j) a)
+
+lemma delEmbI_strictMono {n : ℕ} (i j : Fin (n + 2)) : StrictMono (delEmbI i j) :=
+  (Fin.strictMono_succAbove _).comp (Fin.strictMono_succAbove _)
+
+lemma deleteIJ_eq_submatrix_gen {n : ℕ} (A : Matrix (Fin (n + 2)) (Fin (n + 2)) ℤ)
+    (i j : Fin (n + 2)) (hij : i ≠ j) :
+    Det.deleteIJ A i j hij = A.submatrix (delEmbI i j) (delEmbI i j) := by
+  match n with
+  | 0 => ext a; exact Fin.elim0 a
+  | 1 =>
+    ext a
+    have ha : (a : ℕ) < 1 := a.isLt
+    have : a = 0 := Fin.ext (by omega)
+    rw [this]
+    rfl
+  | k + 2 =>
+    rw [Det.deleteIJ.eq_def]
+    rfl
+
+/-- The complement index iso: `Fin (n+2-2) ≃ {x // x ≠ i ∧ x ≠ j}`. -/
+def complEquiv {n : ℕ} (i j : Fin (n + 2)) (hij : i ≠ j) :
+    Fin (n + 2 - 2) ≃ {x : Fin (n + 2) // x ≠ i ∧ x ≠ j} :=
+  (Finset.orderIsoOfFin (Finset.univ \ {i, j}) (by
+    have h1 : ({i, j} : Finset (Fin (n+2))).card = 2 := by
+      rw [Finset.card_insert_of_notMem, Finset.card_singleton]
+      simp only [Finset.mem_singleton]; exact hij
+    rw [Finset.card_sdiff (Finset.subset_univ _), h1, Finset.card_univ, Fintype.card_fin])).toEquiv.trans
+  (Equiv.subtypeEquivRight (fun x => by
+    simp only [Finset.mem_sdiff, Finset.mem_insert, Finset.mem_singleton, Finset.mem_univ,
+      true_and, not_or]))
+
+end Pfsign
+
+
+
 end Det
