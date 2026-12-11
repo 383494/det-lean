@@ -4539,6 +4539,169 @@ theorem det_symplecticEmbedding {m : ℕ} (A : Matrix (Fin m) (Fin m) ℤ) :
   ring_nf
   rw [show s ^ 2 = 1 by rw [pow_two]; exact he, one_mul]
   rw [Det.det_eq_mathlib]
+namespace Det
+
+namespace PfDetSq
+
+variable {n : ℕ}
+
+lemma transpose_E (p q : Fin n) (s : ℤ) : (E n p q s)ᵀ = E n q p s := by
+  ext i j
+  simp only [Matrix.transpose_apply, E, eq_comm, and_comm]
+
+/-- After `E q p s * (A * E p q s)` the entries of the block `{p,q}` are
+`[[0, A p q], [A q p + s A p p, A q q + s A p q + (s A q p + s² A p p)]]`. -/
+private lemma block_entries (A : Matrix (Fin n) (Fin n) ℤ) (hA : IsAntisymmetric n A)
+    (p q : Fin n) (hpq : p ≠ q) (s : ℤ) :
+    (E n q p s * (A * E n p q s)) p q = A p q ∧
+    (E n q p s * (A * E n p q s)) q p = A q p + s * A p p ∧
+    (E n q p s * (A * E n p q s)) p p = 0 ∧
+    (E n q p s * (A * E n p q s)) q q =
+      A q q + s * A p q + (s * A q p + s * (s * A p p)) := by
+  have h0 : E n q p s * A = fun i j => if i = q then A q j + s * A p j else A i j :=
+    E_mul_row n A p q hpq s
+  have h2 := mul_E_column n (E n q p s * A) p q hpq s
+  have hA' : E n q p s * A * E n p q s = E n q p s * (A * E n p q s) := Matrix.mul_assoc _ _ _
+  rw [← hA', h2]
+  have e1 : (E n q p s * A) p q = A p q := by rw [h0]; simp [hpq]
+  have e2 : (E n q p s * A) p p = 0 := by rw [h0]; simp [hpq, hA.1 p]
+  have e3 : (E n q p s * A) q p = A q p + s * A p p := by rw [h0]; simp
+  have e4 : (E n q p s * A) q q = A q q + s * A p q := by rw [h0]; simp
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · show (if q = q then (E n q p s * A) p q + s * (E n q p s * A) p p else _) = A p q
+    rw [if_pos rfl, e1, e2]; ring
+  · show (if p = q then _ else (E n q p s * A) q p) = A q p + s * A p p
+    rw [if_neg hpq, e3]
+  · show (if p = q then _ else (E n q p s * A) p p) = 0
+    rw [if_neg hpq, e2]
+  · show (if q = q then (E n q p s * A) q q + s * (E n q p s * A) q p else _) = _
+    rw [if_pos rfl, e4, e3]
+    ring
+
+/-- Off the block `{p, q}` the operation `E q p s * (A * E p q s)` leaves `A` unchanged. -/
+private lemma block_off (A : Matrix (Fin n) (Fin n) ℤ) (p q : Fin n) (hpq : p ≠ q) (s : ℤ)
+    (i j : Fin n) (hip : i ≠ p) (hiq : i ≠ q) (hjp : j ≠ p) (hjq : j ≠ q) :
+    (E n q p s * (A * E n p q s)) i j = A i j := by
+  have h0 : E n q p s * A = fun i j => if i = q then A q j + s * A p j else A i j :=
+    E_mul_row n A p q hpq s
+  have h2 := mul_E_column n (E n q p s * A) p q hpq s
+  have hA' : E n q p s * A * E n p q s = E n q p s * (A * E n p q s) := Matrix.mul_assoc _ _ _
+  rw [← hA', h2]
+  simp [h0, hip, hiq, hjp, hjq]
+
+/-- One elimination step: there is `s` such that `B = E q p s * (A * E p q s)` has the
+block `{p,q}` equal to `[[0, A p q], [-A p q, 0]]` and agrees with `A` off it. -/
+private lemma exists_canon_block (A : Matrix (Fin n) (Fin n) ℤ) (hA : IsAntisymmetric n A)
+    (p q : Fin n) (hpq : p ≠ q) :
+    ∃ (s : ℤ) (B : Matrix (Fin n) (Fin n) ℤ), IsAntisymmetric n B ∧
+      B = E n q p s * (A * E n p q s) ∧
+      B p q = A p q ∧ B q p = -A p q ∧ B p p = 0 ∧ B q q = 0 ∧
+      (∀ i j : Fin n, i ≠ p → i ≠ q → j ≠ p → j ≠ q → B i j = A i j) := by
+  have hpp0 : A p p = 0 := hA.1 p
+  have hqq0 : A q q = 0 := hA.1 q
+  have hsum : A p q + A q p = 0 := by
+    have := hA.2 p q
+    linarith
+  by_cases hpq0 : A p q = 0
+  · have hqp0 : A q p = 0 := by linarith
+    have hone : E n q p (0 : ℤ) * (A * E n p q 0) = A := by
+      have h1 : E n p q (0 : ℤ) = 1 := by
+        ext i j
+        by_cases h : i = p ∧ j = q
+        · rw [E, if_pos h]
+          rw [Matrix.one_apply_ne (by rintro rfl; exact hpq (h.1.symm.trans h.2))]
+        · rw [E, if_neg h]
+          by_cases hij : i = j
+          · subst hij; simp
+          · rw [if_neg hij, Matrix.one_apply_ne hij]
+      have h2 : E n q p (0 : ℤ) = 1 := by
+        ext i j
+        by_cases h : i = q ∧ j = p
+        · rw [E, if_pos h]
+          rw [Matrix.one_apply_ne (by rintro rfl; exact hpq (h.2.symm.trans h.1))]
+        · rw [E, if_neg h]
+          by_cases hij : i = j
+          · subst hij; simp
+          · rw [if_neg hij, Matrix.one_apply_ne hij]
+      rw [h1, h2, Matrix.mul_one, Matrix.one_mul]
+    exact ⟨0, A, hA, hone.symm, rfl, by rw [hqp0, hpq0, neg_zero], hpp0, hqq0,
+      fun i j _ _ _ _ => rfl⟩
+  · refine ⟨-A q p / A p q,
+      E n q p (-A q p / A p q) * (A * E n p q (-A q p / A p q)),
+      (antisymmetric_row_column_ops n A hA p q hpq _).1, rfl, ?_, ?_, ?_, ?_, ?_⟩
+    · rw [(block_entries A hA p q hpq _).1]
+    · rw [(block_entries A hA p q hpq _).2.1, hpp0, mul_zero, add_zero]
+      linarith
+    · exact (block_entries A hA p q hpq _).2.2.1
+    · rw [(block_entries A hA p q hpq _).2.2.2, hpp0, hqq0]
+      have hqp : A q p = -A p q := by linarith
+      rw [hqp]
+      ring
+    · exact fun i j hip hiq hjp hjq => block_off A p q hpq _ i j hip hiq hjp hjq
+
+/-- Reindexing an antisymmetric matrix along an order isomorphism keeps it
+antisymmetric. -/
+private lemma antisym_reindex (A : Matrix (Fin n) (Fin n) ℤ) (hA : IsAntisymmetric n A)
+    (m : ℕ) (e : Fin m ≃ Fin n) : IsAntisymmetric m (A.submatrix e e) := by
+  constructor
+  · intro i
+    exact hA.1 (e i)
+  · intro i j
+    exact hA.2 (e i) (e j)
+
+/-- The diagonal of `canonicalEntry` vanishes. -/
+private lemma canonicalEntry_diag (m : ℕ) (b : ℕ → ℤ) (i : Fin m) :
+    canonicalEntry m b i i = 0 := by
+  simp [canonicalEntry]
+
+/-- `canonicalEntry` is skew. -/
+private lemma canonicalEntry_skew (m : ℕ) (b : ℕ → ℤ) (i j : Fin m) :
+    canonicalEntry m b i j + canonicalEntry m b j i = 0 := by
+  unfold canonicalEntry
+  rcases eq_or_ne i j with rfl | hij
+  · simp [canonicalEntry]
+  · have hji : j ≠ i := hij.symm
+    rw [if_neg hji, if_neg hij]
+    rcases eq_or_ne ((i : ℕ) / 2) ((j : ℕ) / 2) with h | h
+    · rw [if_pos h, if_pos h.symm]
+      rcases Nat.even_or_odd (i : ℕ) with ⟨k, hk⟩ | ⟨k, hk⟩ <;>
+        rcases Nat.even_or_odd (j : ℕ) with ⟨l, hl⟩ | ⟨l, hl⟩
+      · -- both even: i and j have the same half, so they are equal
+        have hi : (i : ℕ) % 2 = 0 := by omega
+        have hj : (j : ℕ) % 2 = 0 := by omega
+        rw [if_pos hi, if_pos hj]
+        have : (i : ℕ) / 2 = (j : ℕ) / 2 := by omega
+        rw [this]
+        exact absurd (Fin.ext (by omega : (i : ℕ) = (j : ℕ))) hij
+      · have hi : (i : ℕ) % 2 = 0 := by omega
+        have hj : (j : ℕ) % 2 = 1 := by omega
+        rw [if_pos hi, if_neg (by omega : ¬(j : ℕ) % 2 = 0)]
+        have : (i : ℕ) / 2 = (j : ℕ) / 2 := by omega
+        rw [this]
+        ring
+      · have hi : (i : ℕ) % 2 = 1 := by omega
+        have hj : (j : ℕ) % 2 = 0 := by omega
+        rw [if_neg (by omega : ¬(i : ℕ) % 2 = 0), if_pos hj]
+        have : (i : ℕ) / 2 = (j : ℕ) / 2 := by omega
+        rw [this]
+        ring
+      · have hi : (i : ℕ) % 2 = 1 := by omega
+        have hj : (j : ℕ) % 2 = 1 := by omega
+        rw [if_neg (by omega : ¬(i : ℕ) % 2 = 0),
+          if_neg (by omega : ¬(j : ℕ) % 2 = 0)]
+        have : (i : ℕ) / 2 = (j : ℕ) / 2 := by omega
+        rw [this]
+        exact absurd (Fin.ext (by omega : (i : ℕ) = (j : ℕ))) hij
+    · rw [if_neg h, if_neg (Ne.symm h)]
+      ring
+
+private lemma isAntisymmetric_canonicalEntry (m : ℕ) (b : ℕ → ℤ) :
+    IsAntisymmetric m (canonicalEntry m b) :=
+  ⟨canonicalEntry_diag m b, canonicalEntry_skew m b⟩
+
+end PfDetSq
+
+end Det
 
 end Pfsign
 end Det
