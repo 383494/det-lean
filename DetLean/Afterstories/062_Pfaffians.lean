@@ -6481,3 +6481,27 @@ lemma fromBlocks_zero_off (M : Matrix (Fin 1) (Fin 1) ℤ) (N : Matrix (Fin n) (
   rw [Matrix.submatrix_id_id]
 
 end PfCanon2
+
+namespace Det
+namespace PfCanon2
+
+variable {n : ℕ}
+
+/-- For odd size `2m+1`, the last index `2m` has no partner, so its row of the
+canonical form is zero. -/
+lemma canonicalEntry_odd_last (m : ℕ) (b : ℕ → ℤ) (j : Fin (2 * m + 1)) :
+    canonicalEntry (2 * m + 1) b ⟨2 * m, by omega⟩ j = 0 := by
+  unfold canonicalEntry
+  by_cases h : (⟨2 * m, by omega⟩ : Fin (2*m+1)) = j
+  · rw [if_pos h]
+  · rw [if_neg h]
+    have hdiv : ¬ (2 * m) / 2 = (j : ℕ) / 2 := by
+      intro hd
+      apply h
+      ext
+      have := j.isLt
+      simp only [Fin.val_mk]
+      omega
+    rw [if_neg hdiv]
+
+end PfCanon2
