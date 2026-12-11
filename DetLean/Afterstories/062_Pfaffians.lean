@@ -5186,6 +5186,56 @@ private lemma canonicalEntry_skew (m : ℕ) (b : ℕ → ℤ) (i j : Fin m) :
 private lemma isAntisymmetric_canonicalEntry (m : ℕ) (b : ℕ → ℤ) :
     IsAntisymmetric m (canonicalEntry m b) :=
   ⟨canonicalEntry_diag m b, canonicalEntry_skew m b⟩
+/-- `E n a c s` is the identity with column `c` replaced. -/
+private lemma E_updateCol (a c : Fin n) (hac : a ≠ c) (s : ℤ) :
+    E n a c s = (1 : Matrix (Fin n) (Fin n) ℤ).updateCol c
+      (fun i => if i = a then s else if i = c then 1 else 0) := by
+  ext r t
+  by_cases ht : t = c
+  · rw [ht, Matrix.updateCol_self]
+    by_cases hr : r = a
+    · rw [hr]
+      simp [if_pos rfl, E, hac]
+    · rw [if_neg hr]
+      by_cases hrc : r = c
+      · rw [hrc]
+        show E n a c s c c = (if c = c then (1 : ℤ) else 0)
+        rw [if_pos rfl]
+        simp [E]
+        intro h
+        exact absurd h.symm hac
+      · rw [if_neg hrc]
+        simp [E, hr, hrc]
+  · rw [Matrix.updateCol_ne ht]
+    by_cases hr : r = t
+    · rw [hr]
+      simp [E, ht]
+    · simp [E, hr, ht]
+
+/-- Elementary matrices have determinant one. -/
+private lemma det_E (a c : Fin n) (hac : a ≠ c) (s : ℤ) : (E n a c s).det = 1 := by
+  rw [E_updateCol a c hac s]
+  have h := Matrix.det_updateCol_sum (A := (1 : Matrix (Fin n) (Fin n) ℤ)) c
+    (fun k => if k = a then s else if k = c then 1 else 0)
+  have hu : (fun i => if i = a then s else if i = c then 1 else 0) =
+      fun k => ∑ i, (if i = a then s else if i = c then 1 else 0) •
+        (1 : Matrix (Fin n) (Fin n) ℤ) k i := by
+    funext k
+    rw [Finset.sum_eq_single k]
+    · simp
+    · intro i _ hik
+      rw [Matrix.one_apply_ne hik.symm, smul_zero]
+    · intro hk
+      exact absurd (Finset.mem_univ k) hk
+  rw [hu, h, Matrix.det_one, smul_eq_mul, mul_one]
+  rw [if_neg (Ne.symm hac), if_pos rfl]
+
+/-- Row and column operations by elementary matrices do not change the
+determinant. -/
+private lemma det_E_op (A B : Matrix (Fin n) (Fin n) ℤ) (p q : Fin n) (hpq : p ≠ q) (s : ℤ)
+    (hB : B = E n q p s * (A * E n p q s)) : B.det = A.det := by
+  subst hB
+  rw [Matrix.det_mul, Matrix.det_mul, det_E p q hpq s, det_E q p hpq.symm s, one_mul, mul_one]
 
 end PfDetSq
 
