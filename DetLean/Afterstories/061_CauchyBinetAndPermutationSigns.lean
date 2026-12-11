@@ -1102,7 +1102,7 @@ theorem count_signs_eq (n : ℕ) (hn : 2 ≤ n) (l : List ℤ) (hnd : l.Nodup)
 
 /-- 13. Theorem: a multilinear alternating `f` on `n × n` matrices satisfies
 `f A = f 1 * det A`; if `f 1 = 1` then `f = det`. -/
-theorem eq_smul_det_of_multilinear_alternating (n : ℕ) (f : Matrix (Fin n) (Fin n) ℤ → ℤ)
+theorem eq_smul_det_of_multilinear_alternating' (n : ℕ) (f : Matrix (Fin n) (Fin n) ℤ → ℤ)
     (hm : Multilinear f) (ha : Alternating f) :
     f = fun A => f 1 * det n A := by
   funext A
@@ -1125,8 +1125,8 @@ theorem eq_of_multilinear_alternating (n : ℕ) (f h : Matrix (Fin n) (Fin n) �
     (hm : Multilinear f) (ha : Alternating f)
     (hm' : Multilinear h) (ha' : Alternating h) (hi : f 1 = h 1) :
     f = h := by
-  rw [eq_smul_det_of_multilinear_alternating n f hm ha,
-    eq_smul_det_of_multilinear_alternating n h hm' ha', hi]
+  rw [eq_smul_det_of_multilinear_alternating' n f hm ha,
+    eq_smul_det_of_multilinear_alternating' n h hm' ha', hi]
 
 /-! ## Laplace and Binet--Cauchy -/
 

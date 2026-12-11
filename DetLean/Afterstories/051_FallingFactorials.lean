@@ -2502,7 +2502,7 @@ noncomputable def Dmat (s : ℕ) : Matrix (Fin s) (Fin s) ℚ :=
   fun i j => if i = j then (-1 : ℚ) ^ (j : ℕ) else 0
 
 /-- Auxiliary: the matrix `T(x;h;s)` with `[T]_{i,j} = binom i j * fa x (i-j) h`. -/
-noncomputable def Tmat (h : ℚ) (s : ℕ) (x : ℚ) : Matrix (Fin s) (Fin s) ℚ :=
+noncomputable def TmatFalling (h : ℚ) (s : ℕ) (x : ℚ) : Matrix (Fin s) (Fin s) ℚ :=
   fun i j => binom (i : ℚ) (j : ℤ) * fa x ((i : ℤ) - (j : ℤ)) h
 
 /-- Auxiliary: the matrix `P(s;t₀)` with `[P]_{i,j} = binom (i+t₀) j`. -/
@@ -2536,36 +2536,36 @@ private lemma tbin_diag (i : ℕ) : binom (i : ℚ) (i : ℤ) = 1 := by
 
 /-- 38. Theorem: for `T(x;h;s)`: it is lower triangular, `det T = 1`, `T(x) T(y) = T(x+y)`,
 and `T(0) = I`. -/
-theorem Tmat_properties (h x y : ℚ) (s : ℕ) (hs : 0 < s) :
-    (∀ i j : Fin s, i < j → Tmat h s x i j = 0) ∧
-    (Tmat h s x).det = 1 ∧
-    Tmat h s x * Tmat h s y = Tmat h s (x + y) ∧
-    Tmat h s 0 = 1 := by
+theorem TmatFalling_properties (h x y : ℚ) (s : ℕ) (hs : 0 < s) :
+    (∀ i j : Fin s, i < j → TmatFalling h s x i j = 0) ∧
+    (TmatFalling h s x).det = 1 ∧
+    TmatFalling h s x * TmatFalling h s y = TmatFalling h s (x + y) ∧
+    TmatFalling h s 0 = 1 := by
   have := hs
-  have htri : ∀ i j : Fin s, i < j → Tmat h s x i j = 0 := by
+  have htri : ∀ i j : Fin s, i < j → TmatFalling h s x i j = 0 := by
     intro i j hij
-    simp only [Tmat]
+    simp only [TmatFalling]
     exact mul_eq_zero_of_left (tbin_lt (i : ℕ) (j : ℕ) (by exact_mod_cast hij)) _
-  have htriD : (Tmat h s x).BlockTriangular OrderDual.toDual := by
+  have htriD : (TmatFalling h s x).BlockTriangular OrderDual.toDual := by
     intro i j hij
     exact htri i j hij
-  have hdet : (Tmat h s x).det = 1 := by
-    rw [Matrix.det_of_lowerTriangular (Tmat h s x) htriD]
+  have hdet : (TmatFalling h s x).det = 1 := by
+    rw [Matrix.det_of_lowerTriangular (TmatFalling h s x) htriD]
     apply Finset.prod_eq_one
     intro i _
-    simp only [Tmat]
+    simp only [TmatFalling]
     rw [tbin_diag (i : ℕ), show ((i : ℤ) - (i : ℤ)) = 0 by ring, tfa_zero]
     ring
-  have hmul : Tmat h s x * Tmat h s y = Tmat h s (x + y) := by
+  have hmul : TmatFalling h s x * TmatFalling h s y = TmatFalling h s (x + y) := by
     ext i j
     rw [Matrix.mul_apply, Finset.sum_fin_eq_sum_range]
     have hterm : ∀ k ∈ Finset.range s,
-        (if hk : k < s then Tmat h s x i ⟨k, hk⟩ * Tmat h s y ⟨k, hk⟩ j else 0)
+        (if hk : k < s then TmatFalling h s x i ⟨k, hk⟩ * TmatFalling h s y ⟨k, hk⟩ j else 0)
         = binom (i : ℚ) (k : ℤ) * fa x ((i : ℤ) - (k : ℤ)) h
           * binom (k : ℚ) (j : ℤ) * fa y ((k : ℤ) - (j : ℤ)) h := by
       intro k hk
       rw [dif_pos (Finset.mem_range.mp hk)]
-      simp only [Tmat, Fin.val_mk]
+      simp only [TmatFalling, Fin.val_mk]
       ring
     rw [Finset.sum_congr rfl hterm]
     rw [← Finset.sum_subset (show Finset.range ((i : ℕ) + 1) ⊆ Finset.range s from by
@@ -2574,7 +2574,7 @@ theorem Tmat_properties (h x y : ℚ) (s : ℕ) (hs : 0 < s) :
       have := i.isLt
       omega)]
     · rw [fa_convolution]
-      simp only [Tmat]
+      simp only [TmatFalling]
     · intro k hk hk'
       rw [Finset.mem_range] at hk hk'
       have hki : (i : ℕ) < k := by
@@ -2582,9 +2582,9 @@ theorem Tmat_properties (h x y : ℚ) (s : ℕ) (hs : 0 < s) :
         omega
       rw [tbin_lt (i : ℕ) k hki]
       ring
-  have hone : Tmat h s 0 = 1 := by
+  have hone : TmatFalling h s 0 = 1 := by
     ext i j
-    simp only [Tmat, Matrix.one_apply]
+    simp only [TmatFalling, Matrix.one_apply]
     by_cases hij : i = j
     · subst hij
       rw [tbin_diag (i : ℕ), show ((i : ℤ) - (i : ℤ)) = 0 by ring, tfa_zero]
@@ -3713,7 +3713,7 @@ theorem diffK_formula (f : ℚ[X]) (k : ℕ) :
 
 /-- 51. Theorem (Newton's formula): if `f` has degree `≤ n`, then
 `f(x) = f(0) binom x 0 + Δf(0) binom x 1 + … + Δ^n f(0) binom x n`. -/
-theorem newton_formula (n : ℕ) (f : ℚ[X]) (hf : f.natDegree ≤ n) :
+theorem newton_formula_poly (n : ℕ) (f : ℚ[X]) (hf : f.natDegree ≤ n) :
     f = ∑ i ∈ Finset.range (n + 1), C ((diffK i f).eval 0) * choosePoly 0 i := by
   obtain ⟨b, hb⟩ := (newton_expansion 0 n f hf).1
   have hb' : ∀ i ≤ n, b i = (diffK i f).eval 0 := by

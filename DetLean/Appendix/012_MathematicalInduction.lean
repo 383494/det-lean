@@ -198,18 +198,18 @@ theorem rec_unique (x u v : ℚ) (hu : u * x = 1) (hv : x * v = 1) : u = v := by
     _ = (u * x) * v := by rw [mul_assoc]
     _ = v := by rw [hu, one_mul]
 
-/-- The reciprocal `rec x = x⁻¹`. -/
-def rec (x : ℚ) : ℚ := x⁻¹
+/-- The reciprocal `recRat x = x⁻¹`. -/
+def recRat (x : ℚ) : ℚ := x⁻¹
 
 /-- 12. Definition: for `x` with a reciprocal and an integer `m`: if `m ≥ 0`,
-`x^m` is the usual power; if `m < 0`, `x^m = (rec x)^(-m)`. -/
+`x^m` is the usual power; if `m < 0`, `x^m = (recRat x)^(-m)`. -/
 def ipow (x : ℚ) (m : ℤ) : ℚ :=
-  if m < 0 then npow (rec x) (-m).toNat else npow x m.toNat
+  if m < 0 then npow (recRat x) (-m).toNat else npow x m.toNat
 
 private theorem ipow_eq_zpow (x : ℚ) (m : ℤ) : ipow x m = x ^ m := by
   unfold ipow
   split_ifs with hm
-  · rw [npow_eq_pow, rec]
+  · rw [npow_eq_pow, recRat]
     have hm' : m = -(((-m).toNat : ℕ) : ℤ) := by omega
     rw [hm', zpow_neg, zpow_natCast, inv_pow, inv_inj]
     congr 1
@@ -218,51 +218,51 @@ private theorem ipow_eq_zpow (x : ℚ) (m : ℤ) : ipow x m = x ^ m := by
     have hm' : ((m.toNat : ℕ) : ℤ) = m := by omega
     rw [← zpow_natCast x m.toNat, hm']
 
-/-- 13. Example: for `x = ±1` and negative `m`, `rec x = x`, so `x^m = x^(-m)`;
+/-- 13. Example: for `x = ±1` and negative `m`, `recRat x = x`, so `x^m = x^(-m)`;
 in particular `1ⁿ = 1` for every integer `n`. -/
 theorem ipow_pm_one :
-    (∀ x : ℚ, (x = 1 ∨ x = -1) → rec x = x ∧
+    (∀ x : ℚ, (x = 1 ∨ x = -1) → recRat x = x ∧
       ∀ m : ℤ, m < 0 → ipow x m = ipow x (-m)) ∧
     ∀ n : ℤ, ipow 1 n = 1 := by
   constructor
   · intro x hx
     rcases hx with rfl | rfl
-    · refine ⟨by norm_num [rec], ?_⟩
+    · refine ⟨by norm_num [recRat], ?_⟩
       intro m hm
-      simp only [ipow, hm, if_true, if_false, not_lt_of_ge (by omega : (0:ℤ) ≤ -m), rec]
+      simp only [ipow, hm, if_true, if_false, not_lt_of_ge (by omega : (0:ℤ) ≤ -m), recRat]
       norm_num
-    · refine ⟨by norm_num [rec], ?_⟩
+    · refine ⟨by norm_num [recRat], ?_⟩
       intro m hm
-      simp only [ipow, hm, if_true, if_false, not_lt_of_ge (by omega : (0:ℤ) ≤ -m), rec]
+      simp only [ipow, hm, if_true, if_false, not_lt_of_ge (by omega : (0:ℤ) ≤ -m), recRat]
       norm_num
   · intro n
     unfold ipow
     split_ifs with hn
-    · rw [show rec 1 = 1 by norm_num [rec]]
+    · rw [show recRat 1 = 1 by norm_num [recRat]]
       exact one_npow _
     · exact one_npow _
 
 /-- 14. Theorem: for `x`, `y` with reciprocals and nonnegative `m`:
-`rec (rec x) = x`; `rec (x^m) = (rec x)^m`; `rec (xy) = rec y · rec x`;
-`rec y · z = z · rec y` when `zy = yz`; and `rec x · rec y = rec y · rec x`
+`recRat (recRat x) = x`; `recRat (x^m) = (recRat x)^m`; `recRat (xy) = recRat y · recRat x`;
+`recRat y · z = z · recRat y` when `zy = yz`; and `recRat x · recRat y = recRat y · recRat x`
 when `xy = yx`. -/
 theorem rec_properties (x y z : ℚ) (hx : x ≠ 0) (hy : y ≠ 0) (m : ℕ) :
-    rec (rec x) = x ∧
-    rec (npow x m) = npow (rec x) m ∧
-    rec (x * y) = rec y * rec x ∧
-    (z * y = y * z → rec y * z = z * rec y) ∧
-    (x * y = y * x → rec x * rec y = rec y * rec x) := by
+    recRat (recRat x) = x ∧
+    recRat (npow x m) = npow (recRat x) m ∧
+    recRat (x * y) = recRat y * recRat x ∧
+    (z * y = y * z → recRat y * z = z * recRat y) ∧
+    (x * y = y * x → recRat x * recRat y = recRat y * recRat x) := by
   refine ⟨?_, ?_, ?_, ?_, ?_⟩
-  · simp [rec, hx]
-  · rw [npow_eq_pow, npow_eq_pow, rec, rec]
+  · simp [recRat, hx]
+  · rw [npow_eq_pow, npow_eq_pow, recRat, recRat]
     exact (inv_pow x m).symm
-  · simp [rec, mul_inv_rev]
+  · simp [recRat, mul_inv_rev]
   · intro h
     calc y⁻¹ * z = y⁻¹ * (z * y) * y⁻¹ := by field_simp
       _ = y⁻¹ * (y * z) * y⁻¹ := by rw [h]
       _ = z * y⁻¹ := by field_simp
   · intro h
-    simp only [rec]
+    simp only [recRat]
     exact mul_comm _ _
 
 /-- 15. Theorem: for `x`, `y` with reciprocals and integers `m`, `ℓ`:

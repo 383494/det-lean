@@ -475,28 +475,28 @@ theorem quadForm_funext_iff (A₁ A₂ B₁ B₂ C₁ C₂ D₁ D₂ E₁ E₂ F
   · rintro ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ z w
     rfl
 
-/-- 31. Definition: the discriminant of `Ax² + 2Bxy + Cy² + 2Dx + 2Ey + F` is
+/-- 31. Definition: the discriminantQuad of `Ax² + 2Bxy + Cy² + 2Dx + 2Ey + F` is
 `det [A B D; B C E; D E F] = ACF + 2BED - (AE² + CD² + FB²)`. -/
-def discriminant (A B C D E F : ℂ) : ℂ :=
+def discriminantQuad (A B C D E F : ℂ) : ℂ :=
   det3 (fun i j => !![A, B, D; B, C, E; D, E, F] i j)
 
 theorem discriminant_expand (A B C D E F : ℂ) :
-    discriminant A B C D E F =
+    discriminantQuad A B C D E F =
       A * C * F + 2 * B * E * D - (A * E ^ 2 + C * D ^ 2 + F * B ^ 2) := by
-  simp [discriminant, det3]
+  simp [discriminantQuad, det3]
   ring
 
-/-- 32. Theorem: a product of two linear forms has discriminant `0`. -/
+/-- 32. Theorem: a product of two linear forms has discriminantQuad `0`. -/
 theorem discriminant_of_product (a1 a2 a3 a4 a5 a6 : ℂ) :
-    discriminant (a1 * a4) ((a1 * a5 + a2 * a4) / 2) (a2 * a5)
+    discriminantQuad (a1 * a4) ((a1 * a5 + a2 * a4) / 2) (a2 * a5)
       ((a1 * a6 + a3 * a4) / 2) ((a2 * a6 + a3 * a5) / 2) (a3 * a6) = 0 := by
-  simp [discriminant, det3]
+  simp [discriminantQuad, det3]
   ring
 
-/-- 33. Theorem: if the discriminant is `0`, the form is a product of two
+/-- 33. Theorem: if the discriminantQuad is `0`, the form is a product of two
 linear forms. -/
 theorem exists_product_of_discriminant_eq_zero (A B C D E F : ℂ)
-    (h : discriminant A B C D E F = 0) :
+    (h : discriminantQuad A B C D E F = 0) :
     ∃ a1 a2 a3 a4 a5 a6 : ℂ,
       ∀ x y : ℂ, quadForm A B C D E F x y =
         (a1 * x + a2 * y + a3) * (a4 * x + a5 * y + a6) := by
@@ -565,10 +565,10 @@ theorem exists_product_of_discriminant_eq_zero (A B C D E F : ℂ)
     rw [hprod, ← key_factor hp' hq hpq hs hA]
     simp only [quadForm]
 
-/-- 34. Theorem: the discriminant is `0` iff the form is a product of two
+/-- 34. Theorem: the discriminantQuad is `0` iff the form is a product of two
 polynomials in two variables of degree `≤ 1`. -/
 theorem discriminant_eq_zero_iff_exists_product (A B C D E F : ℂ) :
-    discriminant A B C D E F = 0 ↔
+    discriminantQuad A B C D E F = 0 ↔
       ∃ a1 a2 a3 a4 a5 a6 : ℂ,
         ∀ x y : ℂ, quadForm A B C D E F x y =
           (a1 * x + a2 * y + a3) * (a4 * x + a5 * y + a6) := by
@@ -588,15 +588,15 @@ theorem discriminant_eq_zero_iff_exists_product (A B C D E F : ℂ) :
     rw [← hA, ← hB, ← hC, ← hD, ← hE, ← hF] at hd
     exact hd
 
-/-- 35. Example: for `b(x,y) = 2x² + 2xy + y² + 2x + 2y + 2` the discriminant
+/-- 35. Example: for `b(x,y) = 2x² + 2xy + y² + 2x + 2y + 2` the discriminantQuad
 is `1`, so `b` is not a product of two `≤ 1`-degree factors. -/
 example :
-    discriminant 2 1 1 1 1 2 = 1 ∧
+    discriminantQuad 2 1 1 1 1 2 = 1 ∧
       ¬ ∃ a1 a2 a3 a4 a5 a6 : ℂ,
         ∀ x y : ℂ, quadForm 2 1 1 1 1 2 x y =
           (a1 * x + a2 * y + a3) * (a4 * x + a5 * y + a6) := by
   constructor
-  · simp [discriminant, det3]; norm_num
+  · simp [discriminantQuad, det3]; norm_num
   · rintro ⟨a1,a2,a3,a4,a5,a6,h⟩
     have hfun : ∀ z w : ℂ, quadForm 2 1 1 1 1 2 z w =
         quadForm (a1*a4) ((a1*a5+a2*a4)/2) (a2*a5) ((a1*a6+a3*a4)/2) ((a2*a6+a3*a5)/2) (a3*a6) z w := by
@@ -609,13 +609,13 @@ example :
     obtain ⟨hA,hB,hC,hD,hE,hF⟩ := hcoeff
     have hd := discriminant_of_product a1 a2 a3 a4 a5 a6
     rw [← hA, ← hB, ← hC, ← hD, ← hE, ← hF] at hd
-    simp [discriminant, det3] at hd
+    simp [discriminantQuad, det3] at hd
     norm_num at hd
 
-/-- 36. Example: for `f(x,y) = x² + y²` the discriminant is `0`, so it factors
+/-- 36. Example: for `f(x,y) = x² + y²` the discriminantQuad is `0`, so it factors
 into two `≤ 1`-degree factors, but the coefficients cannot all be real. -/
 example :
-    discriminant 1 0 1 0 0 0 = 0 ∧
+    discriminantQuad 1 0 1 0 0 0 = 0 ∧
       (∃ a1 a2 a3 a4 a5 a6 : ℂ,
         ∀ x y : ℂ, quadForm 1 0 1 0 0 0 x y =
           (a1 * x + a2 * y + a3) * (a4 * x + a5 * y + a6)) ∧
@@ -623,7 +623,7 @@ example :
         ∀ x y : ℝ, (x : ℂ) ^ 2 + (y : ℂ) ^ 2 =
           (((a1 : ℂ) * x + a2 * y + a3) * (a4 * x + a5 * y + a6)) := by
   refine ⟨?_, ⟨1, Complex.I, 0, 1, -Complex.I, 0, ?_⟩, ?_⟩
-  · simp [discriminant, det3]
+  · simp [discriminantQuad, det3]
   · intro x y; simp only [quadForm]; ring_nf; rw [Complex.I_sq]; ring
   · rintro ⟨a1,a2,a3,a4,a5,a6,h⟩
     -- evaluate at integer points and cast to real equations
@@ -729,8 +729,8 @@ example :
         (z, w) = (1, 1) ∨ (z, w) = (1, -1) ∨ (z, w) = (2, 0)) ∧
       (∀ z w : ℂ, (z, w) = (1, 1) ∨ (z, w) = (1, -1) ∨ (z, w) = (2, 0) →
         z ^ 2 - w ^ 2 - 4 * z + 4 = 0 ∧ z ^ 2 + w ^ 2 - 2 * z = 0) ∧
-      discriminant 1 0 (-1) (-2) 0 4 = 0 ∧
-      discriminant 1 0 1 (-1) 0 0 = -1 := by
+      discriminantQuad 1 0 (-1) (-2) 0 4 = 0 ∧
+      discriminantQuad 1 0 1 (-1) 0 0 = -1 := by
   refine ⟨?_, ?_, ?_, ?_⟩
   · intro z w ⟨h1, h2⟩
     have hsum : 2 * z ^ 2 - 6 * z + 4 = 0 := by linear_combination h1 + h2
@@ -756,16 +756,16 @@ example :
       right; right
       rw [hw0]
   · rintro z w (⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩) <;> norm_num
-  · simp [discriminant, det3]; norm_num
-  · simp [discriminant, det3]
+  · simp [discriminantQuad, det3]; norm_num
+  · simp [discriminantQuad, det3]
 
 /-- 38. Example: for the system `x² + 3y² + 2x - 11 = 0`,
 `3x² - y² - 4x - 3 = 0`, the discriminants are `Δ₁ = -36` and `Δ₂ = 13`, so
 direct factorization fails. -/
 example :
-    discriminant 1 0 3 1 0 (-11) = -36 ∧
-      discriminant 3 0 (-1) (-2) 0 (-3) = 13 := by
-  constructor <;> (simp [discriminant, det3]; norm_num)
+    discriminantQuad 1 0 3 1 0 (-11) = -36 ∧
+      discriminantQuad 3 0 (-1) (-2) 0 (-3) = 13 := by
+  constructor <;> (simp [discriminantQuad, det3]; norm_num)
 
 /-- 39. Theorem: for any complex `k`, the system `f₁ = f₂ = 0` has the same
 solutions as `f₁ + k f₂ = 0`, `f₂ = 0`. -/
@@ -780,11 +780,11 @@ theorem system_tuned_iff (f₁ f₂ : ℂ → ℂ → ℂ) (k : ℂ) :
     simpa using this
 
 /-- 40. Example: solving the previous system by choosing `k`: for
-`f₃ = f₁ + k f₂` the discriminant is `(k-3)(13k² + 32k + 12)`, and `k = 3`
+`f₃ = f₁ + k f₂` the discriminantQuad is `(k-3)(13k² + 32k + 12)`, and `k = 3`
 gives `f₃ = 10(x-2)(x+1)`, hence the solutions `(2,±1)`, `(-1,±2)`. -/
 example :
     (∀ k : ℂ,
-      discriminant (1 + 3 * k) 0 (3 - k) (1 - 2 * k) 0 (-3 * k - 11) =
+      discriminantQuad (1 + 3 * k) 0 (3 - k) (1 - 2 * k) 0 (-3 * k - 11) =
         (k - 3) * (13 * k ^ 2 + 32 * k + 12)) ∧
       (∀ x y : ℂ,
         quadForm 10 0 0 (-5) 0 (-20) x y = 10 * (x - 2) * (x + 1)) ∧
@@ -792,7 +792,7 @@ example :
         (z ^ 2 + 3 * w ^ 2 + 2 * z - 11 = 0 ∧ 3 * z ^ 2 - w ^ 2 - 4 * z - 3 = 0) ↔
         (z, w) = (2, 1) ∨ (z, w) = (2, -1) ∨ (z, w) = (-1, 2) ∨ (z, w) = (-1, -2)) := by
   refine ⟨?_, ?_, ?_⟩
-  · intro k; simp [discriminant, det3]; ring
+  · intro k; simp [discriminantQuad, det3]; ring
   · intro x y; simp only [quadForm]; ring
   · intro z w
     constructor
@@ -829,10 +829,10 @@ example :
 
 /-- 41. Example: solving the quartic `x⁴ - 2x³ - 10x² + 44x - 48 = 0` via the
 system `-2xy + y² + 44x - 10y - 48 = 0`, `x² - y = 0`, tuning `k` using the
-discriminant `Δ₃ = -¼(k+8)(k² + 12k + 108)`. -/
+discriminantQuad `Δ₃ = -¼(k+8)(k² + 12k + 108)`. -/
 example :
     (∀ k : ℂ,
-      discriminant k (-1) 1 22 (-k / 2 - 5) (-48) =
+      discriminantQuad k (-1) 1 22 (-k / 2 - 5) (-48) =
         -(1 / 4) * (k + 8) * (k ^ 2 + 12 * k + 108)) ∧
       (∀ x y : ℂ,
         quadForm (-8) (-1) 1 22 (-1) (-48) x y = (y + 2 * x - 8) * (y - 4 * x + 6)) ∧
@@ -841,7 +841,7 @@ example :
           z = -4 ∨ z = 2 ∨ z = 2 + Complex.I * (Real.sqrt 2 : ℂ) ∨
             z = 2 - Complex.I * (Real.sqrt 2 : ℂ)) := by
   refine ⟨?_, ?_, ?_⟩
-  · intro k; simp [discriminant, det3]; ring
+  · intro k; simp [discriminantQuad, det3]; ring
   · intro x y; simp only [quadForm]; ring
   · intro z
 
