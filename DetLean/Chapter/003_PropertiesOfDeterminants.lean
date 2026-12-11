@@ -347,7 +347,7 @@ theorem det_transpose_eq (n : ℕ) (A : Matrix (Fin n) (Fin n) ℤ) :
 
 /-- 3.17 Theorem: expansion about any row. For `1 ≤ i ≤ n`,
 `det A = ∑ⱼ (-1)^{i+j} [A]_{i,j} det A(i|j)`. -/
-theorem det_expansion_any_row (_hn : 1 ≤ n)
+theorem det_expansion_any_row (n : ℕ) (_hn : 1 ≤ n)
     (A : Matrix (Fin n) (Fin n) ℤ) (i : Fin n) :
     det n A = ∑ j : Fin n, (-1 : ℤ) ^ ((i : ℕ) + (j : ℕ)) * A i j * det (n - 1) (minor A i j) := by
   exact det_expansion_any_row_of_mathlib n A i
