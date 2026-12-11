@@ -1231,50 +1231,6 @@ theorem resultant_recursive (n m : ℕ) (a b : ℕ → ℤ) (t : ℤ)
     ring
   exact hgoal2
 
-/-- 13. Theorem: if `f(x) = a₀(x - x₁)…(x - xₙ)`, then
-`det(S(f,g;n,m)) = a₀^m g(x₁)…g(xₙ)`; if `g(x) = b₀(x - y₁)…(x - yₘ)`, then
-`det(S) = (-1)^{mn} b₀^n f(y₁)…f(yₘ)`. -/
-theorem resultant_factorized (n m : ℕ) (a b : ℕ → ℤ) (x : Fin n → ℤ) (y : Fin m → ℤ) :
-    ((∀ z : ℤ, evalPoly n a z = a 0 * ∏ i : Fin n, (z - x i)) →
-      resultant n m a b = a 0 ^ m * ∏ i : Fin n, evalPoly m b (x i)) ∧
-    ((∀ z : ℤ, evalPoly m b z = b 0 * ∏ i : Fin m, (z - y i)) →
-      resultant n m a b = (-1) ^ (m * n) * b 0 ^ n * ∏ i : Fin m, evalPoly n a (y i)) := by
-  have hfac : ∀ (N M : ℕ) (A B : ℕ → ℤ) (r : Fin N → ℤ),
-      (∀ z : ℤ, evalPoly N A z = A 0 * ∏ i : Fin N, (z - r i)) →
-      resultant N M A B = A 0 ^ M * ∏ i : Fin N, evalPoly M B (r i) := by
-    intro N M A B r hf
-    have hsplit : ∀ i : Fin N, evalPoly N A (r i) = 0 := by
-      intro i
-      rw [hf]
-      have : (∏ j : Fin N, (r i - r j)) = 0 := by
-        apply Finset.prod_eq_zero (Finset.mem_univ i)
-        rw [sub_self]
-      rw [this, mul_zero]
-    match M with
-    | 0 =>
-      have hconst : ∀ z : ℤ, evalPoly 0 B z = B 0 := by
-        intro z
-        rw [evalPoly, Finset.sum_range_one, pow_zero, mul_one]
-      rw [show (∏ i : Fin N, evalPoly 0 B (r i)) = ∏ _i : Fin N, B 0 from
-        Finset.prod_congr rfl (fun i _ => hconst (r i))]
-      rw [Finset.prod_const, Finset.card_univ, Fintype.card_fin]
-      rw [(sylvester_example_constant N 0 A B).2.2]
-      simp only [pow_zero, mul_one, one_mul]
-    | M + 1 => sorry
-  refine ⟨fun h => hfac n m a b x h, fun h => ?_⟩
-  have hK : resultant m n b a = b 0 ^ n * ∏ i : Fin m, evalPoly n a (y i) := hfac m n b a y h
-  have hswap := (resultant_swap n m a b).2
-  rw [hK] at hswap
-  have h2 : (-1 : ℤ) ^ (m * n) * (-1) ^ (m * n) = 1 := by
-    rw [← pow_add]
-    have : (-1 : ℤ) ^ 2 = 1 := by norm_num
-    rw [show m * n + m * n = 2 * (m * n) by ring, pow_mul, this, one_pow]
-  calc resultant n m a b = 1 * resultant n m a b := (one_mul _).symm
-    _ = ((-1 : ℤ) ^ (m * n) * (-1) ^ (m * n)) * resultant n m a b := by rw [h2]
-    _ = (-1 : ℤ) ^ (m * n) * ((-1) ^ (m * n) * resultant n m a b) := by ring
-    _ = (-1 : ℤ) ^ (m * n) * (b 0 ^ n * ∏ i : Fin m, evalPoly n a (y i)) := by rw [← hswap]
-    _ = (-1 : ℤ) ^ (m * n) * b 0 ^ n * ∏ i : Fin m, evalPoly n a (y i) := by ring
-
 /-- The polynomial `∑ₖ a k X^(d-k)` attached to `evalPoly d a`. -/
 private noncomputable def polyOf (d : ℕ) (a : ℕ → ℤ) : Polynomial ℤ :=
   ∑ k ∈ Finset.range (d + 1), Polynomial.C (a k) * Polynomial.X ^ (d - k)
@@ -1355,6 +1311,334 @@ private theorem natDegree_div_center (d : ℕ) (a : ℕ → ℤ) (r : ℤ) (hd :
       have : (polyOf d a /ₘ (Polynomial.X - Polynomial.C r)).natDegree < d := by
         exact_mod_cast hlt
       omega
+
+private theorem evalPoly_split (N : ℕ) (A : ℕ → ℤ) (t z : ℤ)
+    (hr : evalPoly (N + 1) A t = 0) :
+    evalPoly (N + 1) A z
+      = (z - t) * evalPoly N (fun k => ∑ j ∈ Finset.range (k + 1), A j * t ^ (k - j)) z := by
+  set A' : ℕ → ℤ := fun k => ∑ j ∈ Finset.range (k + 1), A j * t ^ (k - j) with hA'
+  have hA0 : A' 0 = A 0 := by simp [hA']
+  have hA_rec : ∀ k, A' (k + 1) = A (k + 1) + t * A' k := by
+    intro k
+    show (∑ j ∈ Finset.range (k + 1 + 1), A j * t ^ (k + 1 - j)) = _
+    rw [Finset.sum_range_succ]
+    have hsp : (∑ j ∈ Finset.range (k + 1), A j * t ^ (k + 1 - j))
+        = t * ∑ j ∈ Finset.range (k + 1), A j * t ^ (k - j) := by
+      rw [Finset.mul_sum]
+      apply Finset.sum_congr rfl
+      intro j hj
+      rw [Finset.mem_range] at hj
+      rw [show k + 1 - j = (k - j) + 1 from by omega, pow_succ]
+      ring
+    rw [hsp]
+    rw [show k + 1 - (k + 1) = 0 from by omega, pow_zero, mul_one]
+    ring
+  have hroot : t * A' N = - A (N + 1) := by
+    have h := hr
+    rw [evalPoly, Finset.sum_range_succ] at h
+    have hsp : (∑ k ∈ Finset.range (N + 1), A k * t ^ (N + 1 - k)) = t * A' N := by
+      rw [hA', Finset.mul_sum]
+      apply Finset.sum_congr rfl
+      intro k hk
+      rw [Finset.mem_range] at hk
+      rw [show N + 1 - k = (N - k) + 1 from by omega, pow_succ]
+      ring
+    rw [hsp] at h
+    rw [show N + 1 - (N + 1) = 0 from by omega, pow_zero, mul_one] at h
+    omega
+  rw [evalPoly, evalPoly, Finset.sum_range_succ, Finset.sum_range_succ]
+  rw [show N + 1 - N = 1 from by omega, pow_one]
+  rw [show N + 1 - (N + 1) = 0 from by omega, pow_zero, mul_one]
+  -- telescoping
+  have htel : (z - t) * (∑ k ∈ Finset.range (N + 1), A' k * z ^ (N - k))
+      = (∑ k ∈ Finset.range (N + 1), A k * z ^ (N + 1 - k)) - t * A' N := by
+    rw [sub_mul]
+    have hz : z * (∑ k ∈ Finset.range (N + 1), A' k * z ^ (N - k))
+        = ∑ k ∈ Finset.range (N + 1), A' k * z ^ (N + 1 - k) := by
+      rw [Finset.mul_sum]
+      apply Finset.sum_congr rfl
+      intro k hk
+      rw [Finset.mem_range] at hk
+      rw [show N + 1 - k = (N - k) + 1 from by omega, pow_succ]
+      ring
+    rw [hz]
+    have ht : t * (∑ k ∈ Finset.range (N + 1), A' k * z ^ (N - k))
+        = (∑ x ∈ Finset.range N, t * (A' x * z ^ (N - x))) + t * A' N := by
+      rw [Finset.mul_sum, Finset.sum_range_succ]
+      rw [show N - N = 0 from by omega, pow_zero, mul_one]
+    rw [ht]
+    have hz2 : (∑ k ∈ Finset.range (N + 1), A' k * z ^ (N + 1 - k))
+        = (∑ x ∈ Finset.range N, A' (x + 1) * z ^ (N - x)) + A' 0 * z ^ (N + 1) := by
+      rw [Finset.sum_range_succ' (n := N)]
+      rw [show N + 1 - 0 = N + 1 from by omega]
+      rw [show (∑ x ∈ Finset.range N, A' (x + 1) * z ^ (N + 1 - (x + 1)))
+          = ∑ x ∈ Finset.range N, A' (x + 1) * z ^ (N - x) from by
+        apply Finset.sum_congr rfl
+        intro x hx
+        rw [show N + 1 - (x + 1) = N - x from by omega]]
+    rw [hz2, hA0]
+    have hp : (∑ x ∈ Finset.range N, A' (x + 1) * z ^ (N - x))
+        - (∑ x ∈ Finset.range N, t * (A' x * z ^ (N - x)))
+        = ∑ x ∈ Finset.range N, A (x + 1) * z ^ (N - x) := by
+      rw [← Finset.sum_sub_distrib]
+      apply Finset.sum_congr rfl
+      intro x hx
+      rw [hA_rec x]
+      ring
+    have hz3 : (∑ k ∈ Finset.range (N + 1), A k * z ^ (N + 1 - k))
+        = (∑ x ∈ Finset.range N, A (x + 1) * z ^ (N - x)) + A 0 * z ^ (N + 1) := by
+      rw [Finset.sum_range_succ' (n := N)]
+      rw [show N + 1 - 0 = N + 1 from by omega]
+      rw [show (∑ x ∈ Finset.range N, A (x + 1) * z ^ (N + 1 - (x + 1)))
+          = ∑ x ∈ Finset.range N, A (x + 1) * z ^ (N - x) from by
+        apply Finset.sum_congr rfl
+        intro x hx
+        rw [show N + 1 - (x + 1) = N - x from by omega]]
+    rw [hz3]
+    rw [← hp]
+    ring
+  rw [htel]
+  rw [hroot]
+  have hsum : (∑ k ∈ Finset.range (N + 1), A k * z ^ (N + 1 - k))
+      = (∑ x ∈ Finset.range N, A x * z ^ (N + 1 - x)) + A N * z := by
+    rw [Finset.sum_range_succ, show N + 1 - N = 1 from by omega, pow_one]
+  rw [hsum, sub_neg_eq_add]
+
+-- N+1 root split: polyOf (N+1) A = (X - t) * polyOf N A' where A' is synthetic division
+private theorem polyOf_split (N : ℕ) (A : ℕ → ℤ) (t : ℤ)
+    (hr : evalPoly (N + 1) A t = 0) :
+    polyOf (N + 1) A
+      = (Polynomial.X - Polynomial.C t) * polyOf N (fun k => ∑ j ∈ Finset.range (k + 1), A j * t ^ (k - j)) := by
+  apply Polynomial.funext
+  intro z
+  rw [Polynomial.eval_mul, Polynomial.eval_sub, Polynomial.eval_X,
+    Polynomial.eval_C, eval_polyOf, eval_polyOf]
+  exact evalPoly_split N A t z hr
+
+private theorem hfac_gen : ∀ (N : ℕ) (M : ℕ) (A B : ℕ → ℤ) (r : Fin N → ℤ) (A0 : ℤ),
+    polyOf N A = Polynomial.C A0 * ∏ i : Fin N, (Polynomial.X - Polynomial.C (r i)) →
+    (∀ k, N < k → A k = 0) → (∀ k, M < k → B k = 0) →
+    resultant N M A B = A0 ^ M * ∏ i : Fin N, evalPoly M B (r i) := by
+  intro N
+  induction N with
+  | zero =>
+    intro M A B r A0 hA hAz hBz
+    have hA' : polyOf 0 A = Polynomial.C A0 := by simpa using hA
+    have hA0 : A 0 = A0 := by
+      have := congrArg (fun p => p.coeff 0) hA'
+      simpa [polyOf] using this
+    have hconst : ∀ z : ℤ, evalPoly 0 B z = B 0 := by
+      intro z
+      rw [evalPoly, Finset.sum_range_one, pow_zero, mul_one]
+    rw [show (∏ i : Fin 0, evalPoly M B (r i)) = 1 from by simp]
+    rw [mul_one, (sylvester_example_constant 0 M A B).1.2]
+    rw [hA0]
+  | succ N ih =>
+    intro M A B r A0 hA hAz hBz
+    by_cases hM : M = 0
+    · subst hM
+      have hconst : ∀ z : ℤ, evalPoly 0 B z = B 0 := by
+        intro z
+        rw [evalPoly, Finset.sum_range_one, pow_zero, mul_one]
+      rw [show (∏ i : Fin (N + 1), evalPoly 0 B (r i)) = ∏ _i : Fin (N + 1), B 0 from
+        Finset.prod_congr rfl (fun i _ => hconst (r i))]
+      rw [Finset.prod_const, Finset.card_univ, Fintype.card_fin]
+      rw [(sylvester_example_constant (N + 1) 0 A B).2.2]
+      simp only [pow_zero, mul_one, one_mul]
+    · have hMpos : 0 < M := Nat.pos_of_ne_zero hM
+      set t : ℤ := r (Fin.last N) with ht
+      set A' : ℕ → ℤ := fun k => ∑ j ∈ Finset.range (k + 1), A j * t ^ (k - j) with hA'def
+      have hrlast : evalPoly (N + 1) A t = 0 := by
+        have h := congrArg (Polynomial.eval t) hA
+        have hev : Polynomial.eval t (polyOf (N + 1) A) = evalPoly (N + 1) A t :=
+          eval_polyOf (N + 1) A t
+        rw [hev] at h
+        have h3 : Polynomial.eval t (Polynomial.C A0 * ∏ i : Fin (N + 1), (Polynomial.X - Polynomial.C (r i))) = 0 := by
+          rw [Polynomial.eval_mul, Polynomial.eval_C, Polynomial.eval_prod]
+          rw [Finset.prod_eq_zero (Finset.mem_univ (Fin.last N))]
+          · ring
+          · simp [t]
+        rw [h3] at h
+        exact h
+      have hroot' : t * A' N = - A (N + 1) := by
+        have h := hrlast
+        rw [evalPoly, Finset.sum_range_succ] at h
+        rw [show (∑ k ∈ Finset.range (N + 1), A k * t ^ (N + 1 - k)) = t * A' N from by
+          rw [hA'def, Finset.mul_sum]
+          apply Finset.sum_congr rfl
+          intro k hk
+          rw [Finset.mem_range] at hk
+          rw [show N + 1 - k = (N - k) + 1 from by omega, pow_succ]
+          ring] at h
+        rw [show N + 1 - (N + 1) = 0 from by omega, pow_zero, mul_one] at h
+        omega
+      have hA'z : ∀ k, N < k → A' k = 0 := by
+        have hmul : ∀ k, A' (k + 1) = A (k + 1) + t * A' k := by
+          intro k
+          show (∑ j ∈ Finset.range (k + 1 + 1), A j * t ^ (k + 1 - j)) = _
+          rw [Finset.sum_range_succ]
+          have hsp : (∑ j ∈ Finset.range (k + 1), A j * t ^ (k + 1 - j))
+              = t * ∑ j ∈ Finset.range (k + 1), A j * t ^ (k - j) := by
+            rw [Finset.mul_sum]
+            apply Finset.sum_congr rfl
+            intro j hj
+            rw [Finset.mem_range] at hj
+            rw [show k + 1 - j = (k - j) + 1 from by omega, pow_succ]
+            ring
+          rw [hsp]
+          rw [show k + 1 - (k + 1) = 0 from by omega, pow_zero, mul_one]
+          ring
+        intro k hk
+        induction k with
+        | zero => omega
+        | succ k ihk =>
+          rw [hmul]
+          by_cases hkN : k = N
+          · rw [hkN, hroot']
+            ring
+          · rw [show A' k = 0 from ihk (by omega)]
+            rw [hAz (k + 1) (by omega)]
+            ring
+      have hA'' : polyOf N A' = Polynomial.C A0 * ∏ i : Fin N, (Polynomial.X - Polynomial.C ((r ∘ Fin.castSucc) i)) := by
+        have hsplit := polyOf_split N A t hrlast
+        rw [show (fun k => ∑ j ∈ Finset.range (k + 1), A j * t ^ (k - j)) = A' from rfl] at hsplit
+        have h1 : (Polynomial.X - Polynomial.C t) * polyOf N A' = polyOf (N + 1) A := by
+          rw [hsplit]
+        have h2 : (Polynomial.X - Polynomial.C t) * polyOf N A'
+            = (Polynomial.X - Polynomial.C t)
+              * (Polynomial.C A0 * ∏ i : Fin N, (Polynomial.X - Polynomial.C ((r ∘ Fin.castSucc) i))) := by
+          rw [h1, hA, Fin.prod_univ_castSucc]
+          rw [show (r (Fin.last N)) = t from rfl]
+          rw [show (∏ i : Fin N, (Polynomial.X - Polynomial.C (r i.castSucc)))
+              = ∏ i : Fin N, (Polynomial.X - Polynomial.C ((r ∘ Fin.castSucc) i)) from rfl]
+          ring
+        exact mul_left_cancel₀ (Polynomial.X_sub_C_ne_zero t) h2
+      have hih := ih M A' B (r ∘ Fin.castSucc) A0 hA'' hA'z hBz
+      have hprod : (∏ i : Fin (N + 1), evalPoly M B (r i))
+          = evalPoly M B t * ∏ i : Fin N, evalPoly M B ((r ∘ Fin.castSucc) i) := by
+        rw [Fin.prod_univ_castSucc]
+        rw [show (r (Fin.last N)) = t from rfl]
+        rw [mul_comm]
+        rfl
+      rw [hprod]
+      have hArec : ∀ k, A k = if k = 0 then A' 0 else A' k - t * A' (k - 1) := by
+        intro k
+        by_cases hk : k = 0
+        · subst hk
+          rw [if_pos rfl]
+          simp [hA'def]
+        · rw [if_neg hk]
+          have hgoal : A k = (∑ j ∈ Finset.range (k + 1), A j * t ^ (k - j))
+              - t * (∑ j ∈ Finset.range k, A j * t ^ (k - 1 - j)) := by
+            rw [Finset.sum_range_succ]
+            rw [show k - k = 0 from by omega, pow_zero, mul_one]
+            rw [show (∑ j ∈ Finset.range k, A j * t ^ (k - j))
+                = t * ∑ j ∈ Finset.range k, A j * t ^ (k - 1 - j) from by
+              rw [Finset.mul_sum]
+              apply Finset.sum_congr rfl
+              intro j hj
+              rw [Finset.mem_range] at hj
+              rw [show k - j = (k - 1 - j) + 1 from by omega, pow_succ]
+              ring]
+            ring
+          rw [hgoal]
+          have hA'sum : A' (k - 1) = ∑ j ∈ Finset.range ((k - 1) + 1), A j * t ^ (k - 1 - j) := rfl
+          rw [show (∑ j ∈ Finset.range k, A j * t ^ (k - 1 - j)) = A' (k - 1) from by
+            rw [hA'sum, show (k - 1) + 1 = k from by omega]]
+      have hAfun : A = fun k => if k = 0 then A' 0 else A' k - t * A' (k - 1) := funext hArec
+      rw [show A = fun k => if k = 0 then A' 0 else A' k - t * A' (k - 1) from hAfun,
+        (resultant_recursive N M A' B t hA'z hBz).1]
+      rw [hih]
+      ring
+
+-- Application: hfac from a pointwise factorization of evalPoly
+private theorem coeffOf_trunc (X : ℕ → ℤ) (n : ℕ) :
+    coeffOf (fun k => if k ≤ n then X k else 0) n = coeffOf X n := by
+  funext k
+  rw [coeffOf, coeffOf]
+  by_cases h : 0 ≤ k ∧ k ≤ (n : ℤ)
+  · rw [if_pos h, if_pos h, if_pos]
+    exact Int.toNat_le.mpr h.2
+  · rw [if_neg h, if_neg h]
+
+private theorem hfac_of_roots (N M : ℕ) (A B : ℕ → ℤ) (r : Fin N → ℤ)
+    (hf : ∀ z : ℤ, evalPoly N A z = A 0 * ∏ i : Fin N, (z - r i)) :
+    resultant N M A B = A 0 ^ M * ∏ i : Fin N, evalPoly M B (r i) := by
+  let Atr : ℕ → ℤ := fun k => if k ≤ N then A k else 0
+  let Btr : ℕ → ℤ := fun k => if k ≤ M then B k else 0
+  have hAtr : ∀ k, N < k → Atr k = 0 := by
+    intro k hk
+    show (if k ≤ N then A k else 0) = 0
+    rw [if_neg (by omega)]
+  have hBtr : ∀ k, M < k → Btr k = 0 := by
+    intro k hk
+    show (if k ≤ M then B k else 0) = 0
+    rw [if_neg (by omega)]
+  have hevalA : ∀ z, evalPoly N Atr z = evalPoly N A z := by
+    intro z
+    rw [evalPoly, evalPoly]
+    apply Finset.sum_congr rfl
+    intro k hk
+    rw [Finset.mem_range] at hk
+    show (if k ≤ N then A k else 0) * z ^ (N - k) = A k * z ^ (N - k)
+    rw [if_pos (show k ≤ N from by omega)]
+  have hevalB : ∀ z, evalPoly M Btr z = evalPoly M B z := by
+    intro z
+    rw [evalPoly, evalPoly]
+    apply Finset.sum_congr rfl
+    intro k hk
+    rw [Finset.mem_range] at hk
+    show (if k ≤ M then B k else 0) * z ^ (M - k) = B k * z ^ (M - k)
+    rw [if_pos (show k ≤ M from by omega)]
+  have hpoly : polyOf N Atr = Polynomial.C (A 0) * ∏ i : Fin N, (Polynomial.X - Polynomial.C (r i)) := by
+    apply Polynomial.funext
+    intro z
+    rw [Polynomial.eval_mul, Polynomial.eval_C, Polynomial.eval_prod, eval_polyOf]
+    rw [hevalA z, hf z]
+    congr 1
+    apply Finset.prod_congr rfl
+    intro i _
+    rw [Polynomial.eval_sub, Polynomial.eval_X, Polynomial.eval_C]
+  have hres : resultant N M Atr Btr = resultant N M A B := by
+    rw [resultant, resultant]
+    congr 1
+    ext i j
+    rw [sylvester, sylvester]
+    split_ifs with hj
+    · rw [coeffOf_trunc A N]
+    · rw [coeffOf_trunc B M]
+  rw [← hres, hfac_gen N M Atr Btr r (A 0) hpoly hAtr hBtr]
+  congr 1
+  apply Finset.prod_congr rfl
+  intro i _
+  rw [hevalB]
+
+
+/-- 13. Theorem: if `f(x) = a₀(x - x₁)…(x - xₙ)`, then
+`det(S(f,g;n,m)) = a₀^m g(x₁)…g(xₙ)`; if `g(x) = b₀(x - y₁)…(x - yₘ)`, then
+`det(S) = (-1)^{mn} b₀^n f(y₁)…f(yₘ)`. -/
+theorem resultant_factorized (n m : ℕ) (a b : ℕ → ℤ) (x : Fin n → ℤ) (y : Fin m → ℤ) :
+    ((∀ z : ℤ, evalPoly n a z = a 0 * ∏ i : Fin n, (z - x i)) →
+      resultant n m a b = a 0 ^ m * ∏ i : Fin n, evalPoly m b (x i)) ∧
+    ((∀ z : ℤ, evalPoly m b z = b 0 * ∏ i : Fin m, (z - y i)) →
+      resultant n m a b = (-1) ^ (m * n) * b 0 ^ n * ∏ i : Fin m, evalPoly n a (y i)) := by
+  have hfac : ∀ (N M : ℕ) (A B : ℕ → ℤ) (r : Fin N → ℤ),
+      (∀ z : ℤ, evalPoly N A z = A 0 * ∏ i : Fin N, (z - r i)) →
+      resultant N M A B = A 0 ^ M * ∏ i : Fin N, evalPoly M B (r i) :=
+    fun N M A B r => hfac_of_roots N M A B r
+  refine ⟨fun h => hfac n m a b x h, fun h => ?_⟩
+  have hK : resultant m n b a = b 0 ^ n * ∏ i : Fin m, evalPoly n a (y i) := hfac m n b a y h
+  have hswap := (resultant_swap n m a b).2
+  rw [hK] at hswap
+  have h2 : (-1 : ℤ) ^ (m * n) * (-1) ^ (m * n) = 1 := by
+    rw [← pow_add]
+    have : (-1 : ℤ) ^ 2 = 1 := by norm_num
+    rw [show m * n + m * n = 2 * (m * n) by ring, pow_mul, this, one_pow]
+  calc resultant n m a b = 1 * resultant n m a b := (one_mul _).symm
+    _ = ((-1 : ℤ) ^ (m * n) * (-1) ^ (m * n)) * resultant n m a b := by rw [h2]
+    _ = (-1 : ℤ) ^ (m * n) * ((-1) ^ (m * n) * resultant n m a b) := by ring
+    _ = (-1 : ℤ) ^ (m * n) * (b 0 ^ n * ∏ i : Fin m, evalPoly n a (y i)) := by rw [← hswap]
+    _ = (-1 : ℤ) ^ (m * n) * b 0 ^ n * ∏ i : Fin m, evalPoly n a (y i) := by ring
 
 theorem aeval_map_intCast (z : ℂ) (p : Polynomial ℤ) :
     (Polynomial.aeval z) (Polynomial.map (Int.castRingHom ℂ) p) = (Polynomial.aeval z) p := by
