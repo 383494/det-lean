@@ -3016,3 +3016,59 @@ theorem det_Pmat_Qmat (n ℓ : ℕ) (x : Fin n → ℤ) (hn : 1 ≤ n) (hℓ : 1
   · exact det_Qmat_eq_powSum n ℓ x hℓ
 
 end Det
+
+namespace Det
+
+/-- Expansion of `det` along row `i` (reproved from `det_eq_mathlib` and `Matrix.det_succ_row`). -/
+private lemma det_minor_eq_sum (n : ℕ) (A : Matrix (Fin n) (Fin n) ℤ)
+    (i : Fin n) :
+    det n A = ∑ k : Fin n, (-1 : ℤ) ^ ((i : ℕ) + (k : ℕ)) * A i k * det (n - 1) (minor A i k) := by
+  cases n with
+  | zero => exact i.elim0
+  | succ m =>
+    show detRec (m + 1) A = _
+    rw [det_eq_mathlib, Matrix.det_succ_row A i]
+    refine Finset.sum_congr rfl fun k _ => ?_
+    have h : (A.submatrix i.succAbove k.succAbove).det = det (m + 1 - 1) (minor A i k) := by
+      show _ = detRec m (minor A i k)
+      rw [det_eq_mathlib]
+      rfl
+    rw [h]
+
+/-- Row expansion of a matrix whose row `i` has been replaced. -/
+private lemma det_updateRow_eq_sum (n : ℕ) (A : Matrix (Fin n) (Fin n) ℤ) (v : Fin n → ℤ)
+    (i : Fin n) :
+    det n (A.updateRow i v) = ∑ k : Fin n, (-1 : ℤ) ^ ((i : ℕ) + (k : ℕ)) * v k *
+      det (n - 1) (minor (A.updateRow i v) i k) := by
+  cases n with
+  | zero => exact i.elim0
+  | succ m =>
+    show detRec (m + 1) _ = _
+    rw [det_eq_mathlib, Matrix.det_succ_row _ i]
+    refine Finset.sum_congr rfl fun k _ => ?_
+    rw [Matrix.updateRow_self]
+    have h : ((A.updateRow i v).submatrix i.succAbove k.succAbove).det
+        = det (m + 1 - 1) (minor (A.updateRow i v) i k) := by
+      show _ = detRec m _
+      rw [det_eq_mathlib]
+      rfl
+    rw [h]
+
+/-- Replacing row `i` by the `i`-th row and then column `i` by the negative of the
+`i`-th row recovers an antisymmetric matrix. -/
+private lemma updateRow_updateCol_eq (n : ℕ) (A : Matrix (Fin n) (Fin n) ℤ)
+    (hA : IsAntisymmetric n A) (i : Fin n) :
+    (A.updateRow i (fun k => A i k)).updateCol i (fun k => -A i k) = A := by
+  ext a b
+  simp only [Matrix.updateCol_apply, Matrix.updateRow_apply]
+  by_cases hb : b = i
+  · rw [if_pos hb, hb]
+    have h := hA.2 a i
+    linarith
+  · rw [if_neg hb]
+    by_cases ha : a = i
+    · subst ha
+      simp
+    · rw [if_neg ha]
+
+end Det
