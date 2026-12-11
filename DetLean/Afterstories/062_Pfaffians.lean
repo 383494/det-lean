@@ -6022,3 +6022,20 @@ lemma fin_two_cases (x : Fin (n + 2)) :
     · refine Or.inr (Or.inr ⟨⟨(x : ℕ) - 2, by omega⟩, Fin.ext (by simp; omega)⟩)
 
 end PfCanon2
+
+namespace Det
+namespace PfCanon2
+
+variable {n : ℕ}
+
+/-- The entries of `E n p q s` away from column `q`. -/
+lemma E_apply_of_ne (p q : Fin n) (s : ℤ) (i j : Fin n) (hj : j ≠ q) :
+    E n p q s i j = if i = j then 1 else 0 := by
+  simp [E, hj]
+
+/-- The entries of `E n p q s` in column `q`. -/
+lemma E_apply_col (p q : Fin n) (s : ℤ) (i : Fin n) :
+    E n p q s i q = if i = p then s else if i = q then 1 else 0 := by
+  simp [E]
+
+end PfCanon2
