@@ -7380,3 +7380,42 @@ lemma E_op_eq_update (A : Matrix (Fin n) (Fin n) ℤ) (p q : Fin n) (hpq : p ≠
     simp [hi, hj]
 
 end PfCanon3
+
+namespace Det
+namespace PfCanon3
+
+variable {n : ℕ}
+
+/-- The operation `E q p s * (A * E p q s)` leaves entries with both indices
+outside `{p, q}` unchanged. -/
+lemma E_op_off (A : Matrix (Fin n) (Fin n) ℤ) (p q : Fin n) (hpq : p ≠ q) (s : ℤ)
+    (i j : Fin n) (hiq : i ≠ q) (hjq : j ≠ q) :
+    (E n q p s * (A * E n p q s)) i j = A i j := by
+  have h1 := E_mul_row n A p q hpq s
+  have h2 := mul_E_column n (E n q p s * A) p q hpq s
+  have hA' : E n q p s * A * E n p q s = E n q p s * (A * E n p q s) := Matrix.mul_assoc _ _ _
+  rw [← hA', h2, h1]
+  simp [hiq, hjq]
+
+/-- The `(p,p)` entry of the operation is `0` for antisymmetric `A`. -/
+lemma E_op_pp (A : Matrix (Fin n) (Fin n) ℤ) (hA : IsAntisymmetric n A) (p q : Fin n)
+    (hpq : p ≠ q) (s : ℤ) :
+    (E n q p s * (A * E n p q s)) p p = 0 := by
+  have h1 := E_mul_row n A p q hpq s
+  have h2 := mul_E_column n (E n q p s * A) p q hpq s
+  have hA' : E n q p s * A * E n p q s = E n q p s * (A * E n p q s) := Matrix.mul_assoc _ _ _
+  rw [← hA', h2, h1]
+  simp [hpq, hpq.symm, hA.1 p]
+
+/-- The `(q,q)` entry of the operation. -/
+lemma E_op_qq (A : Matrix (Fin n) (Fin n) ℤ) (p q : Fin n) (hpq : p ≠ q) (s : ℤ) :
+    (E n q p s * (A * E n p q s)) q q =
+      A q q + s * A p q + (s * A q p + s * (s * A p p)) := by
+  have h1 := E_mul_row n A p q hpq s
+  have h2 := mul_E_column n (E n q p s * A) p q hpq s
+  have hA' : E n q p s * A * E n p q s = E n q p s * (A * E n p q s) := Matrix.mul_assoc _ _ _
+  rw [← hA', h2, h1]
+  simp
+  ring
+
+end PfCanon3
