@@ -962,26 +962,69 @@ theorem binet_cauchy_minors_square (n k : ℕ) (hk : k ≤ n) (A B : Matrix (Fin
           det k (submatrixSel k k A (J.1.orderEmbOfFin J.2) l) := by
   exact binet_minors_formula n n n k A B i l
 
-/-- 19. Theorem: the version for complementary minors,
-`det((BA)(i₁…iₖ|ℓ₁…ℓₖ)) = ∑_{j₁<⋯<jₖ} det(B(i₁…iₖ|j₁…jₖ)) det(A(j₁…jₖ|ℓ₁…ℓₖ))`. -/
+/-- The complement of a `k`-element set has `n - k` elements. -/
+theorem comp_card {n k : ℕ} (_hk : k ≤ n) {is : Finset (Fin n)} (hi : is.card = k) :
+    (isᶜ).card = n - k := by
+  rw [Finset.card_compl]
+  simp only [Fintype.card_fin]
+  omega
+
+/-- The complement of an `(n - k)`-element set has `k` elements. -/
+theorem card_of_compl {n k : ℕ} (_hk : k ≤ n) {is : Finset (Fin n)} (hi : is.card = n - k) :
+    (isᶜ).card = k := by
+  rw [Finset.card_compl]
+  simp only [Fintype.card_fin]
+  omega
+
+/-- The increasing enumeration of a set agrees with that of its double complement. -/
+private lemma orderEmbOfFin_compl_compl {n k : ℕ} (j : Finset (Fin n)) (h1 : (jᶜᶜ).card = k)
+    (h2 : j.card = k) :
+    (jᶜᶜ).orderEmbOfFin h1 = j.orderEmbOfFin h2 := by
+  congr 2
+  exact compl_compl j
+
 theorem binet_cauchy_complementary_minors (n k : ℕ) (hk : k ≤ n)
     (A B : Matrix (Fin n) (Fin n) ℤ) (i l : Finset (Fin n)) (hi : i.card = k)
     (hl : l.card = k) :
-    det k ((B * A).submatrix (i.orderEmbOfFin hi) (l.orderEmbOfFin hl))
+    det (n - k) ((B * A).submatrix (iᶜ.orderEmbOfFin (comp_card hk hi))
+        (lᶜ.orderEmbOfFin (comp_card hk hl)))
       = ∑ J : {J : Finset (Fin n) // J.card = k},
-        det k (B.submatrix (i.orderEmbOfFin hi) (J.1.orderEmbOfFin J.2)) *
-          det k (A.submatrix (J.1.orderEmbOfFin J.2) (l.orderEmbOfFin hl)) := by
-  have h := square_formula (B.submatrix (i.orderEmbOfFin hi) id)
-    (A.submatrix id (l.orderEmbOfFin hl))
-  have hL : (B * A).submatrix (i.orderEmbOfFin hi) (l.orderEmbOfFin hl)
-      = (B.submatrix (i.orderEmbOfFin hi) id) * (A.submatrix id (l.orderEmbOfFin hl)) := rfl
-  rw [hL, h]
-  refine Finset.sum_congr rfl (fun J _ => ?_)
-  have e1 : A.submatrix (J.1.orderEmbOfFin J.2) (l.orderEmbOfFin hl)
-      = (A.submatrix id (l.orderEmbOfFin hl)).submatrix (J.1.orderEmbOfFin J.2) id := rfl
-  have e2 : B.submatrix (i.orderEmbOfFin hi) (J.1.orderEmbOfFin J.2)
-      = (B.submatrix (i.orderEmbOfFin hi) id).submatrix id (J.1.orderEmbOfFin J.2) := rfl
-  rw [e1, e2, mul_comm]
+        det (n - k) (B.submatrix (iᶜ.orderEmbOfFin (comp_card hk hi))
+          (J.1ᶜ.orderEmbOfFin (comp_card hk J.2))) *
+        det (n - k) (A.submatrix (J.1ᶜ.orderEmbOfFin (comp_card hk J.2))
+          (lᶜ.orderEmbOfFin (comp_card hk hl))) := by
+  have h := binet_cauchy_minors_square n (n - k) (Nat.sub_le n k) A B
+    (iᶜ.orderEmbOfFin (comp_card hk hi)) (lᶜ.orderEmbOfFin (comp_card hk hl))
+    (iᶜ.orderEmbOfFin (comp_card hk hi)).injective
+    (lᶜ.orderEmbOfFin (comp_card hk hl)).injective
+  have hL : submatrixSel (n - k) (n - k) (B * A) (iᶜ.orderEmbOfFin (comp_card hk hi))
+        (lᶜ.orderEmbOfFin (comp_card hk hl))
+      = (B * A).submatrix (iᶜ.orderEmbOfFin (comp_card hk hi))
+        (lᶜ.orderEmbOfFin (comp_card hk hl)) := rfl
+  rw [← hL, h]
+  let e : {K : Finset (Fin n) // K.card = n - k} ≃ {J : Finset (Fin n) // J.card = k} :=
+    { toFun := fun K => ⟨K.1ᶜ, card_of_compl hk K.2⟩
+      invFun := fun J => ⟨J.1ᶜ, comp_card hk J.2⟩
+      left_inv := fun K => by
+        apply Subtype.ext
+        exact compl_compl K.1
+      right_inv := fun J => by
+        apply Subtype.ext
+        exact compl_compl J.1 }
+  refine Fintype.sum_equiv e _ _ (fun K => ?_)
+  show det (n - k) (submatrixSel (n - k) (n - k) B (iᶜ.orderEmbOfFin (comp_card hk hi))
+          (K.1.orderEmbOfFin K.2)) *
+      det (n - k) (submatrixSel (n - k) (n - k) A (K.1.orderEmbOfFin K.2)
+          (lᶜ.orderEmbOfFin (comp_card hk hl)))
+    = det (n - k) (B.submatrix (iᶜ.orderEmbOfFin (comp_card hk hi))
+          (((e K).1)ᶜ.orderEmbOfFin (comp_card hk (e K).2))) *
+      det (n - k) (A.submatrix (((e K).1)ᶜ.orderEmbOfFin (comp_card hk (e K).2))
+          (lᶜ.orderEmbOfFin (comp_card hk hl)))
+  have hK : ((e K).1)ᶜ.orderEmbOfFin (comp_card hk (e K).2) = K.1.orderEmbOfFin K.2 := by
+    apply orderEmbOfFin_compl_compl
+  rw [hK]
+  rfl
+
 
 /-- 20. Example: induction proof of `P(n) : det(BA) = det(B) det(A)` for all
 `n × n` matrices, using the expansion and the minor identity (`n = 2` here). -/
