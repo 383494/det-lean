@@ -6343,3 +6343,24 @@ lemma canonicalEntry_split (b : ℕ → ℤ) (i j : Fin (n + 2)) :
         omega
 
 end PfCanon2
+
+namespace Det
+namespace PfCanon2
+
+variable {n : ℕ}
+
+/-- Reindexing the entries of a matrix along `finSumFinEquiv`: the block form of
+`Matrix.fromBlocks A₁₁ A₁₂ A₂₁ A₂₂` reindexed is described by the sum split. -/
+lemma reindex_fromBlocks_apply (A₁₁ : Matrix (Fin 1) (Fin 1) ℤ) (A₁₂ : Matrix (Fin 1) (Fin n) ℤ)
+    (A₂₁ : Matrix (Fin n) (Fin 1) ℤ) (A₂₂ : Matrix (Fin n) (Fin n) ℤ)
+    (i j : Fin (1 + n)) :
+    (Matrix.reindex finSumFinEquiv finSumFinEquiv (Matrix.fromBlocks A₁₁ A₁₂ A₂₁ A₂₂)) i j =
+      match finSumFinEquiv.symm i, finSumFinEquiv.symm j with
+      | Sum.inl a, Sum.inl c => A₁₁ a c
+      | Sum.inl a, Sum.inr c => A₁₂ a c
+      | Sum.inr a, Sum.inl c => A₂₁ a c
+      | Sum.inr a, Sum.inr c => A₂₂ a c := by
+  rw [Matrix.reindex_apply, Matrix.submatrix_apply]
+  rcases finSumFinEquiv.symm i with a | a <;> rcases finSumFinEquiv.symm j with c | c <;> rfl
+
+end PfCanon2
