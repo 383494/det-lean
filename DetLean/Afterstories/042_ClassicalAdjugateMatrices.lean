@@ -1858,6 +1858,11 @@ private lemma det_adjugate_submatrix_eq_zero_of_det_eq_zero {n k : ℕ} (A : Mat
   exact_mod_cast hcast
 
 
+private theorem det_adjugate_submatrix_of_det_eq_zero {n k : ℕ} (A : Matrix (Fin n) (Fin n) ℤ)
+    (hk : 2 ≤ k) (i j : Fin k → Fin n) (hA : A.det = 0) :
+    ((adjugate n A).submatrix i j).det = 0 :=
+  det_adjugate_submatrix_eq_zero_of_det_eq_zero A hA (by omega) i j
+
 private lemma exists_col_multiple_of_rank_le_one {n : ℕ} (hn : 0 < n)
     (M : Matrix (Fin n) (Fin n) ℚ) (h : M.rank ≤ 1) :
     ∃ s : Fin n, ∀ j : Fin n, ∃ m : ℚ, ∀ i : Fin n, M i j = m * M i s := by
