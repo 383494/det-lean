@@ -9324,3 +9324,53 @@ lemma orthogonal_top_eq_bot (B : LinearMap.BilinForm K V) (hnd : B.Nondegenerate
   exact hR y x hy
 
 end PfCanonInd
+
+namespace Det
+namespace PfCanonInd
+
+variable {K V : Type*} [Field K] [AddCommGroup V] [Module K V] [FiniteDimensional K V]
+
+/-- The radical of a bilinear form: vectors orthogonal to everything. -/
+def rad (B : LinearMap.BilinForm K V) : Submodule K V := B.orthogonal ⊤
+
+omit [FiniteDimensional K V] in
+/-- A vector in the radical pairs to zero with everything. -/
+lemma rad_apply_eq_zero (B : LinearMap.BilinForm K V) (hR : B.IsRefl) {x : V}
+    (hx : x ∈ rad B) (y : V) : B x y = 0 := by
+  have h := LinearMap.BilinForm.isOrtho_def.mp
+    ((LinearMap.BilinForm.mem_orthogonal_iff.mp hx) y Submodule.mem_top)
+  have h' : B y x = 0 := h
+  exact (hR y x) h'
+
+omit [FiniteDimensional K V] in
+/-- The restriction of a form to a complement of its radical is nondegenerate. -/
+lemma restrict_nondegenerate_of_isCompl (B : LinearMap.BilinForm K V)
+    (hR : B.IsRefl) (W : Submodule K V) (hW : IsCompl (rad B) W) :
+    (B.restrict W).Nondegenerate := by
+  intro z hz
+  have hz0 : ∀ w ∈ W, B (z : V) w = 0 := by
+    intro w hw
+    have h1 := hz ⟨w, hw⟩
+    rw [LinearMap.BilinForm.restrict_apply, LinearMap.domRestrict_apply] at h1
+    exact h1
+  have hztot : ∀ y, B y (z : V) = 0 := by
+    intro y
+    obtain ⟨r, hr, w, hw, h⟩ := Submodule.mem_sup.mp (hW.sup_eq_top ▸ Submodule.mem_top :
+      y ∈ (rad B) ⊔ W)
+    rw [← h, map_add, LinearMap.add_apply]
+    have hr0 : B r (z : V) = 0 := rad_apply_eq_zero B hR hr z
+    have hw0 : B w (z : V) = 0 := by
+      have hzw := hR z w
+      rw [hz0 w hw] at hzw
+      exact hzw rfl
+    rw [hr0, hw0, add_zero]
+  have hzrad : (z : V) ∈ rad B :=
+    LinearMap.BilinForm.mem_orthogonal_iff.mpr (fun y _ =>
+      LinearMap.BilinForm.isOrtho_def.mpr (by
+        exact hztot y))
+  have hz0' : (z : V) = 0 := by
+    have h := hW.disjoint.le_bot ⟨hzrad, z.2⟩
+    exact h
+  exact Subtype.ext hz0'
+
+end PfCanonInd
