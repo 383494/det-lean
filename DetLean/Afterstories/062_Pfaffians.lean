@@ -6170,3 +6170,27 @@ lemma mul_E_apply_ne (A : Matrix (Fin n) (Fin n) ℤ) (p q : Fin n) (hpq : p ≠
   simp [hj]
 
 end PfCanon2
+
+namespace Det
+namespace PfCanon2
+
+variable {n : ℕ}
+
+/-- Left multiplication by `E q p s` adds `s` times row `p` to row `q` and fixes the
+other rows. -/
+lemma E_mul_apply (A : Matrix (Fin n) (Fin n) ℤ) (p q : Fin n) (hpq : p ≠ q) (s : ℤ)
+    (i j : Fin n) (hi : i ≠ q) :
+    (E n q p s * A) i j = A i j := by
+  have h := E_mul_row n A p q hpq s
+  rw [h]
+  simp [hi]
+
+/-- Left multiplication by `E q p s` adds `s` times row `p` to row `q`. -/
+lemma E_mul_apply_q (A : Matrix (Fin n) (Fin n) ℤ) (p q : Fin n) (hpq : p ≠ q) (s : ℤ)
+    (j : Fin n) :
+    (E n q p s * A) q j = A q j + s * A p j := by
+  have h := E_mul_row n A p q hpq s
+  rw [h]
+  simp
+
+end PfCanon2
