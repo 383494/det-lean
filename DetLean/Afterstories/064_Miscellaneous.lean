@@ -2123,12 +2123,240 @@ private theorem det_Qmat_eq_powSum (n ℓ : ℕ) (x : Fin n → ℤ) (hℓ : 1 �
     powSum n x ℓ = det ℓ (Qmat n ℓ x) := by
   exact (det_Qmat_eq_powSum_aux n ℓ x hℓ).symm.trans (det_eq_mathlib ℓ (Qmat n ℓ x)).symm
 
+open Matrix
+
+/-- The lower triangular Toeplitz matrix whose `k`-th subdiagonal is `(-1)^k e_k`. -/
+noncomputable def Emat (n ℓ : ℕ) (x : Fin n → ℤ) : Matrix (Fin ℓ) (Fin ℓ) ℤ :=
+  fun i j => if (j : ℕ) ≤ (i : ℕ) then
+    (-1) ^ ((i : ℕ) - (j : ℕ)) * elemSymm n x ((i : ℕ) - (j : ℕ)) else 0
+
+private lemma det_Emat (n ℓ : ℕ) (x : Fin n → ℤ) : (Emat n ℓ x).det = 1 := by
+  have htri : (Emat n ℓ x).BlockTriangular OrderDual.toDual := by
+    intro i j hij
+    have hlt : (i : ℕ) < (j : ℕ) := hij
+    simp only [Emat]
+    rw [if_neg (not_le.mpr hlt)]
+  rw [Matrix.det_of_lowerTriangular _ htri]
+  apply Finset.prod_eq_one
+  intro i _
+  simp [Emat, elemSymm_zero]
+
+private lemma Emat_zero (n ℓ : ℕ) (x : Fin n → ℤ) (k : Fin ℓ) :
+    Emat n ℓ x k ⟨0, by have := k.isLt; omega⟩ = (-1) ^ (k : ℕ) * elemSymm n x (k : ℕ) := by
+  simp [Emat]
+
+private lemma Emat_self (n ℓ : ℕ) (x : Fin n → ℤ) (k : Fin ℓ) : Emat n ℓ x k k = 1 := by
+  simp [Emat, elemSymm_zero]
+
+private lemma Pmat_apply_succ (n ℓ : ℕ) (x : Fin n → ℤ) (i : Fin ℓ) (k : ℕ) (hk : k < ℓ)
+    (hki : k = (i : ℕ) + 1) : Pmat n ℓ x i ⟨k, hk⟩ = ((i : ℕ) + 1 : ℤ) := by
+  simp [Pmat, hki]
+
+private lemma Pmat_apply_le (n ℓ : ℕ) (x : Fin n → ℤ) (i : Fin ℓ) (k : ℕ) (hk : k < ℓ)
+    (hki : k ≤ (i : ℕ)) : Pmat n ℓ x i ⟨k, hk⟩ = powSum n x ((i : ℕ) + 1 - k) := by
+  have hne : ¬ (k = (i : ℕ) + 1) := by omega
+  simp [Pmat, hne, hki]
+
+private lemma Pmat_apply_zero (n ℓ : ℕ) (x : Fin n → ℤ) (i : Fin ℓ) (k : ℕ) (hk : k < ℓ)
+    (hk1 : ¬ (k ≤ (i : ℕ))) (hk2 : ¬ (k = (i : ℕ) + 1)) :
+    Pmat n ℓ x i ⟨k, hk⟩ = 0 := by
+  simp [Pmat, hk1, hk2]
+
+-- Newton in the form needed
+private lemma newton_range (n : ℕ) (x : Fin n → ℤ) (r : ℕ) :
+    (∑ k ∈ Finset.range r, powSum n x (r - k) * ((-1) ^ k * elemSymm n x k))
+      = -((-1) ^ r * (r : ℤ) * elemSymm n x r) := by
+  have h := newton_formula n x r
+  have hsum : (∑ k ∈ Finset.range r, powSum n x (r - k) * ((-1) ^ k * elemSymm n x k))
+      = ∑ k ∈ Finset.range r, (-1) ^ k * elemSymm n x k * powSum n x (r - k) := by
+    apply Finset.sum_congr rfl
+    intro k _
+    ring
+  rw [hsum]
+  linarith
+
+-- The main entry computation in column 0
+private lemma mul_Emat_zero_eq (n ℓ : ℕ) (x : Fin n → ℤ) (i : Fin ℓ) :
+    (Pmat n ℓ x * Emat n ℓ x) i ⟨0, by have := i.isLt; omega⟩ =
+      (∑ k ∈ Finset.range ((i : ℕ) + 1),
+        powSum n x ((i : ℕ) + 1 - k) * ((-1) ^ k * elemSymm n x k))
+      + (if (i : ℕ) + 1 < ℓ then
+          ((i : ℕ) + 1 : ℤ) * ((-1) ^ ((i : ℕ) + 1) * elemSymm n x ((i : ℕ) + 1)) else 0) := by
+  classical
+  rw [Matrix.mul_apply, Finset.sum_fin_eq_sum_range]
+  by_cases hi : (i : ℕ) + 1 < ℓ
+  · rw [if_pos hi]
+    have hzero : ∀ k ∈ Finset.range ℓ, k ∉ Finset.range ((i : ℕ) + 1 + 1) →
+        (if h : k < ℓ then Pmat n ℓ x i ⟨k, h⟩ *
+          Emat n ℓ x ⟨k, h⟩ ⟨0, by have := i.isLt; omega⟩ else 0) = 0 := by
+      intro k hk hk'
+      rw [Finset.mem_range] at hk hk'
+      push_neg at hk'
+      rw [dif_pos hk, Pmat_apply_zero n ℓ x i k hk (by omega) (by omega), zero_mul]
+    rw [← Finset.sum_subset (Finset.range_subset.mpr (by omega)) hzero]
+    rw [Finset.sum_range_succ]
+    congr 1
+    · apply Finset.sum_congr rfl
+      intro k hk
+      rw [Finset.mem_range] at hk
+      rw [dif_pos (by omega), Pmat_apply_le n ℓ x i k (by omega) (by omega), Emat_zero]
+    · rw [dif_pos (by omega), Pmat_apply_succ n ℓ x i ((i : ℕ) + 1) (by omega) rfl, Emat_zero]
+  · rw [if_neg hi]
+    have hℓ : (i : ℕ) + 1 = ℓ := by
+      have := i.isLt
+      omega
+    rw [add_zero, show (i : ℕ) + 1 = ℓ from hℓ]
+    apply Finset.sum_congr rfl
+    intro k hk
+    rw [Finset.mem_range] at hk
+    have hk' : k ≤ (i : ℕ) := by omega
+    rw [dif_pos hk, Pmat_apply_le n ℓ x i k hk hk', Emat_zero,
+      show (i : ℕ) + 1 - k = ℓ - k from by omega]
+
+private lemma mul_Emat_zero_lt (n ℓ : ℕ) (x : Fin n → ℤ) (i : Fin ℓ)
+    (hi : (i : ℕ) + 1 < ℓ) :
+    (Pmat n ℓ x * Emat n ℓ x) i ⟨0, by have := i.isLt; omega⟩ = 0 := by
+  rw [mul_Emat_zero_eq, if_pos hi, newton_range]
+  push_cast
+  ring
+
+private lemma mul_Emat_zero_last (n : ℕ) (x : Fin n → ℤ) (m : ℕ) :
+    (Pmat n (m + 1) x * Emat n (m + 1) x) ⟨m, by omega⟩ ⟨0, by omega⟩ =
+      -((-1) ^ (m + 1) * ((m + 1) : ℤ) * elemSymm n x (m + 1)) := by
+  have key := mul_Emat_zero_eq n (m + 1) x ⟨m, by omega⟩
+  have hi : ¬ ((⟨m, by omega⟩ : Fin (m + 1)) : ℕ) + 1 < m + 1 := by simp
+  rw [if_neg hi, add_zero] at key
+  rw [key]
+  have := newton_range n x (m + 1)
+  simpa using this
+
+private lemma mul_Emat_super (n ℓ : ℕ) (x : Fin n → ℤ) (i : Fin ℓ) (h : (i : ℕ) + 1 < ℓ) :
+    (Pmat n ℓ x * Emat n ℓ x) i ⟨(i : ℕ) + 1, h⟩ = ((i : ℕ) + 1 : ℤ) := by
+  rw [Matrix.mul_apply]
+  rw [Finset.sum_eq_single ⟨(i : ℕ) + 1, h⟩]
+  · rw [Pmat_apply_succ n ℓ x i ((i : ℕ) + 1) h rfl, Emat_self]
+    ring
+  · intro k _ hk
+    by_cases hk1 : (k : ℕ) ≤ (i : ℕ)
+    · rw [show Emat n ℓ x k ⟨(i : ℕ) + 1, h⟩ = 0 from by
+        simp only [Emat]
+        rw [if_neg (by omega : ¬ ((i : ℕ) + 1) ≤ (k : ℕ))]]
+      ring
+    · push_neg at hk1
+      have hk2 : ¬ ((k : ℕ) = (i : ℕ) + 1) := by
+        intro h'
+        exact hk (Fin.ext h')
+      rw [Pmat_apply_zero n ℓ x i k k.isLt (by omega) hk2, zero_mul]
+  · intro h'
+    exact absurd (Finset.mem_univ _) h'
+
+private lemma mul_Emat_upper_zero (n ℓ : ℕ) (x : Fin n → ℤ) (i j : Fin ℓ)
+    (hij : (i : ℕ) + 1 < (j : ℕ)) : (Pmat n ℓ x * Emat n ℓ x) i j = 0 := by
+  rw [Matrix.mul_apply]
+  apply Finset.sum_eq_zero
+  intro k _
+  by_cases hk : (k : ℕ) < (j : ℕ)
+  · rw [show Emat n ℓ x k j = 0 from by
+      simp only [Emat]
+      rw [if_neg (by omega : ¬ (j : ℕ) ≤ (k : ℕ))]]
+    ring
+  · push_neg at hk
+    rw [Pmat_apply_zero n ℓ x i k k.isLt (by omega) (by omega), zero_mul]
+
+private lemma prod_fin_succ_eq_factorial (m : ℕ) :
+    (∏ a : Fin m, ((a : ℕ) + 1 : ℤ)) = (m.factorial : ℤ) := by
+  have h := Fin.prod_univ_eq_prod_range (fun i => ((i : ℕ) + 1 : ℤ)) m
+  rw [h]
+  rw [show (∏ i ∈ Finset.range m, ((i : ℕ) + 1 : ℤ)) = (∏ i ∈ Finset.range m, ((i + 1 : ℕ) : ℤ)) from rfl]
+  rw [← Nat.cast_prod, Finset.prod_range_add_one_eq_factorial, Nat.cast_factorial]
+
+private lemma factorial_succ_cast (m : ℕ) :
+    ((m + 1).factorial : ℤ) = ((m + 1 : ℕ) : ℤ) * (m.factorial : ℤ) := by
+  rw [Nat.factorial_succ]
+  push_cast
+  ring
+
+private theorem det_Pmat_eq_mul_elemSymm (n ℓ : ℕ) (x : Fin n → ℤ) :
+    (Pmat n ℓ x).det = (Nat.factorial ℓ : ℤ) * elemSymm n x ℓ := by
+  rcases ℓ with _ | m
+  · rw [Matrix.det_fin_zero]
+    simp [elemSymm_zero]
+  · set A := Pmat n (m + 1) x * Emat n (m + 1) x
+    have hdet : (Pmat n (m + 1) x).det = A.det := by
+      rw [show A = Pmat n (m + 1) x * Emat n (m + 1) x from rfl, Matrix.det_mul,
+        det_Emat, mul_one]
+    rw [hdet, Matrix.det_succ_column_zero]
+    have hsingle : (∑ i : Fin (m + 1), (-1) ^ (i : ℕ) * A i ⟨0, by omega⟩ *
+        (A.submatrix i.succAbove Fin.succ).det) =
+        (-1) ^ m * A ⟨m, by omega⟩ ⟨0, by omega⟩ *
+          (A.submatrix (Fin.last m).succAbove Fin.succ).det := by
+      rw [Finset.sum_eq_single (Fin.last m)]
+      · rw [show (⟨m, by omega⟩ : Fin (m + 1)) = Fin.last m from rfl]
+        simp only [Fin.val_last]
+      · intro i _ hi
+        have hval : (i : ℕ) < m := by
+          have h1 := i.isLt
+          have h2 : (i : ℕ) ≠ m := by
+            intro h'
+            exact hi (Fin.ext h')
+          omega
+        have hzero : A i ⟨0, by omega⟩ = 0 := by
+          rw [show A i ⟨0, by omega⟩ = (Pmat n (m + 1) x * Emat n (m + 1) x) i
+            ⟨0, by omega⟩ from rfl]
+          exact mul_Emat_zero_lt n (m + 1) x i (by omega)
+        rw [hzero]
+        ring
+      · intro h'
+        exact absurd (Finset.mem_univ _) h'
+    rw [show (∑ i : Fin (m + 1), (-1) ^ (i : ℕ) * A i 0 *
+        (A.submatrix i.succAbove Fin.succ).det) =
+        ∑ i : Fin (m + 1), (-1) ^ (i : ℕ) * A i ⟨0, by omega⟩ *
+          (A.submatrix i.succAbove Fin.succ).det from rfl]
+    rw [hsingle]
+    have hlast : A ⟨m, by omega⟩ ⟨0, by omega⟩ =
+        -((-1) ^ (m + 1) * ((m + 1) : ℤ) * elemSymm n x (m + 1)) := by
+      rw [show A = Pmat n (m + 1) x * Emat n (m + 1) x from rfl]
+      exact mul_Emat_zero_last n x m
+    have hminor : (A.submatrix (Fin.last m).succAbove Fin.succ).det = (m.factorial : ℤ) := by
+      rw [show (Fin.last m).succAbove = (Fin.castSucc : Fin m → Fin (m + 1)) from
+        Fin.succAbove_last]
+      have htri : (A.submatrix Fin.castSucc Fin.succ).BlockTriangular OrderDual.toDual := by
+        intro a b hab
+        have hab' : (a : ℕ) < (b : ℕ) := hab
+        have h := mul_Emat_upper_zero n (m + 1) x (Fin.castSucc a) (Fin.succ b) (by
+          show (Fin.castSucc a : ℕ) + 1 < (Fin.succ b : ℕ)
+          simp only [Fin.coe_castSucc, Fin.val_succ]
+          omega)
+        exact h
+      rw [Matrix.det_of_lowerTriangular _ htri]
+      apply Eq.trans _ (prod_fin_succ_eq_factorial m)
+      apply Finset.prod_congr rfl
+      intro a _
+      have h := mul_Emat_super n (m + 1) x a (by
+        exact Nat.succ_lt_succ (by simpa using a.isLt))
+      simpa using h
+    rw [hlast, hminor]
+    have h2 : (-1 : ℤ) ^ (m * 2) = 1 := by
+      rw [mul_comm, pow_mul]
+      norm_num
+    rw [show (-1 : ℤ) ^ (m + 1) = (-1) ^ m * (-1) from by rw [pow_succ]]
+    ring_nf
+    rw [h2]
+    rw [show ((1 + m).factorial : ℤ) = ((m + 1).factorial : ℤ) from by
+      rw [show 1 + m = m + 1 from by omega]]
+    rw [show (((m + 1).factorial : ℤ)) = ((m : ℤ) + 1) * (m.factorial : ℤ) from by
+      rw [factorial_succ_cast]
+      push_cast
+      ring]
+    ring
+
 /-- 27. Theorem: `det (P_ℓ) = ℓ! c_ℓ` and `det (Q_ℓ) = s_ℓ`. -/
 theorem det_Pmat_Qmat (n ℓ : ℕ) (x : Fin n → ℤ) (hn : 1 ≤ n) (hℓ : 1 ≤ ℓ) :
     det ℓ (Pmat n ℓ x) = (Nat.factorial ℓ : ℤ) * elemSymm n x ℓ ∧
       powSum n x ℓ = det ℓ (Qmat n ℓ x) := by
   constructor
-  · sorry
+  · rw [show det ℓ (Pmat n ℓ x) = (Pmat n ℓ x).det from det_eq_mathlib ℓ _]
+    exact det_Pmat_eq_mul_elemSymm n ℓ x
   · exact det_Qmat_eq_powSum n ℓ x hℓ
 
 end Det
