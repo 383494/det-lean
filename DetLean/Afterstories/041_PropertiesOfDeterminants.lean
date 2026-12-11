@@ -189,7 +189,7 @@ private lemma exists_minor_of_rank_ge {m n r : ℕ} (A : Matrix (Fin m) (Fin n) 
 
 /-- General form of (2): if all `(r+1) × (r+1)` minors vanish and there is a nonzero
 `r × r` minor, then every row of `A` is a linear combination of the `r` selected rows. -/
-private lemma row_mem_span_of_forall_minor_eq_zero {m n r : ℕ} (A : Matrix (Fin m) (Fin n) ℚ)
+lemma row_mem_span_of_forall_minor_eq_zero {m n r : ℕ} (A : Matrix (Fin m) (Fin n) ℚ)
     (hminor : ∀ (rows' : Fin (r + 1) → Fin m) (cols' : Fin (r + 1) → Fin n),
       Function.Injective rows' → Function.Injective cols' → (A.submatrix rows' cols').det = 0)
     (rows : Fin r → Fin m) (cols : Fin r → Fin n)
