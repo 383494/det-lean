@@ -6091,3 +6091,23 @@ lemma E_op_apply_col (A : Matrix (Fin n) (Fin n) ℤ) (p q : Fin n) (hpq : p ≠
   simp
 
 end PfCanon2
+
+namespace Det
+namespace PfCanon2
+
+variable {n : ℕ}
+
+/-- The `(q, j)` entry after the elementary operation `E q p s * (A * E p q s)`
+is `A q j + s * A p j`. -/
+lemma E_op_apply_row (A : Matrix (Fin n) (Fin n) ℤ) (p q : Fin n) (hpq : p ≠ q) (s : ℤ)
+    (j : Fin n) (hj : j ≠ q) :
+    (E n q p s * (A * E n p q s)) q j = A q j + s * A p j := by
+  have h1 : E n q p s * A = fun i j => if i = q then A q j + s * A p j else A i j :=
+    E_mul_row n A p q hpq s
+  have h2 := mul_E_column n (E n q p s * A) p q hpq s
+  have hA' : E n q p s * A * E n p q s = E n q p s * (A * E n p q s) := Matrix.mul_assoc _ _ _
+  rw [← hA', h2]
+  simp only [if_pos rfl, h1, hj]
+  simp
+
+end PfCanon2
