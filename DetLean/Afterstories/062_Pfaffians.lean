@@ -7396,7 +7396,7 @@ lemma pc_pair_inv {n : ℕ} (a b c d : Fin n) (h1 : a < c) (h2 : a < b) (h3 : c 
 
 /-- Per-arc-pair: the inversions contributed by an earlier arc `(a,b)` against a later
 arc `(c,d)` are `1` for a crossing and `2` for a nesting. -/
-lemma pc_pair_block (a b c d : Fin n) (h1 : a < c) (h2 : a < b) (h3 : c < d)
+lemma pc_pair_block {n : ℕ} (a b c d : Fin n) (h1 : a < c) (h2 : a < b) (h3 : c < d)
     (hne : d ≠ b) :
     (([c, d] : List (Fin n)).filter (fun x => x < a)).length +
       (([c, d] : List (Fin n)).filter (fun x => x < b)).length =
@@ -8582,3 +8582,29 @@ lemma finrank_le_half_of_le_orthogonal (B : LinearMap.BilinForm K V) (hB : B.Non
   omega
 
 end PfCanonInd
+
+namespace Det
+namespace Pfsign
+
+/-- The value of `Fin.predAbove` in terms of the natural-number values. -/
+lemma predAbove_val {N : ℕ} (p : Fin N) (i : Fin (N+1)) :
+    (Fin.predAbove p i : ℕ) = if (i : ℕ) ≤ (p : ℕ) then (i : ℕ) else (i : ℕ) - 1 := by
+  unfold Fin.predAbove
+  split_ifs with h1 h2
+  · rw [Fin.coe_pred]
+    rw [Fin.lt_def] at h1
+    simp only [Fin.coe_castSucc] at h1
+    omega
+  · rw [Fin.coe_pred]
+  · rw [Fin.coe_castPred]
+  · rw [Fin.coe_castPred]
+    rw [Fin.lt_def] at h1
+    simp only [Fin.coe_castSucc] at h1
+    omega
+
+/-- The index embedding used by `deleteIJ` avoids both deleted indices. -/
+lemma delEmbI_ne {n : ℕ} (i j : Fin (n+2)) (a : Fin (n+2-2)) :
+    Det.Pfsign.delEmbI i j a ≠ i := Fin.succAbove_ne _ _
+
+end Pfsign
+end Det
