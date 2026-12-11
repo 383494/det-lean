@@ -7445,6 +7445,66 @@ lemma pc_pair_block {n : ℕ} (a b c d : Fin n) (h1 : a < c) (h2 : a < b) (h3 : 
     · rw [if_neg hc, if_neg (by omega)]
       simp
 
+/-- Splitting a filter of a flattened arc list. -/
+lemma pcFilter_flatMap {α : Type} [LinearOrder α] (p : α) (l : List (α × α)) :
+    ((List.flatMap (fun q => [q.1, q.2]) l).filter (fun x => x < p)) =
+      List.flatMap (fun q => ([q.1, q.2] : List α).filter (fun x => x < p)) l := by
+  rw [List.filter_flatMap]
+
+/-- Two entries contribute their indicator sum to a filter count. -/
+lemma pcPairFilterLen {n : ℕ} (q : Fin n × Fin n) (a : Fin n) :
+    (([q.1, q.2] : List (Fin n)).filter (fun x => x < a)).length =
+      (if q.1 < a then 1 else 0) + (if q.2 < a then 1 else 0) := by
+  rw [List.filter_cons, List.filter_cons, List.filter_nil]
+  by_cases h1 : q.1 < a <;> by_cases h2 : q.2 < a <;> simp [h1, h2]
+
+/-- The filtered length of a flattened tail is the sum of the indicator blocks. -/
+lemma pcTailFilterLen {n : ℕ} (l : List (Fin n × Fin n)) (p : Fin n × Fin n) (a : Fin n) :
+    ((List.flatMap (fun q => [q.1, q.2]) (pcTail l p)).filter (fun x => x < a)).length =
+      ((pcTail l p).map (fun q =>
+        (if q.1 < a then 1 else 0) + (if q.2 < a then 1 else 0))).sum := by
+  rw [pcFilter_flatMap, List.length_flatMap]
+  apply congrArg List.sum
+  apply List.map_congr_left
+  intro q _
+  exact pcPairFilterLen q a
+
+/-- The tail sum of the flattened arc word, split per arc pair. -/
+lemma pcTailSum_eq_block {n : ℕ} (l : List (Fin n × Fin n)) (a : Fin n) :
+    (l.map (fun p => ((List.flatMap (fun q => [q.1, q.2]) (pcTail l p)).filter
+        (fun x => x < a)).length)).sum =
+      (l.map (fun p => ((pcTail l p).map (fun q =>
+        (([q.1, q.2] : List (Fin n)).filter (fun x => x < a)).length)).sum)).sum := by
+  congr 1
+  apply List.map_congr_left
+  intro p _
+  rw [pcFilter_flatMap, List.length_flatMap]
+
+
+/-- A list of pairs, summed entrywise against an indicator, as a double sum. -/
+lemma pcSum_map_pair {n : ℕ} (l : List (Fin n × Fin n)) (f g : Fin n → ℕ) :
+    (l.map (fun q => f q.1 + g q.2)).sum = (l.map (fun q => f q.1)).sum +
+      (l.map (fun q => g q.2)).sum := by
+  induction l with
+  | nil => simp
+  | cons q t ih =>
+    rw [List.map_cons, List.sum_cons, List.map_cons, List.sum_cons, List.map_cons,
+      List.sum_cons, ih]
+    omega
+
+/-- The indicator sum over a tail is the number of tail arcs below `a` in the first
+coordinate plus the number below `a` in the second. -/
+lemma pcTailBlock {n : ℕ} (l : List (Fin n × Fin n)) (p : Fin n × Fin n) (a : Fin n) :
+    ((pcTail l p).map (fun q =>
+        (if q.1 < a then 1 else 0) + (if q.2 < a then 1 else 0))).sum =
+      ((pcTail l p).filter (fun q => q.1 < a)).length +
+        ((pcTail l p).filter (fun q => q.2 < a)).length := by
+  induction pcTail l p with
+  | nil => simp
+  | cons q t ih =>
+    rw [List.map_cons, List.sum_cons, List.filter_cons, List.filter_cons, ih]
+    by_cases h1 : q.1 < a <;> by_cases h2 : q.2 < a <;> simp [h1, h2] <;> omega
+
 
 end Det
 
