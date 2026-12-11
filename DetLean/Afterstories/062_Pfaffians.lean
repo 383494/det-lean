@@ -7231,6 +7231,101 @@ lemma pcListInv_append {α : Type} [LinearOrder α] (l₁ l₂ : List α) :
       List.length_append]
     omega
 
+
+/-- Inversions contributed by a single adjacent pair `[a, b]` against the tail. -/
+lemma pcListInv_pair_append {α : Type} [LinearOrder α] (a b : α) (t : List α) :
+    listInv ((a :: b :: []) ++ t) = (t.filter (fun x => x < a)).length +
+      (t.filter (fun x => x < b)).length + (if b < a then 1 else 0) + listInv t := by
+  rw [pcListInv_append]
+  simp only [listInv_cons, listInv, List.filter_cons, List.filter_nil, List.length_nil,
+    Nat.add_zero]
+  rw [pcCrossInv_cons, pcCrossInv_cons]
+  simp only [pcCrossInv_nil_left, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil,
+    Nat.add_zero]
+  have h : ([b].filter (fun x => x < a)).length = if b < a then 1 else 0 := by
+    rw [List.filter_cons, List.filter_nil]
+    by_cases hb : b < a <;> simp [hb]
+  simp only [List.filter_cons, List.filter_nil, List.length_nil, Nat.add_zero] at *
+  rw [h]
+  omega
+
+/-- Splitting the flattened arc word at an adjacent pair. -/
+lemma pcFlatMap_cons {α : Type} (p : α × α) (l : List (α × α)) :
+    List.flatMap (fun p => [p.1, p.2]) (p :: l) =
+      (p.1 :: p.2 :: []) ++ List.flatMap (fun p => [p.1, p.2]) l := rfl
+
+/-- The sub-word of the arcs strictly after `p` in a list. -/
+def pcTail {α : Type} [DecidableEq α] : List (α × α) → α × α → List (α × α)
+  | [], _ => []
+  | q :: l, p => if q = p then l else pcTail l p
+
+lemma pcTail_cons_self {α : Type} [DecidableEq α] (p : α × α) (l : List (α × α)) :
+    pcTail (p :: l) p = l := by
+  simp [pcTail]
+
+lemma pcTail_cons_of_ne {α : Type} [DecidableEq α] (q p : α × α) (h : q ≠ p)
+    (l : List (α × α)) : pcTail (q :: l) p = pcTail l p := by
+  have h' : (q = p) = False := propext ⟨h, False.elim⟩
+  simp [pcTail, h']
+
+/-- Inversions of the flattened word of a list of adjacent pairs: the pairs
+themselves, plus, for each pair, the elements of the remaining word below each
+of its entries. -/
+lemma pcListInv_flatMap {α : Type} [LinearOrder α] [DecidableEq α] :
+    ∀ (l : List (α × α)), l.Nodup →
+      listInv (List.flatMap (fun p => [p.1, p.2]) l) =
+        (l.map (fun p => if p.2 < p.1 then 1 else 0)).sum +
+        (l.map (fun p =>
+          ((List.flatMap (fun q => [q.1, q.2]) (pcTail l p)).filter
+            (fun x => x < p.1)).length +
+          ((List.flatMap (fun q => [q.1, q.2]) (pcTail l p)).filter
+            (fun x => x < p.2)).length)).sum
+  | [], _ => rfl
+  | p :: l, hl => by
+    rw [pcFlatMap_cons, pcListInv_pair_append, pcListInv_flatMap l hl.tail]
+    rw [List.map_cons, List.sum_cons, List.map_cons, List.sum_cons]
+    have htail : ∀ q ∈ l, pcTail (p :: l) q = pcTail l q := fun q hq => by
+      have hqp : q ≠ p := fun h => by
+        rw [h] at hq
+        exact hl.notMem hq
+      show (if p = q then l else pcTail l q) = pcTail l q
+      rw [if_neg (fun h => hqp h.symm)]
+    rw [show (List.map (fun q => ((List.flatMap (fun q => [q.1, q.2]) (pcTail (p :: l) q)).filter
+            (fun x => x < q.1)).length +
+          ((List.flatMap (fun q => [q.1, q.2]) (pcTail (p :: l) q)).filter
+            (fun x => x < q.2)).length) l) = List.map (fun q => ((List.flatMap (fun q => [q.1, q.2]) (pcTail l q)).filter
+            (fun x => x < q.1)).length +
+          ((List.flatMap (fun q => [q.1, q.2]) (pcTail l q)).filter
+            (fun x => x < q.2)).length) l from by
+      apply List.map_congr_left
+      intro q hq
+      rw [htail q hq]]
+    rw [pcTail_cons_self]
+    omega
+
+/-- The crossing number of an arc list: pairs `p` before `q` with
+`p.1 < q.1 < p.2 < q.2`. -/
+def pcCrossList {n : ℕ} (l : List (Fin n × Fin n)) : ℕ :=
+  (l.map fun p => (pcTail l p).filter (fun q => p.1 < q.1 ∧ q.1 < p.2 ∧ p.2 < q.2) |>.length).sum
+
+lemma pcCrossList_nil {n : ℕ} : pcCrossList ([] : List (Fin n × Fin n)) = 0 := rfl
+
+lemma pcCrossList_cons {n : ℕ} (p : Fin n × Fin n) (l : List (Fin n × Fin n)) (hl : p ∉ l) :
+    pcCrossList (p :: l) =
+      (l.filter (fun q => p.1 < q.1 ∧ q.1 < p.2 ∧ p.2 < q.2)).length +
+      pcCrossList l := by
+  rw [pcCrossList, List.map_cons, List.sum_cons, pcTail_cons_self]
+  congr 1
+  rw [pcCrossList, List.map_congr_left]
+  intro q hq
+  rw [show pcTail (p :: l) q = pcTail l q from by
+    have hqp : q ≠ p := fun h => by
+      rw [h] at hq
+      exact hl hq
+    show (if p = q then l else pcTail l q) = pcTail l q
+    rw [if_neg (fun h => hqp h.symm)]]
+
+
 end Det
 
 namespace Det
