@@ -3846,4 +3846,119 @@ theorem pfaffian_blockDiagonalSum (n t : ℕ) (A : Matrix (Fin n) (Fin n) ℤ)
   rw [pfaffian_eq_pfPerm, pfaffian_eq_pfPerm, pfaffian_eq_pfPerm, pfPerm_blockDiagonal]
 
 
+/-! ## Row expansion of the pfaffian (row 0) -/
+
+namespace Pfsign
+
+
+
+/-- Row-`0` expansion of the pfaffian for order `n + 1` with `0 < n`. -/
+lemma pfaffian_expand_zero {n : ℕ} (hn : 0 < n) (A : Matrix (Fin (n + 1)) (Fin (n + 1)) ℤ) :
+    Det.pfaffian (n + 1) A = ∑ j : Fin (n + 1),
+      if h : (j : ℕ) = 0 then 0
+      else (-1 : ℤ) ^ ((j : ℕ) + 1) * A ⟨0, by omega⟩ j *
+        Det.pfaffian (n - 1) (Det.deleteIJ A ⟨0, by omega⟩ j
+          (fun h0 => h (congrArg Fin.val h0).symm)) := by
+  match n with
+  | 0 => exact absurd hn (Nat.lt_irrefl 0)
+  | 1 =>
+    show Det.pfaffian 2 A = ∑ j : Fin (1 + 1),
+      if h : (j : ℕ) = 0 then 0
+      else (-1 : ℤ) ^ ((j : ℕ) + 1) * A ⟨0, by omega⟩ j *
+        Det.pfaffian (1 - 1) (Det.deleteIJ A ⟨0, by omega⟩ j
+          (fun h0 => h (congrArg Fin.val h0).symm))
+    rw [Det.pfaffian.eq_3]
+    rw [Finset.sum_eq_single_of_mem (1 : Fin 2) (Finset.mem_univ _) (fun b _ hb => ?_)]
+    · rw [dif_neg (by norm_num : ((1 : Fin 2) : ℕ) ≠ 0)]
+      have hpf0 : Det.pfaffian (1 - 1) (Det.deleteIJ A ⟨0, by omega⟩ 1
+          (by norm_num)) = 1 := Det.pfaffian.eq_1 _
+      rw [hpf0, mul_one]
+      norm_num
+    · have hb0 : (b : ℕ) = 0 := by
+        have hlt := b.isLt
+        have hne : (b : ℕ) ≠ 1 := by
+          intro h
+          exact hb (Fin.ext (by rw [h]; rfl))
+        omega
+      rw [dif_pos hb0]
+  | k + 2 =>
+    exact Det.pfaffian.eq_def (k + 3) A
+
+
+
+
+
+
+/-- Row-`0` expansion for any `n ≥ 2`. -/
+theorem pfaffian_expand_row_zero {n : ℕ} (hn : 2 ≤ n) (A : Matrix (Fin n) (Fin n) ℤ) :
+    Det.pfaffian n A = ∑ j : Fin n,
+      if h : (j : ℕ) = 0 then 0
+      else (-1 : ℤ) ^ ((j : ℕ) + 1) * A ⟨0, by omega⟩ j *
+        Det.pfaffian (n - 2) (Det.deleteIJ A ⟨0, by omega⟩ j
+          (fun h0 => h (congrArg Fin.val h0).symm)) := by
+  obtain ⟨n', rfl⟩ : ∃ n', n = n' + 2 := ⟨n - 2, by omega⟩
+  exact pfaffian_expand_zero (n := n' + 1) (by omega) A
+
+
+
+
+
+
+/-- The `j = 0` term of row-`0` expansion vanishes. -/
+lemma row_expansion_term_zero {n : ℕ} (A : Matrix (Fin n) (Fin n) ℤ) (j : Fin n) (hj : (j : ℕ) = 0) :
+    (if h : (j : ℕ) = 0 then (0 : ℤ)
+      else (-1 : ℤ) ^ ((j : ℕ) + 1) * A ⟨0, by omega⟩ j *
+        Det.pfaffian (n - 2) (Det.deleteIJ A ⟨0, by omega⟩ j
+          (fun h0 => h (congrArg Fin.val h0).symm))) = 0 := by
+  rw [dif_pos hj]
+
+
+
+
+
+
+/-- Row-`0` expansion of `pf` with `(-1)^(j+1)`, for `n ≥ 2`. -/
+lemma pfaffian_row_zero_alt {n : ℕ} (hn : 2 ≤ n) (A : Matrix (Fin n) (Fin n) ℤ) :
+    Det.pfaffian n A = ∑ j : Fin n,
+      if h : (j : ℕ) = 0 then 0
+      else (-1 : ℤ) ^ ((j : ℕ) + 1) * A ⟨0, by omega⟩ j *
+        Det.pfaffian (n - 2) (Det.deleteIJ A ⟨0, by omega⟩ j
+          (fun h0 => h (congrArg Fin.val h0).symm)) :=
+  pfaffian_expand_row_zero hn A
+
+/-- Row-`0` expansion with a `-` sign: for `n ≥ 2` and antisymmetric `A`,
+`pf A = -∑ j ≠ 0, (-1)^j · A 0 j · pf A({0,j}|{0,j})`. -/
+lemma pfaffian_row_zero {n : ℕ} (hn : 2 ≤ n) (A : Matrix (Fin n) (Fin n) ℤ)
+    (hA : Det.IsAntisymmetric n A) :
+    Det.pfaffian n A = -∑ j : Fin n,
+      if h : (j : ℕ) = 0 then 0
+      else (-1 : ℤ) ^ (j : ℕ) * A ⟨0, by omega⟩ j *
+        Det.pfaffian (n - 2) (Det.deleteIJ A ⟨0, by omega⟩ j
+          (fun h0 => h (congrArg Fin.val h0).symm)) := by
+  rw [pfaffian_row_zero_alt hn A, ← Finset.sum_neg_distrib]
+  refine Finset.sum_congr rfl (fun j _ => ?_)
+  by_cases hj : (j : ℕ) = 0
+  · rw [dif_pos hj, dif_pos hj, neg_zero]
+  · rw [dif_neg hj, dif_neg hj]
+    have hneg : A ⟨0, by omega⟩ j = -A j ⟨0, by omega⟩ := by
+      have h := hA.2 j ⟨0, by omega⟩
+      have h0 : A j j = 0 := hA.1 j
+      have h1 : A ⟨0, by omega⟩ j + A j ⟨0, by omega⟩ = 0 := by omega
+      omega
+    rw [hneg, pow_succ]
+    ring
+
+
+
+
+
+
+
+
+
+
+
+
+end Pfsign
+
 end Det
