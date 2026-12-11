@@ -7207,6 +7207,30 @@ lemma listInv_append_singleton {α : Type} [LinearOrder α] (l : List α) (a : �
     rw [h1, h2]
     omega
 
+/-! ## List inversions for the crossing parity -/
+
+/-- Cross inversions between two lists: pairs `(x, y)` with `x` in the first list,
+`y` in the second and `y < x`. -/
+def pcCrossInv {α : Type} [LinearOrder α] (l₁ l₂ : List α) : ℕ :=
+  (l₁.map fun x => (l₂.filter fun y => y < x).length).sum
+
+lemma pcCrossInv_nil_left {α : Type} [LinearOrder α] (l : List α) : pcCrossInv [] l = 0 := rfl
+
+lemma pcCrossInv_cons {α : Type} [LinearOrder α] (a : α) (l₁ l₂ : List α) :
+    pcCrossInv (a :: l₁) l₂ = (l₂.filter fun y => y < a).length + pcCrossInv l₁ l₂ := by
+  simp [pcCrossInv]
+
+/-- The inversion count of a concatenation splits into the inversions of the two
+parts and the cross inversions between them. -/
+lemma pcListInv_append {α : Type} [LinearOrder α] (l₁ l₂ : List α) :
+    listInv (l₁ ++ l₂) = listInv l₁ + listInv l₂ + pcCrossInv l₁ l₂ := by
+  induction l₁ with
+  | nil => simp [listInv, pcCrossInv]
+  | cons a t ih =>
+    rw [List.cons_append, listInv_cons, ih, listInv_cons, pcCrossInv_cons, List.filter_append,
+      List.length_append]
+    omega
+
 end Det
 
 namespace Det
