@@ -6224,3 +6224,34 @@ lemma canonicalEntry_mixed (b : ℕ → ℤ) (i : Fin 2) (j : Fin n) :
   rw [if_neg hdiv]
 
 end PfCanon2
+
+namespace Det
+namespace PfCanon2
+
+variable {n : ℕ}
+
+/-- Off the first two indices, the canonical form of order `n+2` is the shifted
+canonical form of order `n`. -/
+lemma canonicalEntry_tail (b : ℕ → ℤ) (i j : Fin n) :
+    canonicalEntry (n + 2) b ⟨(i : ℕ) + 2, by omega⟩ ⟨(j : ℕ) + 2, by omega⟩ =
+      canonicalEntry n (fun k => b (k + 1)) i j := by
+  unfold canonicalEntry
+  have h2i : ((⟨(i : ℕ) + 2, by omega⟩ : Fin (n + 2)) : ℕ) = (i : ℕ) + 2 := rfl
+  have h2j : ((⟨(j : ℕ) + 2, by omega⟩ : Fin (n + 2)) : ℕ) = (j : ℕ) + 2 := rfl
+  rw [h2i, h2j]
+  have hdiv : ∀ x : ℕ, (x + 2) / 2 = x / 2 + 1 := fun x => by omega
+  have hmod : ∀ x : ℕ, (x + 2) % 2 = x % 2 := fun x => by omega
+  rw [hdiv, hdiv]
+  by_cases hij : i = j
+  · subst hij
+    simp
+  · rw [if_neg (show ¬ (⟨(i:ℕ)+2, _⟩ : Fin (n+2)) = ⟨(j:ℕ)+2, _⟩ from fun h => hij (Fin.ext (by simp at h; omega))),
+      if_neg hij]
+    by_cases h : (i : ℕ) / 2 = (j : ℕ) / 2
+    · rw [if_pos (by omega : (i:ℕ)/2+1 = (j:ℕ)/2+1), if_pos h]
+      by_cases hi : (i : ℕ) % 2 = 0
+      · rw [hmod, if_pos hi]
+      · rw [hmod, if_neg hi]
+    · rw [if_neg (by omega : ¬ ((i:ℕ)/2+1) = ((j:ℕ)/2+1)), if_neg h]
+
+end PfCanon2
