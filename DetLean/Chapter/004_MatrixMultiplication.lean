@@ -75,17 +75,17 @@ theorem mul_properties (m s n p : ℕ) (A : Matrix (Fin m) (Fin s) ℤ)
 /-! ## 4.5–4.6 The product on columns -/
 
 /-- 4.5 Theorem: if `A = [a₁, …, aₙ]`, then `BA = [Ba₁, …, Baₙ]`. -/
-theorem mul_fromColumns (m n : ℕ) (B : Matrix (Fin m) (Fin n) ℤ)
-    (cs : Fin n → Matrix (Fin n) (Fin 1) ℤ) :
-    B * fromColumns n n cs = fromColumns m n (fun j => B * cs j) := by
+theorem mul_fromColumns (m s n : ℕ) (B : Matrix (Fin s) (Fin m) ℤ)
+    (cs : Fin n → Matrix (Fin m) (Fin 1) ℤ) :
+    B * fromColumns m n cs = fromColumns s n (fun j => B * cs j) := by
   ext i j
   simp [Matrix.mul_apply, fromColumns]
 
 /-- 4.6 Theorem: if `A = [a₁, …, aₙ]` and `X` is `n × 1`, then
 `AX = [X]_{1,1} a₁ + ⋯ + [X]_{n,1} aₙ`. -/
-theorem mul_fromColumns_vec (n : ℕ) (cs : Fin n → Matrix (Fin n) (Fin 1) ℤ)
+theorem mul_fromColumns_vec (m n : ℕ) (cs : Fin n → Matrix (Fin m) (Fin 1) ℤ)
     (X : Matrix (Fin n) (Fin 1) ℤ) :
-    fromColumns n n cs * X = ∑ j : Fin n, X j 0 • cs j := by
+    fromColumns m n cs * X = ∑ j : Fin n, X j 0 • cs j := by
   ext i j
   have hj : j = 0 := Subsingleton.elim j 0
   subst hj
