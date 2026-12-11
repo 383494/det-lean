@@ -3625,14 +3625,21 @@ theorem discriminant_properties (n : ℕ) (a : ℕ → ℤ) (x : Fin n → ℤ) 
   exact ⟨h1, h2, h3, h4⟩
 
 /-- 38. Example: relating the discriminant `b² - 4ac` of a quadratic to the
-book's definition: the defined discriminant of `a x² + b x + c` with roots `x₀`, `x₁`
-is `x₀ - x₁`, and `b² - 4ac = a² (x₀ - x₁)²`. -/
+defined discriminant: for `a x² + b x + c` with roots `x₀`, `x₁`,
+`discriminant = x₀ - x₁` and `b² - 4ac = a² (x₀ - x₁)²`, so (for `a ≠ 0`)
+`b² - 4ac = 0 ↔ x₀ = x₁`. Moreover the book's `T(f;2)`-based value
+`(-1)^{2·1/2} det [[1,2,0],[b,b,2a],[c,0,b]]` equals `b² - 4ac`, i.e. the book's
+discriminant is `a²` times the one defined here (which is the Vandermonde determinant
+up to sign). -/
 theorem discriminant_quadratic (a b c : ℤ) (x : Fin 2 → ℤ)
     (hf : ∀ z, evalPoly 2 (fun k => if k = 0 then a else if k = 1 then b else c) z
       = a * ∏ i : Fin 2, (z - x i)) :
     discriminant 2 (fun k => if k = 0 then a else if k = 1 then b else c) x
         = x 0 - x 1 ∧
-      b ^ 2 - 4 * a * c = a ^ 2 * (x 0 - x 1) ^ 2 := by
+      b ^ 2 - 4 * a * c = a ^ 2 * (x 0 - x 1) ^ 2 ∧
+      (-1) ^ (2 * (2 - 1) / 2) * (!![1, 2, 0; b, b, 2 * a; c, 0, b] : Matrix (Fin 3) (Fin 3) ℤ).det
+        = b ^ 2 - 4 * a * c ∧
+      (a ≠ 0 → (b ^ 2 - 4 * a * c = 0 ↔ x 0 = x 1)) := by
   have hval : ∀ z : ℤ, evalPoly 2 (fun k => if k = 0 then a else if k = 1 then b else c) z
       = a * z ^ 2 + b * z + c := by
     intro z
@@ -3641,29 +3648,43 @@ theorem discriminant_quadratic (a b c : ℤ) (x : Fin 2 → ℤ)
   have hprod : ∀ z : ℤ, (∏ i : Fin 2, (z - x i)) = (z - x 0) * (z - x 1) := by
     intro z
     rw [Fin.prod_univ_two]
-  constructor
-  · rw [discriminant, if_neg (by norm_num : (2:ℕ) ≠ 0)]
+  have hdisc : discriminant 2 (fun k => if k = 0 then a else if k = 1 then b else c) x
+      = x 0 - x 1 := by
+    rw [discriminant, if_neg (by norm_num : (2:ℕ) ≠ 0)]
     rw [show ((-1 : ℤ) ^ (2 * (2 - 1) / 2)) = -1 by norm_num]
     rw [show vandermonde 2 x = !![1, x 0; 1, x 1] from by
       ext i j
       fin_cases i <;> fin_cases j <;> simp [vandermonde]]
     rw [Matrix.det_fin_two]
-    norm_num
-  · have h0 := hf 0
-    have h1 := hf 1
-    rw [hval] at h0 h1
-    rw [hprod] at h0 h1
-    have hc : c = a * (x 0 * x 1) := by
-      have h := h0
-      ring_nf at h
-      linarith
-    have hb : b = -(a * (x 0 + x 1)) := by
-      have h := h1
-      rw [hc] at h
-      ring_nf at h
-      linarith
-    rw [hb, hc]
+    simp
+  have hc : c = a * (x 0 * x 1) := by
+    have h := hf 0
+    rw [hval, hprod] at h
+    ring_nf at h
+    linarith
+  have hb : b = -(a * (x 0 + x 1)) := by
+    have h := hf 1
+    rw [hval, hprod, hc] at h
+    ring_nf at h
+    linarith
+  have hb4 : b ^ 2 - 4 * a * c = a ^ 2 * (x 0 - x 1) ^ 2 := by
+    rw [hb, hc]; ring
+  refine ⟨hdisc, hb4, ?_, ?_⟩
+  · rw [Matrix.det_fin_three]
+    simp
     ring
+  · intro ha
+    rw [hb4]
+    constructor
+    · intro h
+      have h2 : (a * (x 0 - x 1)) ^ 2 = 0 := by rw [mul_pow]; exact h
+      have h3 : a * (x 0 - x 1) = 0 := pow_eq_zero_iff (n := 2) (by norm_num) |>.mp h2
+      rcases mul_eq_zero.mp h3 with h4 | h4
+      · exact absurd h4 ha
+      · omega
+    · intro h
+      rw [h]
+      ring
 
 /-- 39. Example: computing the discriminant of `f(x) = a₀ x^n + a_{n-1}x + a_n`,
 obtaining `(-1)^{n(n-1)/2} a₀^{n-2}(n^n a₀ a_n^{n-1} + (1-n)^{n-1}a_{n-1}^n)`.
