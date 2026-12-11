@@ -1935,24 +1935,6 @@ theorem resultant_invariant (n m : ℕ) (hnm : n ≤ m) (a b : ℕ → ℤ) (q :
   refine ⟨h1, ?_⟩
   rw [(resultant_swap n m a (fun k => b k + ∑ i ∈ Finset.range (k + 1), a i * q (k - i))).2]
   rw [(resultant_swap n m a b).2, h1]
-/-- 16. Example: computing `det S` for `G(x) = g(x)` written with `c_k = b_{k-1}`
-(a shifted indexing), concluding `det(S(f,G)) = (-1)^{n(d-1)} a_n^{d-1} a₀ det(S(f,g;n,m))`.
-
-Statement corrected: the book's formula `(-1)^{md} b₀^d det(S(f,g;n,m))` is false.
-Counterexample `n = m = 1`, `d = 2`, `a = (2,3)`, `b = (5,7)`: the left side is `6`
-while `(-1)^{1·2} b₀² resultant 1 1 a b = 25 · (-1) = -25`. `G(x) = x·g(x)` has
-degree `m + 1`, so the extra columns belong to `f`, not to `g`; the correct factor is
-`(-1)^{n(d-1)} a_n^{d-1} a₀` (with `a_n^{0} = 1` for `d = 1`, where the identity reduces
-to `resultant n (m+1) a (0 :: b) = a₀ · resultant n m a b`). The statement also needs `b`
-truncated at `m` (`hb`): `G = 0 :: b` is truncated at `m + d` only if `b` is truncated at
-`m`, and without `hb` the identity fails (e.g. `n = m = 1`, `d = 2`, `a = (1,3)`,
-`b = (-2,0,1,2)`: left side `-17`, right side `-18`). With `hb` it was verified
-numerically for all `n, m ≤ 3` and `d ≤ 3`. -/
-theorem sylvester_shift_index (n m d : ℕ) (a b : ℕ → ℤ)
-    (hb : ∀ k, m < k → b k = 0) :
-    resultant n (m + d) a (fun k => if k = 0 then 0 else b (k - 1))
-      = (-1) ^ (n * (d - 1)) * a n ^ (d - 1) * a 0 * resultant n m a b := by
-  sorry
 
 /-- Shifting the coefficient sequence by one and increasing the degree by one
 leaves `coeffOf` unchanged. -/
@@ -2115,6 +2097,7 @@ private theorem resultant_pad_one (n M : ℕ) (a h : ℕ → ℤ) :
   rw [resultant, resultant]
   exact det_pad n M a h
 
+
 /-- Iterating `resultant_pad_one`: padding by `d` zero coefficients multiplies by `a₀^d`. -/
 private theorem resultant_pad (n M : ℕ) (a h : ℕ → ℤ) :
     ∀ d : ℕ, resultant n (M + d) a (fun k => if k < d then 0 else h (k - d))
@@ -2249,6 +2232,93 @@ theorem sylvester_reverse_index (n m : ℕ) (a b : ℕ → ℤ) :
     rw [h1, Units.val_pow_eq_pow_val]
     rfl
   rw [hval]
+/-- Appending a trailing zero coefficient to `h` (of degree at most `M`) multiplies
+the Sylvester determinant by `(-1)^n a_n`:
+`det S(f, h; n, M+1) = (-1)^n a_n det S(f, h; n, M)`. -/
+private theorem resultant_endpad_one (n M : ℕ) (a h : ℕ → ℤ)
+    (hb : ∀ k, M < k → h k = 0) :
+    resultant n (M + 1) a h = (-1) ^ n * a n * resultant n M a h := by
+  have hrev : (fun k => h (M + 1 - k)) = fun k => if k = 0 then 0 else h (M - (k - 1)) := by
+    funext k
+    by_cases hk : k = 0
+    · subst hk
+      rw [if_pos rfl, Nat.sub_zero]
+      exact hb (M + 1) (by omega)
+    · rw [if_neg hk]
+      congr 1
+      omega
+  have h1 := sylvester_reverse_index n (M + 1) a h
+  rw [hrev] at h1
+  have h2 := resultant_pad_one n M (fun k => a (n - k)) (fun k => h (M - k))
+  have h3 := sylvester_reverse_index n M a h
+  have hsign : (-1 : ℤ) ^ ((M + 1) * n) * (-1) ^ (M * n) = (-1) ^ n := by
+    rw [← pow_add]
+    have h2k : (M + 1) * n + M * n = n + 2 * (M * n) := by ring
+    rw [h2k, pow_add, show (-1 : ℤ) ^ (2 * (M * n)) = 1 from by
+      rw [show 2 * (M * n) = 2 * (M * n) from rfl, pow_mul]
+      norm_num]
+    ring
+  have hunit : (-1 : ℤ) ^ ((M + 1) * n) * (-1) ^ ((M + 1) * n) = 1 := by
+    rw [← pow_add]
+    rw [show (M + 1) * n + (M + 1) * n = 2 * ((M + 1) * n) from by ring, pow_mul]
+    norm_num
+  calc resultant n (M + 1) a h
+      = 1 * resultant n (M + 1) a h := (one_mul _).symm
+    _ = ((-1 : ℤ) ^ ((M + 1) * n) * (-1) ^ ((M + 1) * n)) * resultant n (M + 1) a h := by rw [hunit]
+    _ = (-1 : ℤ) ^ ((M + 1) * n) * ((-1) ^ ((M + 1) * n) * resultant n (M + 1) a h) := by ring
+    _ = (-1 : ℤ) ^ ((M + 1) * n)
+          * resultant n (M + 1) (fun k => a (n - k)) (fun k => if k = 0 then 0 else h (M - (k - 1))) := by rw [← h1]
+    _ = (-1 : ℤ) ^ ((M + 1) * n)
+          * ((fun k => a (n - k)) 0 * resultant n M (fun k => a (n - k)) (fun k => h (M - k))) := by rw [h2]
+    _ = (-1 : ℤ) ^ ((M + 1) * n) * (a n * ((-1) ^ (M * n) * resultant n M a h)) := by
+      rw [h3]
+      rfl
+    _ = (-1) ^ n * a n * resultant n M a h := by
+      rw [← hsign]
+      ring
+
+/-- 16. Example: computing `det S` for `G(x) = g(x)` written with `c_k = b_{k-1}`
+(a shifted indexing), concluding `det(S(f,G)) = (-1)^{n(d-1)} a_n^{d-1} a₀ det(S(f,g;n,m))`.
+
+Statement corrected: the book's formula `(-1)^{md} b₀^d det(S(f,g;n,m))` is false.
+Counterexample `n = m = 1`, `d = 2`, `a = (2,3)`, `b = (5,7)`: the left side is `6`
+while `(-1)^{1·2} b₀² resultant 1 1 a b = 25 · (-1) = -25`. `G(x) = x·g(x)` has
+degree `m + 1`, so the extra columns belong to `f`, not to `g`; the correct factor is
+`(-1)^{n(d-1)} a_n^{d-1} a₀` (with `a_n^{0} = 1` for `d = 1`, where the identity reduces
+to `resultant n (m+1) a (0 :: b) = a₀ · resultant n m a b`). The statement also needs `b`
+truncated at `m` (`hb`): `G = 0 :: b` is truncated at `m + d` only if `b` is truncated at
+`m`, and without `hb` the identity fails (e.g. `n = m = 1`, `d = 2`, `a = (1,3)`,
+`b = (-2,0,1,2)`: left side `-17`, right side `-18`). With `hb` it was verified
+numerically for all `n, m ≤ 3` and `d ≤ 3`.
+
+The hypothesis `1 ≤ d` is also needed: for `d = 0` the right side still carries the
+factor `a₀ resultant n m a b` while the left side is `resultant n m a (0 :: b)`, and
+these differ, e.g. for `n = m = 2`, `a = (-1,-1,1)`, `b = (2,0,2)` the left side is
+`-4` and the right side `-20`. The theorem is stated and proved after `sylvester_shift_index_pad`,
+since its proof uses the padding lemmas. -/
+theorem sylvester_shift_index (n m d : ℕ) (a b : ℕ → ℤ)
+    (hb : ∀ k, m < k → b k = 0) (hd : 1 ≤ d) :
+    resultant n (m + d) a (fun k => if k = 0 then 0 else b (k - 1))
+      = (-1) ^ (n * (d - 1)) * a n ^ (d - 1) * a 0 * resultant n m a b := by
+  induction d with
+  | zero => omega
+  | succ d ih =>
+    cases d with
+    | zero => simpa using resultant_pad_one n m a b
+    | succ d =>
+      have htrunc : ∀ k, m + (d + 1) < k → (fun k => if k = 0 then 0 else b (k - 1)) k = 0 := by
+        intro k hk
+        show (if k = 0 then 0 else b (k - 1)) = 0
+        rw [if_neg (by omega : k ≠ 0)]
+        apply hb
+        omega
+      rw [show m + (d + 1 + 1) = m + (d + 1) + 1 from by omega,
+        resultant_endpad_one n (m + (d + 1)) a (fun k => if k = 0 then 0 else b (k - 1)) htrunc]
+      rw [ih (by omega)]
+      rw [show d + 1 - 1 = d from by omega]
+      rw [show d + 1 + 1 - 1 = d + 1 from by omega]
+      rw [show n * (d + 1) = n * d + n from by ring, pow_add]
+      ring
 
 /-! ## Derivatives -/
 
