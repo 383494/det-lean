@@ -4145,3 +4145,47 @@ lemma pfaffian_column_zero {n : ℕ} (hn : 2 ≤ n) (A : Matrix (Fin n) (Fin n) 
 end Pfsign
 
 end Det
+
+namespace Det
+
+open Finset
+
+/-- The number of interior points of the interval between `i` and `σ i` that are
+paired outside it has the parity of the number of interior points. -/
+private lemma card_interior_crossing_parity {n : ℕ} (σ : Equiv.Perm (Fin n))
+    (hσ : ∀ i, σ (σ i) = i) (hfp : ∀ i, σ i ≠ i) (i : Fin n) :
+    ((Finset.Ioo (min i (σ i)) (max i (σ i))).filter
+        (fun x => σ x ∉ Finset.Ioo (min i (σ i)) (max i (σ i)))).card % 2 =
+      (max i (σ i) - min i (σ i) - 1) % 2 := by
+  set lo := min i (σ i) with hlo
+  set hi := max i (σ i) with hhi
+  set S := (Finset.Ioo lo hi).filter (fun x => σ x ∈ Finset.Ioo lo hi) with hS
+  have hsinv : ∀ x, x ∈ S ↔ σ x ∈ S := by
+    intro x
+    simp only [hS, Finset.mem_filter]
+    constructor
+    · rintro ⟨hx, hx'⟩
+      refine ⟨hx', ?_⟩
+      rw [hσ x]
+      exact hx
+    · rintro ⟨hx, hx'⟩
+      refine ⟨?_, hx⟩
+      rw [hσ x] at hx'
+      exact hx' 
+  have heven := pair_even σ hσ hfp S hsinv
+  have hcard : (max i (σ i) - min i (σ i) - 1) = (Finset.Ioo lo hi).card := by
+    rw [Fin.card_Ioo]
+  rw [hcard]
+  have hsplit : (Finset.Ioo lo hi).filter (fun x => σ x ∉ Finset.Ioo lo hi) =
+      (Finset.Ioo lo hi) \ S := by
+    rw [hS]
+    ext x
+    simp only [Finset.mem_sdiff, Finset.mem_filter]
+    tauto
+  have hsum : (Finset.Ioo lo hi).card =
+      ((Finset.Ioo lo hi).filter (fun x => σ x ∉ Finset.Ioo lo hi)).card + S.card := by
+    rw [hsplit]
+    rw [Finset.card_sdiff_add_card_eq_card (Finset.filter_subset _ _)]
+  omega
+
+end Det
