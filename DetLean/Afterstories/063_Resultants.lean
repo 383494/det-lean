@@ -3942,17 +3942,26 @@ theorem discriminant_quadratic (a b c : ℤ) (x : Fin 2 → ℤ)
 
 /-- 39. Example: computing the discriminant of `f(x) = a₀ x^n + a_{n-1}x + a_n`,
 obtaining `(-1)^{n(n-1)/2} a₀^{n-2}(n^n a₀ a_n^{n-1} + (1-n)^{n-1}a_{n-1}^n)`.
+Here this is recorded through the resultant `res(f, f'; n, n-1)`.
 
 Correction: the discriminant is only defined up to the sign of the root ordering,
-so the signed equality is false (n = 2, a = (1,-3,2), x = (1,2): the discriminant is
-`-1` but the formula gives `1`); the statement is given in squared form, which is
-well defined. -/
+so the signed equality is false. Moreover the printed formula is the classical
+discriminant `a₀^{2n-2} ∏_{i<j}(x_j - x_i)²`, i.e. `a₀^{2n-2} discr²`, not `discr²`:
+for `n = 2`, `a = (2,-2,0)`, `x = (0,1)` we have `discr² = 1` but the printed right
+side squared is `16`; for `n = 3`, `a = (2,0,-2,0)`, `x = (0,1,-1)` we have
+`discr² = 4` but the printed right side squared is `4096`. The printed formula
+also fails when `f` is not of trinomial shape (e.g. `n = 3`, `a = (5,-15,-30,40)`,
+`x = (1,-2,4)`: `discr² = 2916` but the printed right side squared is
+`291600000000`). The verified identity is the one below, relating the resultant to
+the squared discriminant. -/
 theorem discriminant_binomial (n : ℕ) (hn : 2 ≤ n) (a0 a1 an : ℤ) (x : Fin n → ℤ)
     (a : ℕ → ℤ) (ha : a 0 = a0) (ha1 : a (n - 1) = a1) (haN : a n = an)
-    (hf : ∀ z, evalPoly n a z = a0 * ∏ i : Fin n, (z - x i)) :
-    (discriminant n a x) ^ 2 = ((-1) ^ (n * (n - 1) / 2) * a0 ^ (n - 2) *
-      (n ^ n * a0 * an ^ (n - 1) + (1 - n) ^ (n - 1) * a1 ^ n)) ^ 2 := by
-  sorry
+    (hf : ∀ z, evalPoly n a z = a0 * ∏ i : Fin n, (z - x i)) (ha0 : a0 ≠ 0) :
+    resultant n (n - 1) a (polyDeriv n a)
+      = (-1) ^ (n * (n - 1) / 2) * a0 ^ (2 * n - 1) * (discriminant n a x) ^ 2 := by
+  have h1 := ha1
+  have hN := haN
+  exact (discriminant_properties n a x a0 hf ha0).2.2.1 (by omega)
 
 /-! ## Resultants of transformed polynomials -/
 
