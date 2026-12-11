@@ -6971,3 +6971,41 @@ lemma canonicalEntry_antisym (m : ℕ) (b : ℕ → ℤ) :
         ring
 
 end PfCanon2
+
+namespace Det
+namespace PfCanon2
+
+variable {n : ℕ}
+
+/-- The permutation matrix of `σ`: column `j` is the unit vector at `σ j`. -/
+def permMat (σ : Equiv.Perm (Fin n)) : Matrix (Fin n) (Fin n) ℤ :=
+  Matrix.of fun i j => if σ j = i then 1 else 0
+
+/-- Conjugating by the permutation matrix is reindexing: `eᵀ A e = A.submatrix σ σ`. -/
+lemma permMat_transpose_mul (A : Matrix (Fin n) (Fin n) ℤ) (σ : Equiv.Perm (Fin n)) :
+    (permMat σ)ᵀ * A * permMat σ = A.submatrix σ σ := by
+  ext i j
+  simp only [Matrix.submatrix_apply, permMat, Matrix.mul_apply, Matrix.transpose_apply,
+    Matrix.of_apply]
+  have hinner : ∀ x : Fin n, (∑ x_1, (if σ i = x_1 then (1:ℤ) else 0) * A x_1 x) =
+      A (σ i) x := by
+    intro x
+    rw [Finset.sum_eq_single (σ i)]
+    · rw [if_pos rfl, one_mul]
+    · intro y _ hy
+      rw [if_neg (fun h => hy h.symm), zero_mul]
+    · intro h
+      exact absurd (Finset.mem_univ _) h
+  have hstep : ∀ x : Fin n, (∑ x_1, (if σ i = x_1 then (1:ℤ) else 0) * A x_1 x) *
+      (if σ j = x then (1:ℤ) else 0) = A (σ i) x * (if σ j = x then (1:ℤ) else 0) :=
+    fun x => by rw [hinner x]
+  rw [Finset.sum_congr rfl (fun x _ => hstep x)]
+  rw [Finset.sum_eq_single (σ j)]
+  · rw [if_pos (σ.injective rfl)]
+    ring
+  · intro x _ hx
+    rw [if_neg (fun h => hx h.symm), mul_zero]
+  · intro h
+    exact absurd (Finset.mem_univ _) h
+
+end PfCanon2
