@@ -6463,3 +6463,21 @@ def conjFpf {n : ℕ} (e : Equiv.Perm (Fin n)) : FpfInvol n ≃ FpfInvol n where
     group
 
 end Det
+
+namespace Det
+namespace PfCanon2
+
+variable {n : ℕ}
+
+/-- A block matrix `[[M, 0], [0, N]]` in sum form. -/
+lemma fromBlocks_zero_off (M : Matrix (Fin 1) (Fin 1) ℤ) (N : Matrix (Fin n) (Fin n) ℤ) :
+    (Matrix.reindex finSumFinEquiv finSumFinEquiv
+        (Matrix.fromBlocks M 0 0 N)).submatrix
+      (finSumFinEquiv : Fin 1 ⊕ Fin n → Fin (1 + n))
+      (finSumFinEquiv : Fin 1 ⊕ Fin n → Fin (1 + n)) =
+    Matrix.fromBlocks M 0 0 N := by
+  rw [Matrix.reindex_apply, Matrix.submatrix_submatrix]
+  rw [show finSumFinEquiv.symm ∘ finSumFinEquiv = id from funext fun x => finSumFinEquiv.symm_apply_apply x]
+  rw [Matrix.submatrix_id_id]
+
+end PfCanon2
