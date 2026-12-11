@@ -7326,6 +7326,75 @@ lemma pcCrossList_cons {n : ℕ} (p : Fin n × Fin n) (l : List (Fin n × Fin n)
     rw [if_neg (fun h => hqp h.symm)]]
 
 
+
+/-- For two arcs `(a, b)`, `(c, d)` with `a < b`, `c < d`, `a < c` and `d ≠ b`, the
+inversions of `[a, b, c, d]` are `1` when the arcs cross and `2` when the second is
+nested in the first. -/
+lemma pc_pair_inv (a b c d : Fin n) (h1 : a < c) (h2 : a < b) (h3 : c < d)
+    (hne : d ≠ b) :
+    listInv [a, b, c, d] =
+      (if c < b ∧ b < d then 1 else if d < b then 2 else 0) := by
+  have hfa : ([b, c, d] : List (Fin n)).filter (fun x => x < a) = [] := by
+    rw [List.filter_eq_nil_iff]
+    intro x hx
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
+    rcases hx with hx | hx | hx
+    · rw [hx]; simpa using (by omega : ¬ b < a)
+    · rw [hx]; simpa using (by omega : ¬ c < a)
+    · rw [hx]; simpa using (by omega : ¬ d < a)
+  rw [listInv_cons, listInv_cons, listInv_cons, listInv_cons, listInv, hfa]
+  have h3' : ¬ d < c := by omega
+  by_cases hcb : c < b
+  · by_cases hbd : b < d
+    · have hfb : ([c, d] : List (Fin n)).filter (fun x => x < b) = [c] := by
+        rw [List.filter_cons]
+        have hdb : ¬ d < b := by omega
+        simp [hcb, hdb]
+      have hfc : ([d] : List (Fin n)).filter (fun x => x < c) = [] := by
+        rw [List.filter_eq_nil_iff]
+        intro x hx
+        rw [List.mem_singleton] at hx
+        rw [hx]
+        simpa using (by omega : ¬ d < c)
+      rw [if_pos ⟨hcb, hbd⟩, hfb, hfc]
+      simp
+    · have hbd' : ¬ b < d := hbd
+      have hdb : d < b := lt_of_le_of_ne (by omega) hne
+      have hfb : ([c, d] : List (Fin n)).filter (fun x => x < b) = [c, d] := by
+        rw [List.filter_cons]
+        simp [hcb, hdb]
+      have hfc : ([d] : List (Fin n)).filter (fun x => x < c) = [] := by
+        rw [List.filter_eq_nil_iff]
+        intro x hx
+        rw [List.mem_singleton] at hx
+        rw [hx]
+        simpa using (by omega : ¬ d < c)
+      have hif : (if c < b ∧ b < d then (1 : ℕ) else if d < b then 2 else 0) = 2 := by
+        rw [if_neg (by rintro ⟨-, h⟩; exact absurd h hbd'), if_pos hdb]
+      rw [hif, hfb, hfc]
+      simp
+  · have hcb' : ¬ c < b := hcb
+    have hfb : ([c, d] : List (Fin n)).filter (fun x => x < b) = [] := by
+      rw [List.filter_eq_nil_iff]
+      intro x hx
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
+      rcases hx with hx | hx
+      · rw [hx]; simpa using (by omega : ¬ c < b)
+      · rw [hx]; simpa using (by omega : ¬ d < b)
+    have hfc : ([d] : List (Fin n)).filter (fun x => x < c) = [] := by
+      rw [List.filter_eq_nil_iff]
+      intro x hx
+      rw [List.mem_singleton] at hx
+      rw [hx]
+      simpa using (by omega : ¬ d < c)
+    have hndb : ¬ d < b := by omega
+    have hif : (if c < b ∧ b < d then (1 : ℕ) else if d < b then 2 else 0) = 0 := by
+      rw [if_neg (by rintro ⟨h, -⟩; exact absurd h hcb'), if_neg hndb]
+    rw [hif, hfb, hfc]
+    simp
+
+end Det
+
 end Det
 
 namespace Det
