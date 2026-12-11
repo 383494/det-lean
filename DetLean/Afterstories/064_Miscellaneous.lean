@@ -2194,13 +2194,20 @@ theorem resultant_mul (p q r : ℕ) (a b c : ℕ → ℤ) (hnm : 1 ≤ r)
 
 /-- 22. Example: for `f`, `g` with nonzero leading coefficients (the book's
 standing assumption: `m + n ≥ 1`, with the coefficients zero beyond the degrees),
-`det S(fg, D(fg); m+n, m+n-1) = (-1)^{mn} (det S(f,g;n,m))² ·
-det S(f,Df;n,n-1) · det S(g,Dg;m,m-1)`. -/
+`det S(fg, D(fg); m+n, m+n-1) = (-1)^{mn} (det S(f,g;m,n))² ·
+det S(f,Df;m,m-1) · det S(g,Dg;n,n-1)`.
+
+Correction: the squared cross-resultant and the two derivative resultants were
+indexed with the degrees swapped relative to the truncation hypotheses
+(`a` is truncated at `m`, `b` at `n`, so `S(f,g)` is `S(f,g;m,n)`). As encoded
+the statement is FALSE: for `m = 1`, `n = 2`, `a = (-2, 1, 0, …)` and
+`b = (1, -1, -2, 0, …)` the left side is `1458` but the right side is `2`
+(checked with `decide`). With the indices corrected below the identity holds. -/
 theorem resultant_mul_deriv (m n : ℕ) (a b : ℕ → ℤ) (hmn : 1 ≤ m + n)
     (ha : ∀ k, m < k → a k = 0) (hb : ∀ k, n < k → b k = 0) :
     resultant (m + n) (m + n - 1) (polyMul a b) (polyDeriv (m + n) (polyMul a b))
-      = (-1) ^ (m * n) * (resultant n m a b) ^ 2 *
-        resultant n (n - 1) a (polyDeriv n a) * resultant m (m - 1) b (polyDeriv m b) := by
+      = (-1) ^ (m * n) * (resultant m n a b) ^ 2 *
+        resultant m (m - 1) a (polyDeriv m a) * resultant n (n - 1) b (polyDeriv n b) := by
   sorry
 
 /-- The composition of the polynomial `f` with the polynomial encoded by `b`. -/
