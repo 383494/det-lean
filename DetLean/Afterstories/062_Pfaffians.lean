@@ -7330,7 +7330,7 @@ lemma pcCrossList_cons {n : ℕ} (p : Fin n × Fin n) (l : List (Fin n × Fin n)
 /-- For two arcs `(a, b)`, `(c, d)` with `a < b`, `c < d`, `a < c` and `d ≠ b`, the
 inversions of `[a, b, c, d]` are `1` when the arcs cross and `2` when the second is
 nested in the first. -/
-lemma pc_pair_inv (a b c d : Fin n) (h1 : a < c) (h2 : a < b) (h3 : c < d)
+lemma pc_pair_inv {n : ℕ} (a b c d : Fin n) (h1 : a < c) (h2 : a < b) (h3 : c < d)
     (hne : d ≠ b) :
     listInv [a, b, c, d] =
       (if c < b ∧ b < d then 1 else if d < b then 2 else 0) := by
