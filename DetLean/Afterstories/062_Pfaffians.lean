@@ -8305,3 +8305,48 @@ lemma canonicalEntry_block_split (b : ℕ → ℤ) :
     exact canonicalEntry_tail2 b a c
 
 end PfCanonInd
+
+namespace Det
+namespace PfCanonInd
+
+variable {n : ℕ}
+
+/-- The antisymmetric matrix `A` as a bilinear form over `ℚ`. -/
+noncomputable def AForm (A : Matrix (Fin n) (Fin n) ℤ) :
+    LinearMap.BilinForm ℚ (Fin n → ℚ) :=
+  Matrix.toBilin' (A.map (Int.castRingHom ℚ))
+
+lemma AForm_apply (A : Matrix (Fin n) (Fin n) ℤ) (x y : Fin n → ℚ) :
+    AForm A x y = ∑ i, ∑ j, x i * (A i j : ℚ) * y j := by
+  rw [AForm, Matrix.toBilin'_apply]
+  simp [Matrix.map_apply]
+
+/-- The alternating form associated to an antisymmetric matrix is alternating. -/
+lemma AForm_isAlt (A : Matrix (Fin n) (Fin n) ℤ) (hA : IsAntisymmetric n A) :
+    (AForm A).IsAlt := by
+  intro x
+  rw [AForm_apply, ← Finset.sum_product']
+  refine Finset.sum_ninvolution (s := Finset.univ) (f := fun p : Fin n × Fin n =>
+      x p.1 * (A p.1 p.2 : ℚ) * x p.2) Prod.swap ?_ ?_ ?_ ?_
+  · rintro ⟨i, j⟩
+    rw [Prod.swap_prod_mk]
+    have hji : (A j i : ℚ) = -(A i j : ℚ) := by
+      have h := hA.2 i j
+      have h' : ((A i j + A j i : ℤ) : ℚ) = 0 := by exact_mod_cast h
+      push_cast at h'
+      linarith
+    show x i * (A i j : ℚ) * x j + x j * (A j i : ℚ) * x i = 0
+    rw [hji]
+    ring
+  · rintro ⟨i, j⟩ hf hswap
+    rw [Prod.swap_prod_mk, Prod.mk.injEq] at hswap
+    obtain ⟨h1, h2⟩ := hswap
+    rw [← h1, ← h2] at hf
+    simp only at hf
+    exact hf (by rw [hA.1 i]; ring)
+  · intro p
+    exact Finset.mem_univ _
+  · intro p
+    exact Prod.swap_swap p
+
+end PfCanonInd
