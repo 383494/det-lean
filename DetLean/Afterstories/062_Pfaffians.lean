@@ -7507,3 +7507,20 @@ lemma canon_block_step (A : Matrix (Fin n) (Fin n) ℤ) (hA : IsAntisymmetric n 
       simp [hiq, hjq]
 
 end PfCanon3
+
+namespace Det
+namespace PfCanonInd
+
+/-- An antisymmetric matrix has zero off-diagonal entries unless some entry is
+nonzero. -/
+lemma exists_ne_zero_entry (A : Matrix (Fin n) (Fin n) ℤ) (hA : IsAntisymmetric n A)
+    (h : A ≠ 0) : ∃ i j : Fin n, i ≠ j ∧ A i j ≠ 0 := by
+  by_contra hc
+  apply h
+  ext i j
+  by_cases hij : i = j
+  · subst hij
+    exact hA.1 i
+  · exact not_not.mp (fun hne => hc ⟨i, j, hij, hne⟩)
+
+end PfCanonInd
