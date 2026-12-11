@@ -2470,13 +2470,442 @@ theorem pfaffian_eq_zero_of_equal_columns (n : ℕ) (A : Matrix (Fin n) (Fin n) 
     (hcol : ∀ i, A i p = A i q) : pfaffian n A = 0 := by
   sorry
 
-/-- 33. Example: the pfaffian of an antisymmetric matrix is computed without
-division, so it is integral for an integral matrix; consequently `det A` is a
-perfect square for integral `A` and a nonnegative real for real `A`. -/
+
+open Matrix Module
+
+namespace PfSignSq
+
+/-! ## The determinant of the standard symplectic matrix -/
+
+/-- `det J = 1` for `J = [[0, -1], [1, 0]]`. -/
+theorem det_J {l : Type*} [DecidableEq l] [Fintype l] {R : Type*} [CommRing R] :
+    (J l R).det = 1 := by
+  have hJ : J l R * fromBlocks (1 : Matrix l l R) (1 : Matrix l l R) (0 : Matrix l l R)
+      (1 : Matrix l l R) = fromBlocks (0 : Matrix l l R) (-1) (1 : Matrix l l R)
+      (1 : Matrix l l R) := by
+    rw [J, fromBlocks_multiply]
+    simp
+  have h1 : (fromBlocks (1 : Matrix l l R) (1 : Matrix l l R) (0 : Matrix l l R)
+      (1 : Matrix l l R)).det = 1 := by
+    rw [det_fromBlocks_zero₂₁]
+    simp
+  have h2 : (fromBlocks (0 : Matrix l l R) (-1) (1 : Matrix l l R)
+      (1 : Matrix l l R)).det = 1 := by
+    rw [det_fromBlocks_one₂₂]
+    simp
+  have := congrArg Matrix.det hJ
+  rwa [Matrix.det_mul, h1, mul_one, h2] at this
+
+/-! ## The symplectic basis of a nondegenerate alternating form
+
+Inlined from `TauCeti.LinearAlgebra.BilinearForm.SymplecticBasis` (and the helpers it uses from
+`TauCeti.LinearAlgebra.BilinearForm.Orthogonal`), over a finite-dimensional space. -/
+
+variable {K V : Type*} [Field K] [AddCommGroup V] [Module K V] [FiniteDimensional K V]
+
+omit [FiniteDimensional K V] in
+/-- In a space spanned by a family of subspaces paired trivially by `B` except along an involution
+`σ`, a nonzero vector of `W i` pairs nontrivially with some vector of `W (σ i)`. -/
+theorem exists_mem_apply_ne_zero_of_iSup_eq_top {B : LinearMap.BilinForm K V}
+    (hB : B.IsAlt) (hnd : B.Nondegenerate) {ι : Type*} {W : ι → Submodule K V} {σ : ι → ι}
+    (hσ : Function.Involutive σ) (hW : ⨆ i, W i = ⊤)
+    (horth : ∀ i j, j ≠ σ i → ∀ v ∈ W i, ∀ w ∈ W j, B v w = 0)
+    {i : ι} {v : V} (hv : v ∈ W i) (hv0 : v ≠ 0) : ∃ w ∈ W (σ i), B w v ≠ 0 := by
+  by_contra! hcon
+  refine hv0 (hnd v fun u => ?_)
+  have hu : u ∈ ⨆ i, W i := hW ▸ Submodule.mem_top
+  refine Submodule.iSup_induction (p := W) hu (motive := fun u => B v u = 0)
+    (fun j u hu => ?_) (by simp) (fun x y hx hy => by simp [hx, hy])
+  by_cases hj : j = σ i
+  · exact hB.isRefl u v (hcon u (hj ▸ hu))
+  · exact hB.isRefl u v (horth j i (fun hi => hj (by rw [hi, hσ])) u hu v hv)
+
+section Hyperbolic
+
+variable {B : LinearMap.BilinForm K V} (hB : B.IsAlt) {e f : V} (hfe : B f e = 1)
+include hB hfe
+
+omit [FiniteDimensional K V] in
+/-- If `B f e = 1` for an alternating form, then `B e f = -1`. -/
+theorem apply_eq_neg_one_of_apply_eq_one : B e f = -1 := by
+  have h : -(B e) f = 1 := by rw [LinearMap.BilinForm.IsAlt.neg_eq hB, hfe]
+  have h3 := congrArg Neg.neg h
+  simpa using h3
+
+omit [FiniteDimensional K V] in
+/-- Pairing `e` of a hyperbolic pair `e, f` with `a • e + b • f` gives `-b`. -/
+theorem apply_smul_add_smul_fst (a b : K) : B e (a • e + b • f) = -b := by
+  simp [apply_eq_neg_one_of_apply_eq_one hB hfe, hB.self_eq_zero, smul_eq_mul]
+
+omit [FiniteDimensional K V] in
+/-- Pairing `f` of a hyperbolic pair `e, f` with `a • e + b • f` gives `a`. -/
+theorem apply_smul_add_smul_snd (a b : K) : B f (a • e + b • f) = a := by
+  simp [hfe, hB.self_eq_zero, smul_eq_mul]
+
+omit [FiniteDimensional K V] in
+/-- Two vectors pairing to `1` under an alternating form are linearly independent. -/
+theorem linearIndependent_pair_of_apply_eq_one : LinearIndependent K ![e, f] := by
+  rw [LinearIndependent.pair_iff]
+  intro s t hst
+  have h1 := congrArg (B f) hst
+  have h2 := congrArg (B e) hst
+  simp only [map_add, map_smul, LinearMap.add_apply, LinearMap.smul_apply, smul_eq_mul, hfe,
+    hB.self_eq_zero, mul_zero, add_zero, map_zero] at h1 h2
+  refine ⟨by simpa using h1, ?_⟩
+  rw [apply_eq_neg_one_of_apply_eq_one hB hfe] at h2
+  have h4 : t * (-1) = 0 := by simpa using h2
+  simpa using h4
+
+omit [FiniteDimensional K V] in
+/-- The projection `u ↦ u - B f u • e + B e u • f` lands in the orthogonal complement of the span
+of the hyperbolic pair `e, f`. -/
+theorem sub_smul_add_smul_mem_orthogonal_span_pair (u : V) :
+    u - B f u • e + B e u • f ∈ B.orthogonal (Submodule.span K {e, f}) := by
+  have hef : B e f = -1 := apply_eq_neg_one_of_apply_eq_one hB hfe
+  rw [LinearMap.BilinForm.mem_orthogonal_iff]
+  intro n hn
+  rw [LinearMap.BilinForm.isOrtho_def]
+  rw [Submodule.mem_span_pair] at hn
+  obtain ⟨a, b, rfl⟩ := hn
+  have h1 : B e (u - B f u • e + B e u • f) = 0 := by
+    simp [map_sub, map_add, map_smul, hB.self_eq_zero, hef, smul_eq_mul]
+  have h2 : B f (u - B f u • e + B e u • f) = 0 := by
+    simp [map_sub, map_add, map_smul, hB.self_eq_zero, hfe, smul_eq_mul]
+  have hleft : B (a • e + b • f) (u - B f u • e + B e u • f) =
+      a * B e (u - B f u • e + B e u • f) + b * B f (u - B f u • e + B e u • f) := by
+    simp only [map_add, map_smul, LinearMap.add_apply, LinearMap.smul_apply, smul_eq_mul]
+    ring
+  rw [hleft, h1, h2]
+  ring
+
+omit [FiniteDimensional K V] in
+/-- The span of a hyperbolic pair `e, f` and its orthogonal complement are complementary. -/
+theorem isCompl_span_pair_orthogonal :
+    IsCompl (Submodule.span K {e, f}) (B.orthogonal (Submodule.span K {e, f})) := by
+  have hef : B e f = -1 := apply_eq_neg_one_of_apply_eq_one hB hfe
+  refine ⟨disjoint_iff_inf_le.2 fun v ⟨hv, hv'⟩ => ?_,
+    codisjoint_iff.2 (eq_top_iff.2 fun u _ => ?_)⟩
+  · obtain ⟨a, b, rfl⟩ := Submodule.mem_span_pair.1 hv
+    have he : B e (a • e + b • f) = 0 := LinearMap.BilinForm.isOrtho_def.mp
+      ((LinearMap.BilinForm.mem_orthogonal_iff.1 hv') e (Submodule.subset_span (by simp)))
+    have hf : B f (a • e + b • f) = 0 := LinearMap.BilinForm.isOrtho_def.mp
+      ((LinearMap.BilinForm.mem_orthogonal_iff.1 hv') f (Submodule.subset_span (by simp)))
+    simp only [map_add, map_smul, LinearMap.add_apply, LinearMap.smul_apply, smul_eq_mul,
+      hB.self_eq_zero, hfe, hef, mul_zero, mul_neg, mul_one, add_zero, zero_add] at he hf
+    have hb0 : b = 0 := by simpa using he
+    have ha0 : a = 0 := by simpa using hf
+    simp [hb0, ha0]
+  · refine Submodule.mem_sup.2 ⟨B f u • e - B e u • f,
+      Submodule.sub_mem _ (Submodule.smul_mem _ _ (Submodule.subset_span (by simp)))
+        (Submodule.smul_mem _ _ (Submodule.subset_span (by simp))),
+      u - B f u • e + B e u • f, sub_smul_add_smul_mem_orthogonal_span_pair hB hfe u,
+      by abel⟩
+
+/-- The orthogonal complement of the span of a hyperbolic pair has codimension two. -/
+theorem finrank_orthogonal_span_pair_add_two :
+    finrank K (B.orthogonal (Submodule.span K {e, f})) + 2 = finrank K V := by
+  have h := Submodule.finrank_add_eq_of_isCompl (isCompl_span_pair_orthogonal hB hfe)
+  have hU : finrank K (Submodule.span K {e, f}) = 2 := by
+    rw [← Matrix.range_cons_cons_empty e f ![], finrank_span_eq_card
+      (linearIndependent_pair_of_apply_eq_one hB hfe), Fintype.card_fin]
+  omega
+
+end Hyperbolic
+
+omit [FiniteDimensional K V] in
+/-- The restriction of a nondegenerate alternating form to the orthogonal complement of the span
+of a hyperbolic pair is nondegenerate. -/
+theorem restrict_nondegenerate_orthogonal_span_pair {B : LinearMap.BilinForm K V}
+    (hB : B.IsAlt) {e f : V} (hfe : B f e = 1) (hnd : B.Nondegenerate) :
+    (B.restrict (B.orthogonal (Submodule.span K {e, f}))).Nondegenerate := by
+  intro z hz
+  have hze : B e (z : V) = 0 := LinearMap.BilinForm.isOrtho_def.mp
+    ((LinearMap.BilinForm.mem_orthogonal_iff.1 z.2) e (Submodule.subset_span (by simp)))
+  have hzf : B f (z : V) = 0 := LinearMap.BilinForm.isOrtho_def.mp
+    ((LinearMap.BilinForm.mem_orthogonal_iff.1 z.2) f (Submodule.subset_span (by simp)))
+  have hze' : B (z : V) e = 0 := hB.isRefl e z hze
+  have hzf' : B (z : V) f = 0 := hB.isRefl f z hzf
+  suffices key : (z : V) = 0 from Subtype.ext key
+  refine hnd z fun u => ?_
+  have hzu := hz ⟨u - B f u • e + B e u • f, sub_smul_add_smul_mem_orthogonal_span_pair hB hfe u⟩
+  rw [LinearMap.BilinForm.restrict_apply, LinearMap.domRestrict_apply] at hzu
+  simpa [map_sub, map_add, map_smul, hze', hzf'] using hzu
+
+omit [FiniteDimensional K V] in
+/-- If `e ∈ W i` and `f ∈ W (σ i)` form a hyperbolic pair, the orthogonal complement of their
+span is spanned by its intersections with the `W j`. -/
+theorem iSup_comap_orthogonal_span_pair_eq_top {B : LinearMap.BilinForm K V}
+    (hB : B.IsAlt) {e f : V} (hfe: B f e = 1) {ι : Type*} {W : ι → Submodule K V}
+    {σ : ι → ι} (hσ : Function.Involutive σ) (hW : ⨆ i, W i = ⊤)
+    (horth : ∀ i j, j ≠ σ i → ∀ v ∈ W i, ∀ w ∈ W j, B v w = 0)
+    {i : ι} (he : e ∈ W i) (hf : f ∈ W (σ i)) :
+    ⨆ j, (W j).comap (B.orthogonal (Submodule.span K {e, f})).subtype = ⊤ := by
+  set Z := B.orthogonal (Submodule.span K {e, f})
+  set p : V →ₗ[K] V := LinearMap.id - (B f).smulRight e + (B e).smulRight f with hp_def
+  have hpu : ∀ u, p u = u - B f u • e + B e u • f := fun u => by simp [hp_def]
+  have hpZ : ∀ u, p u ∈ Z := fun u => by
+    rw [hpu]
+    exact sub_smul_add_smul_mem_orthogonal_span_pair hB hfe u
+  set q : V →ₗ[K] Z := p.codRestrict Z hpZ with hq
+  have hqv : ∀ u, (q u : V) = p u := fun u => rfl
+  have hp : ∀ u, q u ∈ ⨆ j, (W j).comap Z.subtype := by
+    intro u
+    have hu : u ∈ ⨆ i, W i := hW ▸ Submodule.mem_top
+    refine Submodule.iSup_induction (p := W) hu (motive := fun u => q u ∈ ⨆ j, (W j).comap Z.subtype)
+      (fun j u hu => ?_) ?_ (fun x y hx hy => ?_)
+    · have h1 : B f u • e ∈ W j := by
+        by_cases hj : j = i
+        · exact hj ▸ Submodule.smul_mem _ _ he
+        · rw [horth (σ i) j (fun h => hj (by rw [h, hσ])) f hf u hu, zero_smul]
+          exact Submodule.zero_mem _
+      have h2 : B e u • f ∈ W j := by
+        by_cases hj : j = σ i
+        · exact hj ▸ Submodule.smul_mem _ _ hf
+        · rw [horth i j hj e he u hu, zero_smul]
+          exact Submodule.zero_mem _
+      have hmem : p u ∈ W j := by
+        rw [hpu]
+        exact Submodule.add_mem _ (Submodule.sub_mem _ hu h1) h2
+      exact Submodule.mem_iSup_of_mem j (by
+        rw [Submodule.mem_comap]
+        exact hmem)
+    · show q (0:V) ∈ ⨆ j, (W j).comap Z.subtype
+      have h0 : q (0:V) = 0 := map_zero q
+      rw [h0]
+      exact Submodule.mem_iSup_of_mem i (Submodule.zero_mem _)
+    · show q (x + y) ∈ ⨆ j, (W j).comap Z.subtype
+      have hxy : q (x + y) = q x + q y := map_add q x y
+      rw [hxy]
+      exact Submodule.add_mem _ hx hy
+  refine eq_top_iff.2 fun z _ => ?_
+  have hzval : (q z : V) = z := by
+    rw [hqv]
+    show p z = z
+    rw [hpu]
+    have hez : B e (z : V) = 0 := LinearMap.BilinForm.isOrtho_def.mp
+      ((LinearMap.BilinForm.mem_orthogonal_iff.1 z.2) e (Submodule.subset_span (by simp)))
+    have hfz : B f (z : V) = 0 := LinearMap.BilinForm.isOrtho_def.mp
+      ((LinearMap.BilinForm.mem_orthogonal_iff.1 z.2) f (Submodule.subset_span (by simp)))
+    simp [hez, hfz]
+  have hz : q z = z := Subtype.ext hzval
+  exact hz ▸ hp z
+
+omit [FiniteDimensional K V] in
+/-- The Gram matrix of the family obtained by adjoining a hyperbolic pair `e, f` to a symplectic
+family `c` orthogonal to both is again the standard symplectic matrix. -/
+theorem apply_cons_cons_eq_J {B : LinearMap.BilinForm K V} (hB : B.IsAlt) {e f : V}
+    (hfe : B f e = 1) {m : ℕ} {c : Fin m ⊕ Fin m → V}
+    (hc : ∀ x y, B (c x) (c y) = Matrix.J (Fin m) K x y)
+    (hec : ∀ x, B e (c x) = 0) (hfc : ∀ x, B f (c x) = 0)
+    (x y : Fin (m + 1) ⊕ Fin (m + 1)) :
+    B (Sum.elim (Fin.cons e fun a => c (Sum.inl a)) (Fin.cons f fun a => c (Sum.inr a)) x)
+        (Sum.elim (Fin.cons e fun a => c (Sum.inl a)) (Fin.cons f fun a => c (Sum.inr a)) y) =
+      Matrix.J (Fin (m + 1)) K x y := by
+  have hef : B e f = -1 := apply_eq_neg_one_of_apply_eq_one hB hfe
+  have hce : ∀ x, B (c x) e = 0 := fun x => by rw [← hB.neg_eq, hec, neg_zero]
+  have hcf : ∀ x, B (c x) f = 0 := fun x => by rw [← hB.neg_eq, hfc, neg_zero]
+  rcases x with x | x <;> rcases y with y | y <;>
+    induction x using Fin.cases <;> induction y using Fin.cases <;>
+    simp [Matrix.J, Matrix.fromBlocks, hfe, hef, hB.self_eq_zero, hc, hec, hfc, hce, hcf,
+      Matrix.one_apply, Fin.succ_inj, Fin.succ_ne_zero,
+      fun a : Fin m => (Fin.succ_ne_zero a).symm]
+
+omit [FiniteDimensional K V] in
+/-- Adjoining a hyperbolic pair to a symplectic basis of the orthogonal complement of its span
+gives a symplectic basis. -/
+theorem exists_basis_apply_eq_J_of_basis_orthogonal_span_pair {B : LinearMap.BilinForm K V}
+    (hB : B.IsAlt) {e f : V} (hfe : B f e = 1) {m : ℕ}
+    (c : Basis (Fin m ⊕ Fin m) K (B.orthogonal (Submodule.span K {e, f})))
+    (hc : ∀ x y, B (c x) (c y) = Matrix.J (Fin m) K x y) :
+    ∃ b : Basis (Fin (m + 1) ⊕ Fin (m + 1)) K V,
+      (∀ x y, B (b x) (b y) = Matrix.J (Fin (m + 1)) K x y) ∧
+        ⇑b = Sum.elim (Fin.cons e fun a => c (Sum.inl a)) (Fin.cons f fun a => c (Sum.inr a)) := by
+  have : FiniteDimensional K (Submodule.span K {e, f}) :=
+    FiniteDimensional.span_of_finite K (Set.toFinite _)
+  have : FiniteDimensional K (B.orthogonal (Submodule.span K {e, f})) := Module.Finite.of_basis c
+  have : FiniteDimensional K V := Module.Finite.equiv
+    (Submodule.prodEquivOfIsCompl _ _ (isCompl_span_pair_orthogonal hB hfe))
+  have hecf : ∀ x, B e (c x) = 0 ∧ B f (c x) = 0 := fun x => by
+    constructor
+    · exact LinearMap.BilinForm.isOrtho_def.mp
+        ((LinearMap.BilinForm.mem_orthogonal_iff.1 (c x).2) e (Submodule.subset_span (by simp)))
+    · exact LinearMap.BilinForm.isOrtho_def.mp
+        ((LinearMap.BilinForm.mem_orthogonal_iff.1 (c x).2) f (Submodule.subset_span (by simp)))
+  have hec : ∀ x, B e (c x) = 0 := fun x => (hecf x).1
+  have hfc : ∀ x, B f (c x) = 0 := fun x => (hecf x).2
+  let d : Fin (m + 1) ⊕ Fin (m + 1) → V :=
+    Sum.elim (Fin.cons e fun a => c (Sum.inl a)) (Fin.cons f fun a => c (Sum.inr a))
+  have hd : ∀ x y, B (d x) (d y) = Matrix.J (Fin (m + 1)) K x y :=
+    apply_cons_cons_eq_J hB hfe hc hec hfc
+  have hG : (Matrix.of fun x y => B (d x) (d y)) = Matrix.J (Fin (m + 1)) K := Matrix.ext hd
+  have hli : LinearIndependent K d := by
+    rw [Fintype.linearIndependent_iff]
+    intro g hg k
+    have hkall : ∀ k, ∑ i, g i * Matrix.J (Fin (m + 1)) K k i = 0 := fun k => by
+      have h := congrArg (B (d k)) hg
+      simpa only [map_sum, map_smul, LinearMap.sum_apply, LinearMap.smul_apply, smul_eq_mul,
+        map_zero, hd] using h
+    have hvec : (Matrix.J (Fin (m + 1)) K) *ᵥ g = 0 := by
+      ext k
+      rw [Matrix.mulVec, dotProduct, Pi.zero_apply, ← hkall k]
+      exact Finset.sum_congr rfl fun i _ => mul_comm _ _
+    have hunit : IsUnit (Matrix.J (Fin (m + 1)) K) := by
+      rw [Matrix.isUnit_iff_isUnit_det, det_J]
+      exact isUnit_one
+    have hinj := Matrix.mulVec_injective_of_isUnit hunit
+    have hzero : g = 0 := hinj (by rw [hvec, Matrix.mulVec_zero])
+    rw [hzero]
+    rfl
+  have hcard : Fintype.card (Fin (m + 1) ⊕ Fin (m + 1)) = finrank K V := by
+    rw [← finrank_orthogonal_span_pair_add_two hB hfe, finrank_eq_card_basis c]
+    simp only [Fintype.card_sum, Fintype.card_fin]
+    omega
+  exact ⟨basisOfLinearIndependentOfCardEqFinrank hli hcard,
+    by simpa [d] using hd,
+    coe_basisOfLinearIndependentOfCardEqFinrank hli hcard⟩
+
+/-- The induction behind `exists_basis_toMatrix_eq_J_of_iSup_eq_top`, stated for every space of a
+given dimension. -/
+theorem exists_basis_apply_eq_J_of_iSup_eq_top_aux (n : ℕ) :
+    ∀ (V : Type*) [AddCommGroup V] [Module K V] [FiniteDimensional K V],
+      finrank K V = n → ∀ (B : LinearMap.BilinForm K V), B.IsAlt → B.Nondegenerate →
+      ∀ {ι : Type*} (W : ι → Submodule K V) (σ : ι → ι), Function.Involutive σ →
+        ⨆ i, W i = ⊤ → (∀ i j, j ≠ σ i → ∀ v ∈ W i, ∀ w ∈ W j, B v w = 0) →
+        ∃ (m : ℕ) (b : Basis (Fin m ⊕ Fin m) K V),
+          (∀ x y, B (b x) (b y) = Matrix.J (Fin m) K x y) ∧ ∀ x, ∃ i, b x ∈ W i := by
+  induction n using Nat.strong_induction_on with
+  | _ n ih =>
+  intro V _ _ _ hn B hB hnd ι W σ hσ hW horth
+  rcases subsingleton_or_nontrivial V with hV | hV
+  · exact ⟨0, Basis.empty V, fun x => isEmptyElim x, fun x => isEmptyElim x⟩
+  obtain ⟨i, hi⟩ : ∃ i, W i ≠ ⊥ := by
+    by_contra! h
+    exact bot_ne_top ((iSup_eq_bot.2 h).symm.trans hW)
+  obtain ⟨e, he, he0⟩ := (Submodule.ne_bot_iff _).1 hi
+  obtain ⟨w, hw, hwe⟩ := exists_mem_apply_ne_zero_of_iSup_eq_top hB hnd hσ hW horth he he0
+  set f := (B w e)⁻¹ • w with hf_def
+  have hf : f ∈ W (σ i) := Submodule.smul_mem _ _ hw
+  have hfe : B f e = 1 := by rw [hf_def]; simp [inv_mul_cancel₀ hwe]
+  set Z := B.orthogonal (Submodule.span K {e, f})
+  have hZn : finrank K Z + 2 = n := hn ▸ finrank_orthogonal_span_pair_add_two hB hfe
+  obtain ⟨m, c, hc, hcW⟩ := ih (finrank K Z) (by omega) Z rfl (B.restrict Z)
+    (fun z => hB.self_eq_zero z) (restrict_nondegenerate_orthogonal_span_pair hB hfe hnd)
+    (fun j => (W j).comap Z.subtype) σ hσ
+    (iSup_comap_orthogonal_span_pair_eq_top hB hfe hσ hW horth he hf)
+    (fun i j hij v hv w hw => horth i j hij v hv w hw)
+  have hc' : ∀ x y, B (c x) (c y) = Matrix.J (Fin m) K x y := fun x y => by
+    have h := hc x y
+    rwa [LinearMap.BilinForm.restrict_apply, LinearMap.domRestrict_apply] at h
+  obtain ⟨b, hb, hbd⟩ := exists_basis_apply_eq_J_of_basis_orthogonal_span_pair hB hfe c hc'
+  refine ⟨m + 1, b, hb, ?_⟩
+  rintro (x | x) <;> induction x using Fin.cases
+  · exact ⟨i, by simpa [hbd] using he⟩
+  · obtain ⟨j, hj⟩ := hcW (Sum.inl _)
+    exact ⟨j, by simpa [hbd] using hj⟩
+  · exact ⟨σ i, by simpa [hbd] using hf⟩
+  · obtain ⟨j, hj⟩ := hcW (Sum.inr _)
+    exact ⟨j, by simpa [hbd] using hj⟩
+
+/-- **A nondegenerate alternating form on a compatibly graded space has a homogeneous symplectic
+basis.** -/
+theorem exists_basis_toMatrix_eq_J_of_iSup_eq_top {B : LinearMap.BilinForm K V}
+    (hB : B.IsAlt) (hnd : B.Nondegenerate) {ι : Type*} {W : ι → Submodule K V}
+    {σ : ι → ι} (hσ : Function.Involutive σ) (hW : ⨆ i, W i = ⊤)
+    (horth : ∀ i j, j ≠ σ i → ∀ v ∈ W i, ∀ w ∈ W j, B v w = 0) :
+    ∃ (m : ℕ) (b : Basis (Fin m ⊕ Fin m) K V),
+      BilinForm.toMatrix b B = Matrix.J (Fin m) K ∧ ∀ x, ∃ i, b x ∈ W i := by
+  obtain ⟨m, b, hb, hbW⟩ := exists_basis_apply_eq_J_of_iSup_eq_top_aux (finrank K V) V rfl B hB
+    hnd W σ hσ hW horth
+  exact ⟨m, b, Matrix.ext fun x y => by rw [BilinForm.toMatrix_apply, hb], hbW⟩
+
+/-- **A nondegenerate alternating form has a symplectic basis.** -/
+theorem exists_basis_toMatrix_eq_J {B : LinearMap.BilinForm K V} (hB : B.IsAlt)
+    (hnd : B.Nondegenerate) :
+    ∃ (m : ℕ) (b : Basis (Fin m ⊕ Fin m) K V), BilinForm.toMatrix b B = Matrix.J (Fin m) K := by
+  obtain ⟨m, b, hb, -⟩ := exists_basis_toMatrix_eq_J_of_iSup_eq_top hB hnd
+    (W := fun _ : Unit => ⊤) (σ := fun i => i) (fun _ => rfl) (by simp)
+    (fun _ _ h => absurd (Subsingleton.elim _ _) h)
+  exact ⟨m, b, hb⟩
+
+/-! ## Gram determinants under a change of basis -/
+
+/-- A change of basis multiplies the Gram determinant by the square of the basis-change matrix
+determinant. -/
+theorem det_toMatrix_eq_det_sq_mul_det {R M : Type*} [CommRing R] [AddCommGroup M] [Module R M]
+    {ι : Type*} [Fintype ι] [DecidableEq ι] (b c : Basis ι R M) (B : LinearMap.BilinForm R M) :
+    (BilinForm.toMatrix c B).det =
+      (b.toMatrix c).det ^ 2 * (BilinForm.toMatrix b B).det := by
+  rw [← BilinForm.toMatrix_mul_basis_toMatrix b c B, Matrix.det_mul, Matrix.det_mul,
+    Matrix.det_transpose, pow_two]
+  ring
+
+/-! ## The determinant of a skew-symmetric matrix is a square -/
+
+/-- **The determinant of a skew-symmetric matrix with zero diagonal over a field is a square.** -/
+theorem isSquare_det_of_transpose_eq_neg_of_diag_eq_zero {K : Type*} [Field K]
+    {ι : Type*} [Fintype ι] [DecidableEq ι] {M : Matrix ι ι K} (hM : Mᵀ = -M)
+    (hd : ∀ i, M i i = 0) : IsSquare M.det := by
+  by_cases h : M.det = 0
+  · exact h ▸ IsSquare.zero
+  -- The form `x, y ↦ xᵀ M y` is alternating: its terms pair off under swapping the indices.
+  have halt : (toBilin' M).IsAlt := by
+    intro x
+    have hMji (i j : ι) : M j i = -M i j := by simpa using congrFun (congrFun hM i) j
+    rw [toBilin'_apply, ← Finset.sum_product']
+    refine Finset.sum_ninvolution Prod.swap (fun p => ?_) (fun p hp hswap => ?_) (by simp)
+      Prod.swap_swap
+    · simp only [Prod.fst_swap, Prod.snd_swap, hMji p.1 p.2]
+      ring
+    · obtain ⟨i, j⟩ := p
+      obtain rfl : i = j := congrArg Prod.fst hswap.symm
+      simp [hd] at hp
+  -- A symplectic basis, relabelled by `ι`, carries the matrix `M` to a relabelling of `J`.
+  obtain ⟨m, b, hb⟩ := exists_basis_toMatrix_eq_J halt
+    (LinearMap.BilinForm.nondegenerate_toBilin'_iff_det_ne_zero.2 h)
+  let e := b.indexEquiv (Pi.basisFun K ι)
+  let c := b.reindex e
+  have hc : BilinForm.toMatrix c (toBilin' M) = reindex e e (J (Fin m) K) := by
+    ext i j
+    rw [BilinForm.toMatrix_apply, Matrix.reindex_apply, Matrix.submatrix_apply, ← hb,
+      BilinForm.toMatrix_apply]
+    simp [c, Basis.reindex_apply]
+  have hdet := det_toMatrix_eq_det_sq_mul_det c (Pi.basisFun K ι) (toBilin' M)
+  rw [hc, BilinForm.toMatrix_basisFun, LinearMap.BilinForm.toMatrix'_toBilin',
+    det_reindex_self, det_J] at hdet
+  exact ⟨_, by rw [hdet, mul_one, sq]⟩
+
+/-- **The determinant of a skew-symmetric integer matrix is a square.** -/
+theorem isSquare_det_of_transpose_eq_neg {ι : Type*} [Fintype ι] [DecidableEq ι]
+    {M : Matrix ι ι ℤ} (hM : Mᵀ = -M) : IsSquare M.det := by
+  have hd : ∀ a, M a a = 0 := fun a => by
+    have h := congrFun (congrFun hM a) a
+    rw [Matrix.transpose_apply, Matrix.neg_apply] at h
+    omega
+  rw [← Rat.isSquare_intCast_iff, Int.cast_det]
+  refine isSquare_det_of_transpose_eq_neg_of_diag_eq_zero ?_ ?_
+  · ext i j
+    have h := congrFun (congrFun hM i) j
+    rw [Matrix.transpose_apply, Matrix.neg_apply] at h
+    simp only [Matrix.transpose_apply, Matrix.neg_apply, Matrix.map_apply]
+    rw [h]
+    simp
+  · intro i
+    simp [hd]
+
+/-- **The determinant of an antisymmetric integer matrix is a square.** -/
+lemma det_square_of_antisym {n : ℕ} (A : Matrix (Fin n) (Fin n) ℤ) (hA : Det.IsAntisymmetric n A) :
+    ∃ s : ℤ, A.det = s ^ 2 := by
+  obtain ⟨s, hs⟩ := isSquare_det_of_transpose_eq_neg (Det.isAntisymmetric_iff A |>.mp hA)
+  exact ⟨s, by rw [hs, sq]⟩
+
+end PfSignSq
+
+/-- 33. Example: `det A` is a perfect square for an antisymmetric integral `A`. -/
 theorem pfaffian_integral_det_square (n : ℕ) (hn : Even n) (A : Matrix (Fin n) (Fin n) ℤ)
     (hA : IsAntisymmetric n A) :
     ∃ s : ℤ, det n A = s ^ 2 := by
-  sorry
+  obtain ⟨s, hs⟩ := PfSignSq.det_square_of_antisym A hA
+  exact ⟨s, by show detRec n A = s ^ 2; rw [det_eq_mathlib]; exact hs⟩
 
 /-! ## Expansions -/
 
