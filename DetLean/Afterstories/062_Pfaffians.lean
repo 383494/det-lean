@@ -4318,10 +4318,6 @@ def flipNum {n : ℕ} (e : Equiv.Perm (Fin n)) (σ : Equiv.Perm (Fin n)) : ℕ :
 def invNum {n : ℕ} (e : Equiv.Perm (Fin n)) : ℕ :=
   (Finset.univ.filter (fun p : Fin n × Fin n => p.1 < p.2 ∧ e p.2 < e p.1)).card
 
-/-- The number of arcs of `σ` whose orientation is reversed by `e`. -/
-def flipNum {n : ℕ} (e : Equiv.Perm (Fin n)) (σ : Equiv.Perm (Fin n)) : ℕ :=
-  (Finset.univ.filter (fun i => i < σ i ∧ e (σ i) < e i)).card
-
 lemma sign_eq_neg_one_pow_invNum {n : ℕ} (hn : 2 ≤ n) (e : Equiv.Perm (Fin n)) :
     (e.sign : ℤ) = (-1) ^ invNum e := by
   set f : Fin n × Fin n → ℤ := fun p => if e p.1 < e p.2 then (1 : ℤ) else -1 with hf
