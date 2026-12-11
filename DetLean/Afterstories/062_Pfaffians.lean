@@ -4188,4 +4188,126 @@ private lemma card_interior_crossing_parity {n : ℕ} (σ : Equiv.Perm (Fin n))
     rw [Finset.card_sdiff_add_card_eq_card (Finset.filter_subset _ _)]
   omega
 
+/-- The crossings that meet the arc `{i, σ i}` are counted by the interior points
+of the arc that are paired outside it. -/
+private lemma hrest {n : ℕ} (σ : Equiv.Perm (Fin n))
+    (hσ : ∀ i, σ (σ i) = i) (i : Fin n) (hi : i < σ i) :
+    ((crossPairs σ).filter (fun p => p.1 = i ∨ p.2 = i)).card =
+      ((Finset.Ioo i (σ i)).filter (fun c => σ c ∉ Finset.Ioo i (σ i))).card := by
+  set T : Finset (Fin n) := (Finset.Ioo i (σ i)).filter (fun c => σ c ∉ Finset.Ioo i (σ i)) with hT
+  set X : Finset (Fin n × Fin n) := (crossPairs σ).filter (fun p => p.1 = i ∨ p.2 = i) with hX
+  set Thigh : Finset (Fin n) := (Finset.Ioo i (σ i)).filter (fun c => σ i < σ c) with hThigh
+  set Tlow : Finset (Fin n) := (Finset.Ioo i (σ i)).filter (fun c => σ c < i) with hTlow
+  set A : Finset (Fin n × Fin n) := X.filter (fun p => p.1 = i) with hA
+  set B : Finset (Fin n × Fin n) := X.filter (fun p => p.2 = i) with hB
+  have hinj : Function.Injective σ := fun a b h => by
+    have := congrArg σ h
+    rwa [hσ, hσ] at this
+  have hXmem : ∀ p : Fin n × Fin n, p ∈ X ↔
+      p.1 < σ p.1 ∧ p.2 < σ p.2 ∧ p.1 < p.2 ∧ p.2 < σ p.1 ∧ σ p.1 < σ p.2 ∧
+        (p.1 = i ∨ p.2 = i) := by
+    intro p
+    rw [hX, Finset.mem_filter, mem_crossPairs_iff]
+    tauto
+  have hThighMem : ∀ c : Fin n, c ∈ Thigh ↔ i < c ∧ c < σ i ∧ σ i < σ c := by
+    intro c
+    rw [hThigh, Finset.mem_filter, Finset.mem_Ioo]
+    exact ⟨fun h => ⟨h.1.1, h.1.2, h.2⟩, fun h => ⟨⟨h.1, h.2.1⟩, h.2.2⟩⟩
+  have hTlowMem : ∀ c : Fin n, c ∈ Tlow ↔ i < c ∧ c < σ i ∧ σ c < i := by
+    intro c
+    rw [hTlow, Finset.mem_filter, Finset.mem_Ioo]
+    exact ⟨fun h => ⟨h.1.1, h.1.2, h.2⟩, fun h => ⟨⟨h.1, h.2.1⟩, h.2.2⟩⟩
+  have hTmem : ∀ c : Fin n, c ∈ T ↔ i < c ∧ c < σ i ∧ σ c ∉ Finset.Ioo i (σ i) := by
+    intro c
+    rw [hT, Finset.mem_filter, Finset.mem_Ioo]
+    exact ⟨fun h => ⟨h.1.1, h.1.2, h.2⟩, fun h => ⟨⟨h.1, h.2.1⟩, h.2.2⟩⟩
+  have hTeq : T = Thigh ∪ Tlow := by
+    ext c
+    rw [hTmem, Finset.mem_union, hThighMem, hTlowMem]
+    constructor
+    · rintro ⟨hic, hci, hcout⟩
+      rcases lt_trichotomy (σ c) i with h | h | h
+      · exact Or.inr ⟨hic, hci, h⟩
+      · exfalso
+        have : c = σ i := by rw [← hσ c, h]
+        omega
+      · rcases lt_trichotomy (σ c) (σ i) with h' | h' | h'
+        · exact absurd (Finset.mem_Ioo.mpr ⟨h, h'⟩) hcout
+        · exfalso
+          have : c = i := by
+            have := congrArg σ h'
+            rwa [hσ, hσ] at this
+          omega
+        · exact Or.inl ⟨hic, hci, h'⟩
+    · rintro (⟨hic, hci, hlt⟩ | ⟨hic, hci, hlt⟩)
+      · exact ⟨hic, hci, fun hc => absurd (Finset.mem_Ioo.mp hc).2 (not_lt.mpr hlt.le)⟩
+      · exact ⟨hic, hci, fun hc => absurd (Finset.mem_Ioo.mp hc).1 (not_lt.mpr hlt.le)⟩
+  have hTdisj : Disjoint Thigh Tlow := by
+    rw [Finset.disjoint_left]
+    intro c h1 h2
+    rw [hThighMem] at h1
+    rw [hTlowMem] at h2
+    omega
+  have hAeq : A = Thigh.image (fun c => (i, c)) := by
+    ext p
+    rw [hA, Finset.mem_filter, Finset.mem_image]
+    constructor
+    · rintro ⟨hp, hpi⟩
+      obtain ⟨h1, h2, h12, h2i, hi2, _⟩ := (hXmem p).mp hp
+      refine ⟨p.2, ?_, ?_⟩
+      · rw [hThighMem]
+        exact ⟨hpi ▸ h12, hpi ▸ h2i, hpi ▸ hi2⟩
+      · exact Prod.ext hpi.symm rfl
+    · rintro ⟨c, hc, rfl⟩
+      rw [hThighMem] at hc
+      obtain ⟨hic, hci, hsc⟩ := hc
+      exact ⟨(hXmem _).mpr ⟨hic.trans hci, hci.trans hsc, hic, hci, hsc, Or.inl rfl⟩, rfl⟩
+  have hBeq : B = Tlow.image (fun c => (σ c, i)) := by
+    ext p
+    rw [hB, Finset.mem_filter, Finset.mem_image]
+    constructor
+    · rintro ⟨hp, hpi⟩
+      obtain ⟨h1, h2, h12, h2i, hi2, _⟩ := (hXmem p).mp hp
+      refine ⟨σ p.1, ?_, ?_⟩
+      · rw [hTlowMem]
+        exact ⟨hpi ▸ h2i, hpi ▸ hi2, by rw [hσ]; exact hpi ▸ h12⟩
+      · exact Prod.ext (hσ p.1) hpi.symm
+    · rintro ⟨c, hc, rfl⟩
+      rw [hTlowMem] at hc
+      obtain ⟨hic, hci, hsc⟩ := hc
+      refine ⟨(hXmem _).mpr ⟨?_, ?_, ?_, ?_, ?_, Or.inr rfl⟩, rfl⟩
+      · show σ c < σ (σ c)
+        rw [hσ]
+        exact lt_trans hsc hic
+      · show i < σ i
+        exact hi
+      · show σ c < i
+        exact hsc
+      · show i < σ (σ c)
+        rw [hσ]
+        exact hic
+      · show σ (σ c) < σ i
+        rw [hσ]
+        exact hci
+  have hAB : A ∪ B = X := by
+    ext p
+    simp only [hA, hB, Finset.mem_union, Finset.mem_filter]
+    constructor
+    · rintro (⟨h, _⟩ | ⟨h, _⟩) <;> exact h
+    · intro hp
+      rcases ((hXmem p).mp hp).2.2.2.2.2 with h | h
+      · exact Or.inl ⟨hp, h⟩
+      · exact Or.inr ⟨hp, h⟩
+  have hABdisj : Disjoint A B := by
+    rw [Finset.disjoint_left]
+    intro p h1 h2
+    rw [hA, Finset.mem_filter] at h1
+    rw [hB, Finset.mem_filter] at h2
+    have hlt := ((hXmem p).mp h1.1).2.2.1
+    omega
+  rw [← hAB, Finset.card_union_of_disjoint hABdisj, hAeq, hBeq,
+    Finset.card_image_of_injective _ (fun a b h => (Prod.mk.inj h).2),
+    Finset.card_image_of_injective _ (fun a b h => hinj (Prod.mk.inj h).1),
+    hTeq, Finset.card_union_of_disjoint hTdisj]
+
 end Det
