@@ -6364,3 +6364,21 @@ lemma reindex_fromBlocks_apply (A₁₁ : Matrix (Fin 1) (Fin 1) ℤ) (A₁₂ :
   rcases finSumFinEquiv.symm i with a | a <;> rcases finSumFinEquiv.symm j with c | c <;> rfl
 
 end PfCanon2
+
+namespace Det
+namespace PfCanon2
+
+variable {n : ℕ}
+
+/-- Reindexing along `finSumFinEquiv` is invertible: the reindexed matrix
+recovers the block matrix. -/
+lemma reindex_symm_fromBlocks (A₁₁ : Matrix (Fin 1) (Fin 1) ℤ) (A₁₂ : Matrix (Fin 1) (Fin n) ℤ)
+    (A₂₁ : Matrix (Fin n) (Fin 1) ℤ) (A₂₂ : Matrix (Fin n) (Fin n) ℤ) :
+    (Matrix.reindex finSumFinEquiv finSumFinEquiv (Matrix.fromBlocks A₁₁ A₁₂ A₂₁ A₂₂)).submatrix
+        (finSumFinEquiv : Fin 1 ⊕ Fin n → Fin (1 + n)) (finSumFinEquiv : Fin 1 ⊕ Fin n → Fin (1 + n)) =
+      Matrix.fromBlocks A₁₁ A₁₂ A₂₁ A₂₂ := by
+  rw [Matrix.reindex_apply, Matrix.submatrix_submatrix]
+  rw [show finSumFinEquiv.symm ∘ finSumFinEquiv = id from funext fun x => finSumFinEquiv.symm_apply_apply x]
+  rw [Matrix.submatrix_id_id]
+
+end PfCanon2
