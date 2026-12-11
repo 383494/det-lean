@@ -7629,3 +7629,30 @@ lemma submatrix_sum_split (M : Matrix (Fin (2 + n)) (Fin (2 + n)) ℤ) :
     · exact (Eq.trans (congrArg _ hy.symm) (Equiv.apply_symm_apply finSumFinEquiv _)).symm
 
 end PfCanonInd
+
+namespace Det
+namespace PfCanonInd
+
+variable {n : ℕ}
+
+/-- A matrix `M` with `M i j = ∑ k, P k i * D k k * Q k j` for diagonal `D` factors
+as `Pᵀ * D * Q`. -/
+lemma eq_transpose_mul_diag_mul {m : ℕ} (M : Matrix (Fin n) (Fin n) ℤ)
+    (P Q : Matrix (Fin m) (Fin n) ℤ) (D : Matrix (Fin m) (Fin m) ℤ) (hD : ∀ k l, k ≠ l → D k l = 0)
+    (h : ∀ i j, M i j = ∑ k, P k i * D k k * Q k j) :
+    M = Pᵀ * D * Q := by
+  ext i j
+  rw [h i j]
+  simp only [Matrix.mul_apply, Matrix.transpose_apply]
+  have hinner : ∀ k : Fin m, (∑ l, P l i * D l k) = P k i * D k k := by
+    intro k
+    rw [Finset.sum_eq_single k]
+    · intro l _ hl
+      rw [hD l k hl, mul_zero]
+    · intro h
+      exact absurd (Finset.mem_univ k) h
+  have hstep : ∀ k : Fin m, (∑ l, P l i * D l k) * Q k j = P k i * D k k * Q k j :=
+    fun k => by rw [hinner k]
+  rw [Finset.sum_congr rfl (fun k _ => hstep k)]
+
+end PfCanonInd
