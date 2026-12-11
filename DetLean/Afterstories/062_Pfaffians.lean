@@ -4310,6 +4310,125 @@ private lemma hrest {n : ℕ} (σ : Equiv.Perm (Fin n))
     Finset.card_image_of_injective _ (fun a b h => hinj (Prod.mk.inj h).1),
     hTeq, Finset.card_union_of_disjoint hTdisj]
 
+/-- Removing the arc through `i` (i < σ i) lowers the crossing number by the number of
+interior points of the arc that are paired outside it. -/
+lemma crossNum_erase_arc {n : ℕ} (σ : Equiv.Perm (Fin n)) (hσ : ∀ i, σ (σ i) = i)
+    (hfp : ∀ i, σ i ≠ i) (i : Fin n) (hi : i < σ i) :
+    crossNum σ = crossNum (Equiv.swap i (σ i) * σ) +
+      ((Finset.Ioo i (σ i)).filter (fun c => σ c ∉ Finset.Ioo i (σ i))).card := by
+  rw [crossNum_eq_card, crossNum_eq_card]
+  set s := Equiv.swap i (σ i) with hs
+  set σ' := s * σ with hσ'
+  have hτi : σ' i = i := by
+    rw [hσ']
+    show s (σ i) = i
+    exact hs ▸ Equiv.swap_apply_right i (σ i)
+  have hτσi : σ' (σ i) = σ i := by
+    rw [hσ']
+    show s (σ (σ i)) = σ i
+    rw [show σ (σ i) = i from by simpa using hσ i]
+    exact hs ▸ Equiv.swap_apply_left i (σ i)
+  have hσfix : ∀ x, x ≠ i → x ≠ σ i → σ' x = σ x := by
+    intro x h1 h2
+    rw [hσ']
+    show s (σ x) = σ x
+    apply Equiv.swap_apply_of_ne_of_ne
+    · intro h
+      apply h2
+      have hx := congrArg σ h
+      rw [hσ x] at hx
+      exact hx
+    · intro h
+      exact h1 (σ.injective h)
+  have hpair : ∀ p : Fin n × Fin n, p ∈ crossPairs σ' ↔
+      p ∈ crossPairs σ ∧ p.1 ≠ i ∧ p.2 ≠ i ∧ p.1 ≠ σ i ∧ p.2 ≠ σ i := by
+    intro p
+    rw [mem_crossPairs_iff, mem_crossPairs_iff]
+    constructor
+    · rintro ⟨h1, h2, h3, h4, h5⟩
+      have e1 : p.1 ≠ i := by
+        intro h
+        have h1' : p.1 < σ' p.1 := h1
+        rw [h, hτi] at h1'
+        exact lt_irrefl _ h1'
+      have e3 : p.2 ≠ i := by
+        intro h
+        have h2' : p.2 < σ' p.2 := h2
+        rw [h, hτi] at h2'
+        exact lt_irrefl _ h2'
+      have e2 : p.1 ≠ σ i := by
+        intro h
+        have h1' : p.1 < σ' p.1 := h1
+        rw [h, hτσi] at h1'
+        exact lt_irrefl _ h1'
+      have e4 : p.2 ≠ σ i := by
+        intro h
+        have h2' : p.2 < σ' p.2 := h2
+        rw [h, hτσi] at h2'
+        exact lt_irrefl _ h2'
+      have g1 : p.1 < σ p.1 := by rw [← hσfix p.1 e1 e2]; exact h1
+      have g2 : p.2 < σ p.2 := by rw [← hσfix p.2 e3 e4]; exact h2
+      have g4 : p.2 < σ p.1 := by
+        have := h4
+        rwa [hσfix p.1 e1 e2] at this
+      have g5 : σ p.1 < σ p.2 := by
+        have := h5
+        rwa [hσfix p.1 e1 e2, hσfix p.2 e3 e4] at this
+      exact ⟨⟨g1, g2, h3, g4, g5⟩, e1, e3, e2, e4⟩
+    · rintro ⟨⟨h1, h2, h3, h4, h5⟩, e1, e3, e2, e4⟩
+      have g1 : p.1 < σ' p.1 := by rw [hσfix p.1 e1 e2]; exact h1
+      have g2 : p.2 < σ' p.2 := by rw [hσfix p.2 e3 e4]; exact h2
+      have g4 : p.2 < σ' p.1 := by
+        have h := hσfix p.1 e1 e2
+        rw [h]
+        exact h4
+      have g5 : σ' p.1 < σ' p.2 := by
+        have h := hσfix p.1 e1 e2
+        have h' := hσfix p.2 e3 e4
+        rw [h, h']
+        exact h5
+      exact ⟨g1, g2, h3, g4, g5⟩
+  have hmeet : ((crossPairs σ).filter
+      (fun p => ¬ (p.1 ≠ i ∧ p.2 ≠ i ∧ p.1 ≠ σ i ∧ p.2 ≠ σ i))).card =
+      ((Finset.Ioo i (σ i)).filter (fun c => σ c ∉ Finset.Ioo i (σ i))).card := by
+    have h1 : ((crossPairs σ).filter
+        (fun p => ¬ (p.1 ≠ i ∧ p.2 ≠ i ∧ p.1 ≠ σ i ∧ p.2 ≠ σ i))).card =
+        ((crossPairs σ).filter (fun p => p.1 = i ∨ p.2 = i)).card := by
+      congr 1
+      ext p
+      simp only [Finset.mem_filter]
+      constructor
+      · rintro ⟨hp, hneg⟩
+        by_contra hcon
+        apply hneg
+        push_neg at hcon
+        have hc1 := hcon hp
+        obtain ⟨hp1, hp2, hp3, hp4, hp5⟩ := (mem_crossPairs_iff (σ := σ)).mp hp
+        refine ⟨hc1.1, hc1.2, ?_, ?_⟩
+        · intro h
+          rw [h, hσ i] at hp1
+          exact absurd hi (not_lt.mpr (le_of_lt hp1))
+        · intro h
+          rw [h, hσ i] at hp2
+          exact absurd hi (not_lt.mpr (le_of_lt hp2))
+      · rintro ⟨hp, h | h⟩
+        · exact ⟨hp, fun hneg => hneg.1 h⟩
+        · exact ⟨hp, fun hneg => hneg.2.1 h⟩
+    rw [h1]
+    exact hrest σ hσ i hi
+  have hsplit : (crossPairs σ).card =
+      ((crossPairs σ).filter (fun p => p.1 ≠ i ∧ p.2 ≠ i ∧ p.1 ≠ σ i ∧ p.2 ≠ σ i)).card +
+      ((crossPairs σ).filter (fun p => ¬ (p.1 ≠ i ∧ p.2 ≠ i ∧ p.1 ≠ σ i ∧ p.2 ≠ σ i))).card :=
+    (Finset.filter_card_add_filter_neg_card_eq_card _).symm
+  have hcard : (crossPairs σ').card =
+      ((crossPairs σ).filter (fun p => p.1 ≠ i ∧ p.2 ≠ i ∧ p.1 ≠ σ i ∧ p.2 ≠ σ i)).card := by
+    rw [show (crossPairs σ).filter (fun p => p.1 ≠ i ∧ p.2 ≠ i ∧ p.1 ≠ σ i ∧ p.2 ≠ σ i) =
+        crossPairs σ' from Finset.ext fun p => by
+          rw [Finset.mem_filter]
+          exact (hpair p).symm]
+  rw [← hcard, hmeet] at hsplit
+  exact hsplit
+
 end Det
 
 
