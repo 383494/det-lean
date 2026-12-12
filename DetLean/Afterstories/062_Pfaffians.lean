@@ -10759,3 +10759,68 @@ lemma even_finrank_of_isAlt (B : LinearMap.BilinForm K V) (hB : B.IsAlt)
   exact Even.add_self m
 
 end PfCanonInd
+
+namespace Det
+namespace PfCanonInd
+
+variable {n : ℕ}
+namespace Det
+namespace PfCanonInd
+variable {n : ℕ}
+lemma canonicalEntry_eq_zero (b : ℕ → ℤ) (i j : Fin n) (hij : i ≠ j)
+    (h2 : (i : ℕ) / 2 ≠ (j : ℕ) / 2) : canonicalEntry n b i j = 0 := by
+  unfold canonicalEntry
+  rw [if_neg hij, if_neg h2]
+lemma canonicalEntry_block_even (b : ℕ → ℤ) (i j : Fin n) (hij : i ≠ j)
+    (h2 : (i : ℕ) / 2 = (j : ℕ) / 2) (h3 : (i : ℕ) % 2 = 0) :
+    canonicalEntry n b i j = b ((i : ℕ) / 2) := by
+  unfold canonicalEntry
+  rw [if_neg hij, if_pos h2, if_pos h3]
+lemma canonicalEntry_block_odd (b : ℕ → ℤ) (i j : Fin n) (hij : i ≠ j)
+    (h2 : (i : ℕ) / 2 = (j : ℕ) / 2) (h3 : ¬ (i : ℕ) % 2 = 0) :
+    canonicalEntry n b i j = -b ((i : ℕ) / 2) := by
+  unfold canonicalEntry
+  rw [if_neg hij, if_pos h2, if_neg h3]
+
+/-- Entries of the canonical form with block values `d` at (2k, 2k+1) and (2k+1, 2k). -/
+lemma canonicalEntry_blockEven (b : ℕ → ℤ) (k : ℕ) (h : 2 * k + 1 < n) :
+    canonicalEntry n b ⟨2 * k, by omega⟩ ⟨2 * k + 1, h⟩ = b k := by
+  rw [canonicalEntry_block_even _ _ _ (by
+    intro hh
+    have := congrArg Fin.val hh
+    simp at this) (by
+      show (2 * k) / 2 = (2 * k + 1) / 2
+      omega) (by
+      show (2 * k) % 2 = 0
+      omega)]
+  congr 1
+  simp
+
+/-- The canonical form is antisymmetric. -/
+lemma canonicalEntry_antisym' (b : ℕ → ℤ) : IsAntisymmetric n (canonicalEntry n b) := by
+  constructor
+  · intro i
+    unfold canonicalEntry
+    rw [if_pos rfl]
+  · intro i j
+    show canonicalEntry n b i j + canonicalEntry n b j i = 0
+    by_cases hij : i = j
+    · subst hij
+      unfold canonicalEntry
+      rw [if_pos rfl]
+      simp
+    · by_cases h2 : (i : ℕ) / 2 = (j : ℕ) / 2
+      · by_cases h3 : (i : ℕ) % 2 = 0
+        · rw [canonicalEntry_block_even b i j hij h2 h3]
+          rw [canonicalEntry_block_odd b j i (Ne.symm hij) (by omega) (by omega)]
+          rw [show (j : ℕ) / 2 = (i : ℕ) / 2 from h2.symm]
+          ring
+        · rw [canonicalEntry_block_odd b i j hij h2 h3]
+          rw [canonicalEntry_block_even b j i (Ne.symm hij) (by omega) (by omega)]
+          rw [show (j : ℕ) / 2 = (i : ℕ) / 2 from h2.symm]
+          ring
+      · rw [canonicalEntry_eq_zero b i j hij h2,
+          canonicalEntry_eq_zero b j i (Ne.symm hij) (by omega)]
+        ring
+
+end PfCanonInd
