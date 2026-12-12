@@ -9873,3 +9873,352 @@ lemma padBlocks_cong (D : Matrix (Fin 2) (Fin 2) ℤ) (t V : Matrix (Fin n) (Fin
   rw [padBlocks_transpose, padBlocks_mul, padBlocks_mul]
 
 end PfCanonInd
+
+
+/-- Crossing of two pairs of natural numbers: `1` when the intervals spanned by
+`A` and `B` interleave, `0` otherwise. -/
+def crossesNat (A B : ℕ × ℕ) : ℕ :=
+  if (min A.1 A.2 < min B.1 B.2 ∧ min B.1 B.2 < max A.1 A.2 ∧ max A.1 A.2 < max B.1 B.2) ∨
+     (min B.1 B.2 < min A.1 A.2 ∧ min A.1 A.2 < max B.1 B.2 ∧ max B.1 B.2 < max A.1 A.2)
+  then 1 else 0
+
+/-- For a pair of arcs `{0, 1}`, `{2, 3}` and a permutation `g` of the four endpoints,
+the parity of the number of inversions between the two arcs equals the parity of the
+sum of their crossings before and after `g`.  This is the four-point core of the
+crossing-parity identity under conjugation, used in the proof of
+`crossNum_conj_parity`. -/
+lemma four_point_parity : ∀ g : Equiv.Perm (Fin 4),
+    ((Finset.univ.filter (fun p : Fin 4 × Fin 4 =>
+      (p.1 = 0 ∨ p.1 = 1) ∧ (p.2 = 2 ∨ p.2 = 3) ∧ p.1 < p.2 ∧ g p.2 < g p.1))).card % 2 =
+    (crossesNat (0, 1) (2, 3) +
+      crossesNat (min (g 0) (g 1), max (g 0) (g 1)) (min (g 2) (g 3), max (g 2) (g 3))) % 2 := by
+  decide
+
+
+namespace Det
+open Finset
+
+variable {n : ℕ}
+
+lemma pcArcList_sorted (σ : Equiv.Perm (Fin n)) :
+    (pcArcList σ).Pairwise (fun p q => p.1 ≤ q.1) := by
+  rw [pcArcList]
+  have h := List.sorted_mergeSort (le := fun p q : Fin n × Fin n => p.1 ≤ q.1)
+    (fun a b c hab hbc => by simpa using le_trans (of_decide_eq_true hab) (of_decide_eq_true hbc))
+    (fun a b => by simpa using le_total a.1 b.1) ((pcArcs σ).toList)
+  simpa using h
+
+-- a list of pairs filtered by a predicate on the first coordinate
+
+lemma pcTail_eq_filter_sorted (l : List (Fin n × Fin n)) (p : Fin n × Fin n)
+    (hs : l.Pairwise (fun p q => p.1 ≤ q.1)) (hnod : l.Nodup)
+    (hinj : ∀ a ∈ l, ∀ b ∈ l, a.1 = b.1 → a = b) (hp : p ∈ l) :
+    pcTail l p = l.filter (fun q => p.1 < q.1) := by
+  induction l with
+  | nil => exact absurd hp (List.not_mem_nil)
+  | cons q t ih =>
+    rw [List.pairwise_cons] at hs
+    obtain ⟨hqt, hst⟩ := hs
+    have hnodt : t.Nodup := hnod.tail
+    have hinjt : ∀ a ∈ t, ∀ b ∈ t, a.1 = b.1 → a = b :=
+      fun a ha b hb => hinj a (List.mem_cons_of_mem _ ha) b (List.mem_cons_of_mem _ hb)
+    rw [List.filter_cons]
+    by_cases h : q = p
+    · subst h
+      rw [pcTail_cons_self]
+      rw [show decide (q.1 < q.1) = false from by simp]
+      simp only [Bool.false_eq_true, if_false]
+      rw [List.filter_eq_self.mpr]
+      intro a ha
+      have h1 := hqt a ha
+      have h2 : a ≠ q := fun h' => hnod.notMem (h' ▸ ha)
+      have h3 : q.1 ≠ a.1 := fun he => h2 (hinj q (List.mem_cons_self ..) a (List.mem_cons_of_mem _ ha) he).symm
+      rw [decide_eq_true_eq]
+      omega
+    · have hpt : p ∈ t := by
+        rcases List.mem_cons.mp hp with h' | h'
+        · exact absurd h'.symm h
+        · exact h'
+      rw [pcTail_cons_of_ne q p h, ih hst hnodt hinjt hpt]
+      have h1 := hqt p hpt
+      have h2 : q ≠ p := h
+      have h3 : q.1 ≠ p.1 := fun he =>
+        h2 (hinj q (List.mem_cons_self ..) p (List.mem_cons_of_mem _ hpt) he)
+      rw [show decide (p.1 < q.1) = false from by
+        rw [decide_eq_false_iff_not]
+        omega]
+      simp only [Bool.false_eq_true, if_false]
+
+
+namespace Det
+open Finset
+
+variable {n : ℕ}
+
+lemma pcArcList_inj_first (σ : Equiv.Perm (Fin n)) :
+    ∀ a ∈ pcArcList σ, ∀ b ∈ pcArcList σ, a.1 = b.1 → a = b := by
+  intro a ha b hb hab
+  have h1 := (pcArcList_mem σ a).mp ha
+  have h2 := (pcArcList_mem σ b).mp hb
+  have : a.2 = b.2 := by rw [h1.2, h2.2, hab]
+  exact Prod.ext hab this
+
+
+end Det
+
+namespace Det
+open Finset
+
+variable {n : ℕ}
+
+
+
+namespace Det
+open Finset
+
+variable {n : ℕ}
+
+lemma pcArcList_fst_lt_snd (σ : Equiv.Perm (Fin n)) (p : Fin n × Fin n) (hp : p ∈ pcArcList σ) :
+    p.1 < p.2 := (pcArcList_mem σ p).mp hp |>.1
+
+-- the first coordinates of arcs in the list are pairwise comparable
+
+lemma pcArcList_toFinset (σ : Equiv.Perm (Fin n)) : (pcArcList σ).toFinset = pcArcs σ := by
+  ext q
+  rw [List.mem_toFinset, (pcArcList_perm σ).mem_iff, Finset.mem_toList]
+
+-- a nodup list filtered through its finset counts as the filtered length
+
+lemma nodup_filter_card {α : Type} [DecidableEq α] (l : List α) (hl : l.Nodup) (F : α → Prop)
+    [DecidablePred F] : (l.toFinset.filter F).card = (l.filter F).length := by
+  rw [← List.toFinset_card_of_nodup (hl.filter F), List.toFinset_filter]
+  congr 1
+  ext x
+  simp [decide_eq_true_eq]
+
+lemma pcArcList_filter_card (σ : Equiv.Perm (Fin n)) (F : Fin n × Fin n → Prop)
+    [DecidablePred F] :
+    ((pcArcList σ).filter F).length = ((pcArcs σ).filter F).card := by
+  rw [← nodup_filter_card (pcArcList σ) (pcArcList_nodup σ) F, pcArcList_toFinset]
+
+-- the crossing count of a sorted arc list is the number of crossing pairs of arcs
+
+lemma pcCrossList_eq_sum_toFinset (l : List (Fin n × Fin n))
+    (hs : l.Pairwise (fun p q => p.1 ≤ q.1)) (hl : l.Nodup) :
+    pcCrossList l = l.toFinset.sum (fun p =>
+      (l.toFinset.filter (fun q => p.1 < q.1 ∧ q.1 < p.2 ∧ p.2 < q.2)).card) := by
+  induction l with
+  | nil => simp [pcCrossList_nil]
+  | cons p t ih =>
+    rw [List.pairwise_cons] at hs
+    obtain ⟨hpt, hst⟩ := hs
+    rw [pcCrossList_cons p t hl.notMem, ih hst hl.tail]
+    rw [List.toFinset_cons, Finset.sum_insert (by simpa using hl.notMem)]
+    congr 1
+    · rw [Finset.filter_insert]
+      have hpp : ¬ (p.1 < p.1 ∧ p.1 < p.2 ∧ p.2 < p.2) := by omega
+      rw [if_neg hpp]
+      rw [nodup_filter_card t hl.tail]
+    · apply Finset.sum_congr rfl
+      intro x hx
+      rw [Finset.filter_insert]
+      have hx' : x ∈ t := List.mem_toFinset.mp hx
+      have hpx : p.1 ≤ x.1 := hpt x hx'
+      have hnot : ¬ (x.1 < p.1 ∧ p.1 < x.2 ∧ x.2 < p.2) := by omega
+      rw [if_neg hnot]
+
+noncomputable def pcCrossPairs (σ : Equiv.Perm (Fin n)) : Finset ((Fin n × Fin n) × (Fin n × Fin n)) :=
+  (pcArcs σ ×ˢ pcArcs σ).filter (fun pq => pq.1.1 < pq.2.1 ∧ pq.2.1 < pq.1.2 ∧ pq.1.2 < pq.2.2)
+
+lemma mem_pcCrossPairs (σ : Equiv.Perm (Fin n)) (pq : (Fin n × Fin n) × (Fin n × Fin n)) :
+    pq ∈ pcCrossPairs σ ↔
+      pq.1 ∈ pcArcs σ ∧ pq.2 ∈ pcArcs σ ∧
+        pq.1.1 < pq.2.1 ∧ pq.2.1 < pq.1.2 ∧ pq.1.2 < pq.2.2 := by
+  rw [pcCrossPairs, Finset.mem_filter, Finset.mem_product]
+  constructor
+  · rintro ⟨⟨h1, h2⟩, h3, h4, h5⟩
+    exact ⟨h1, h2, h3, h4, h5⟩
+  · rintro ⟨h1, h2, h3, h4, h5⟩
+    exact ⟨⟨h1, h2⟩, h3, h4, h5⟩
+
+lemma crossNum_eq_pcCrossPairs_card (σ : Equiv.Perm (Fin n)) :
+    crossNum σ = (pcCrossPairs σ).card := by
+  rw [crossNum_eq_card]
+  apply Finset.card_bij (fun p _ => ((p.1, σ p.1), (p.2, σ p.2)))
+  · intro p hp
+    rw [mem_pcCrossPairs]
+    obtain ⟨h1, h2, h3, h4, h5⟩ := mem_crossPairs_iff.mp hp
+    refine ⟨?_, ?_, h3, h4, h5⟩
+    · rw [pcArcs_mem]; exact ⟨h1, rfl⟩
+    · rw [pcArcs_mem]; exact ⟨h2, rfl⟩
+  · intro p1 hp1 p2 hp2 h
+    have h1 : p1.1 = p2.1 := congrArg (fun z => z.1.1) h
+    have h2 : p1.2 = p2.2 := congrArg (fun z => z.2.1) h
+    exact Prod.ext h1 h2
+  · intro q hq
+    rw [mem_pcCrossPairs] at hq
+    obtain ⟨h1, h2, h3, h4, h5⟩ := hq
+    rw [pcArcs_mem] at h1 h2
+    refine ⟨(q.1.1, q.2.1), ?_, ?_⟩
+    · rw [mem_crossPairs_iff]
+      show q.1.1 < σ q.1.1 ∧ q.2.1 < σ q.2.1 ∧ q.1.1 < q.2.1 ∧ q.2.1 < σ q.1.1 ∧ σ q.1.1 < σ q.2.1
+      rw [← h1.2, ← h2.2]
+      exact ⟨h1.1, h2.1, h3, h4, h5⟩
+    · show ((q.1.1, σ q.1.1), (q.2.1, σ q.2.1)) = q
+      rw [← h1.2, ← h2.2]
+
+end Det
+
+namespace Det
+open Finset
+
+variable {n : ℕ}
+
+
+
+namespace Det
+open Finset
+
+variable {n : ℕ}
+
+
+
+namespace Det
+open Finset
+
+variable {n : ℕ}
+
+
+
+namespace Det
+open Finset
+
+variable {n : ℕ}
+
+
+
+namespace Det
+open Finset
+
+variable {n : ℕ}
+
+end Det
+
+namespace Det
+open Finset
+
+variable {n : ℕ}
+
+
+
+namespace Det
+open Finset
+
+variable {n : ℕ}
+
+-- the first coordinate is the lower endpoint, so it is below the second
+
+lemma pcCrossList_eq_pcCrossPairs_card (σ : Equiv.Perm (Fin n)) :
+    pcCrossList (pcArcList σ) = (pcCrossPairs σ).card := by
+  rw [pcCrossList_eq_sum_toFinset (pcArcList σ) (pcArcList_sorted σ) (pcArcList_nodup σ),
+    pcArcList_toFinset]
+  rw [pcCrossPairs, Finset.card_filter, Finset.sum_product]
+  apply Finset.sum_congr rfl
+  intro p _
+  rw [Finset.card_filter]
+
+end Det
+
+namespace Det
+open Finset
+
+variable {n : ℕ}
+
+
+
+namespace Det
+open Finset
+
+variable {n : ℕ}
+
+-- the pair term of the flat map inversion formula is even
+
+end Det
+
+namespace Det
+open Finset
+
+variable {n : ℕ}
+
+lemma pcArcList_snd_eq (σ : Equiv.Perm (Fin n)) (p : Fin n × Fin n) (hp : p ∈ pcArcList σ) :
+    p.2 = σ p.1 := (pcArcList_mem σ p).mp hp |>.2
+
+lemma pcArcList_fst_ne_snd (σ : Equiv.Perm (Fin n)) (hfp : ∀ i, σ i ≠ i)
+    (p : Fin n × Fin n) (hp : p ∈ pcArcList σ) : p.1 ≠ p.2 := by
+  have h := pcArcList_fst_lt_snd σ p hp
+  omega
+
+-- arcs are determined by their second coordinate as well
+lemma pcArcList_inj_snd (σ : Equiv.Perm (Fin n)) :
+    ∀ a ∈ pcArcList σ, ∀ b ∈ pcArcList σ, a.2 = b.2 → a = b := by
+  intro a ha b hb hab
+  have h1 := pcArcList_snd_eq σ a ha
+  have h2 := pcArcList_snd_eq σ b hb
+  have : a.1 = b.1 := σ.injective (by rw [← h1, ← h2, hab])
+  exact Prod.ext this hab
+
+end Det
+
+namespace Det
+open Finset
+
+variable {n : ℕ}
+
+lemma pcArcWord_flatMap (σ : Equiv.Perm (Fin n)) :
+    pcArcWord σ = List.flatMap (fun p => [p.1, p.2]) (pcArcList σ) := rfl
+
+lemma pcPairTerm_zero (σ : Equiv.Perm (Fin n)) :
+    ((pcArcList σ).map (fun p => if p.2 < p.1 then 1 else 0)).sum = 0 := by
+  rw [show (pcArcList σ).map (fun p => if p.2 < p.1 then 1 else 0) =
+      (pcArcList σ).map (fun _ => 0) from List.map_congr_left (by
+        intro p hp
+        have h := pcArcList_fst_lt_snd σ p hp
+        rw [if_neg (by omega)])]
+  simp
+
+end Det
+
+namespace Det
+open Finset
+
+variable {n : ℕ}
+
+/-- The parity identity: the inversion count of the arc word is crossNum plus twice a
+nesting count. -/
+lemma listInv_arcWord_eq (σ : Equiv.Perm (Fin n)) (hσ : ∀ i, σ (σ i) = i)
+    (hfp : ∀ i, σ i ≠ i) :
+    listInv (pcArcWord σ) = pcCrossList (pcArcList σ) +
+      2 * ((pcArcList σ).map (fun p => (pcTail (pcArcList σ) p).filter
+        (fun q => p.1 < q.1 ∧ q.2 < p.2) |>.length)).sum := by
+  rw [pcArcWord_flatMap]
+  rw [pcListInv_flatMap (pcArcList σ) (pcArcList_nodup σ)]
+  rw [pcPairTerm_zero, Nat.zero_add]
+  rw [pcTailTerm_eq (pcArcList σ) (pcArcList_nodup σ) (pcArcList_sorted σ)
+    (fun p _ => pcArcList_fst_lt_snd σ p ‹p ∈ pcArcList σ›) (pcArcList_inj_first σ)
+    (pcArcList_inj_snd σ)]
+
+end Det
+
+namespace Det
+open Finset
+
+variable {n : ℕ}
+
+/-- The parity of the crossing number is the parity of the arc word inversions. -/
+lemma crossNum_mod_arcWord {n : ℕ} (σ : Equiv.Perm (Fin n)) (hσ : ∀ i, σ (σ i) = i)
+    (hfp : ∀ i, σ i ≠ i) : crossNum σ % 2 = listInv (pcArcWord σ) % 2 := by
+  rw [listInv_arcWord_eq σ hσ hfp]
+  rw [crossNum_eq_pcCrossPairs_card, ← pcCrossList_eq_pcCrossPairs_card]
+  omega
+
+end Det
