@@ -3966,40 +3966,32 @@ theorem discriminant_binomial (n : ℕ) (hn : 2 ≤ n) (a0 a1 an : ℤ) (x : Fin
 /-! ## Resultants of transformed polynomials -/
 
 /-- 40. Theorem: for `f`, `g` with roots `x_i`, `y_j` and leading coefficients `a₀`, `b₀`
-(`f = a₀ ∏(x - xᵢ)`, `g = b₀ ∏(x - yⱼ)`): (1) `h(x;z,r) = g(z - rx)` has roots
-`yⱼ + r xᵢ`; (2) `p(x;z) = x^m g(z/x)` has roots `xᵢ yⱼ`; (3) `q(x;z) = g(zx)` has roots
-`yⱼ/xᵢ` (for `xᵢ ≠ 0`). The resultant formulas for these are recorded separately as
-`resultant_transformations_resultant`. -/
+(`f = a₀ ∏(x - xᵢ)`, `g = b₀ ∏(x - yⱼ)`), the resultant formulas for the three
+transformations of `g`:
+(1) `h(x;z,r) = g(z - rx) = ∑ cₖ x^{m-k}` gives
+`res(f,h;n,m) = a₀^m b₀^n ∏ᵢ ∏ⱼ (z - (yⱼ + r xᵢ))`;
+(2) `p(x;z) = x^m g(z/x) = ∑ (b_{m-ℓ} z^ℓ) x^{m-ℓ}` gives
+`res(f,p;n,m) = a₀^m b₀^n ∏ᵢ ∏ⱼ (z - xᵢ yⱼ)`;
+(3) `q(x;z) = g(zx) = ∑ (bₖ z^{m-k}) x^{m-k}` gives
+`res(f,q;n,m) = a₀^m b₀^n ∏ᵢ ∏ⱼ (xᵢ z - yⱼ)`, and if all `xᵢ ≠ 0`, this is
+`(-1)^{mn} aₙ^m b₀^n ∏ᵢ ∏ⱼ (z - yⱼ/xᵢ)` (since `a₀ ∏ xᵢ = (-1)^n aₙ`).
+Here the coefficient sequences of `h`, `p`, `q` are expanded explicitly (they are
+polynomials in `z`), so the formulas are about the resultant `det S` itself, not only
+about the roots. -/
 theorem resultant_transformations (n m : ℕ) (a b : ℕ → ℤ) (x : Fin n → ℤ) (y : Fin m → ℤ)
     (a0 b0 : ℤ) (hf : ∀ z, evalPoly n a z = a0 * ∏ i : Fin n, (z - x i))
-    (hg : ∀ z, evalPoly m b z = b0 * ∏ i : Fin m, (z - y i)) (r : ℤ) :
-    (∀ i : Fin n, evalPoly n a (x i) = 0) ∧
-    (∀ i : Fin n, ∀ j : Fin m, evalPoly m b (y j + r * x i - r * x i) = 0) ∧
-    (∀ i : Fin n, ∀ j : Fin m, evalPoly m b (x i * y j / x i) = 0 ∨ x i = 0) ∧
-    (∀ i : Fin n, x i ≠ 0 → ∀ j : Fin m, x i ∣ y j → evalPoly m b (y j / x i * x i) = 0) := by
-  have hfx : ∀ i : Fin n, evalPoly n a (x i) = 0 := by
-    intro i
-    rw [hf]
-    rw [Finset.prod_eq_zero (i := i) (Finset.mem_univ i) (by ring), mul_zero]
-  refine ⟨hfx, ?_, ?_, ?_⟩
-  · intro i j
-    rw [show y j + r * x i - r * x i = y j by ring]
-    rw [hg]
-    rw [Finset.prod_eq_zero (i := j) (Finset.mem_univ j) (by ring), mul_zero]
-  · intro i j
-    by_cases hx : x i = 0
-    · exact Or.inr hx
-    · left
-      have h : x i * y j / x i = y j := by
-        rw [mul_comm (x i) (y j)]
-        exact Int.mul_ediv_cancel (y j) hx
-      rw [h]
-      rw [hg]
-      rw [Finset.prod_eq_zero (i := j) (Finset.mem_univ j) (by ring), mul_zero]
-  · intro i hx j hdvd
-    have h : y j / x i * x i = y j := Int.ediv_mul_cancel hdvd
-    rw [h, hg]
-    rw [Finset.prod_eq_zero (i := j) (Finset.mem_univ j) (by ring), mul_zero]
+    (hg : ∀ z, evalPoly m b z = b0 * ∏ i : Fin m, (z - y i)) (r z : ℤ) :
+    (∀ c : ℕ → ℤ, (∀ t, evalPoly m c t = evalPoly m b (z - r * t)) →
+      resultant n m a c = a0 ^ m * b0 ^ n * ∏ i : Fin n, ∏ j : Fin m, (z - (y j + r * x i))) ∧
+    resultant n m a (fun k => if k ≤ m then b (m - k) * z ^ k else 0)
+      = a0 ^ m * b0 ^ n * ∏ i : Fin n, ∏ j : Fin m, (z - x i * y j) ∧
+    resultant n m a (fun k => if k ≤ m then b k * z ^ (m - k) else 0)
+      = a0 ^ m * b0 ^ n * ∏ i : Fin n, ∏ j : Fin m, (x i * z - y j) ∧
+    ((∀ i, x i ≠ 0) →
+      a 0 * ∏ i : Fin n, x i = (-1) ^ n * a n ∧
+      resultant n m a (fun k => if k ≤ m then b k * z ^ (m - k) else 0)
+        = (-1) ^ (m * n) * a n ^ m * b0 ^ n * ∏ i : Fin n, ∏ j : Fin m, (z - y j / x i)) := by
+  sorry
 
 /-- 41. Example: for `f = x² - x - 1` and `g = x² + x + 1`, finding the polynomials
 with roots `y_j - x_i` and `x_i y_j`. -/
