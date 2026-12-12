@@ -2221,74 +2221,73 @@ number of pivots of `G'` in the first `n` (coefficient) columns and `G'` has no 
 pivot in a coefficient column: the matrix `A'` of the first `n` columns is REF and
 reachable from `A`; `rank(A) = rank(A') = r` and `rank(G) = rank(G')`;
 `[G']_{r+1,n+1} ≠ 0` corresponds to `rank(G) > rank(A)`, and `[G']_{r+1,n+1} = 0` to
-`rank(G) = rank(A)`.
+`rank(G) = rank(A)`. When `r = m` the entry `[G']_{r+1,n+1}` does not exist: it is read
+as `0`, and the last equivalence still gives `rank(G) = rank(A)`.
 
 Encoding: `hpivn` places the first `r` pivots in coefficient columns, and `hrowr` says
-row `r` has no coefficient-column entries. Rows after `r` are zero automatically: a
-`G'` in REF with more than `r + 1` finite pivots would have its `(r + 2)`-th pivot beyond
-the coefficient columns, contradicting `hpivn` and `hrowr`. Row `r` itself may have a
-nonzero entry in the last (`B`) column -- that entry is exactly `[G']_{r+1,n+1}` -- so it
-is not forced to be zero. -/
-theorem rank_analysis_of_ref (m n r : ℕ) (hr : r < m) (A : Matrix (Fin m) (Fin n) ℚ)
+row `r` (when it exists) has no coefficient-column entries. Rows after `r` are zero
+automatically: a `G'` in REF with more than `r + 1` finite pivots would have its
+`(r + 2)`-th pivot beyond the coefficient columns, contradicting `hpivn` and `hrowr`.
+Row `r` itself may have a nonzero entry in the last (`B`) column -- that entry is
+exactly `[G']_{r+1,n+1}` -- so it is not forced to be zero. -/
+theorem rank_analysis_of_ref (m n r : ℕ) (hr : r ≤ m) (A : Matrix (Fin m) (Fin n) ℚ)
     (B : Matrix (Fin m) (Fin 1) ℚ) (G' : Matrix (Fin m) (Fin (n + 1)) ℚ)
     (hG : RowAddReach (blockConcat A B) G') (hF : IsREF G')
-    (hpiv : ∀ i : Fin r, pivot G' ⟨i, lt_trans i.isLt hr⟩ < ⊤)
-    (hpivn : ∀ i : Fin r, pivot G' ⟨i, lt_trans i.isLt hr⟩ < ((n : ℕ) : WithTop ℕ))
-    (hrowr : ∀ j : Fin n, G' ⟨r, hr⟩ (Fin.castSucc j) = 0) :
+    (hpiv : ∀ i : Fin r, pivot G' ⟨i, lt_of_lt_of_le i.isLt hr⟩ < ⊤)
+    (hpivn : ∀ i : Fin r, pivot G' ⟨i, lt_of_lt_of_le i.isLt hr⟩ < ((n : ℕ) : WithTop ℕ))
+    (hrowr : ∀ (hr' : r < m) (j : Fin n), G' ⟨r, hr'⟩ (Fin.castSucc j) = 0) :
     IsREF (G'.submatrix id Fin.castSucc) ∧
     RowAddReach A (G'.submatrix id Fin.castSucc) ∧
     rank A = rank (G'.submatrix id Fin.castSucc) ∧
+    rank (G'.submatrix id Fin.castSucc) = r ∧
     rank (blockConcat A B) = rank G' ∧
-    (G' ⟨r, hr⟩ (Fin.last n) ≠ 0 ↔ rank G' > rank (G'.submatrix id Fin.castSucc)) ∧
-    (G' ⟨r, hr⟩ (Fin.last n) = 0 ↔ rank G' = rank (G'.submatrix id Fin.castSucc)) := by
+    ((if h : r < m then G' ⟨r, h⟩ (Fin.last n) else 0) ≠ 0 ↔
+      rank G' > rank (G'.submatrix id Fin.castSucc)) ∧
+    ((if h : r < m then G' ⟨r, h⟩ (Fin.last n) else 0) = 0 ↔
+      rank G' = rank (G'.submatrix id Fin.castSucc)) := by
   have hF0 := hF
   obtain ⟨rt, hrt, h1, h2, h3⟩ := hF
   have hpivn' : ∀ i : ℕ, (hi : i < r) →
-      pivot G' ⟨i, lt_of_lt_of_le hi (Nat.le_of_lt hr)⟩ < ((n : ℕ) : WithTop ℕ) :=
+      pivot G' ⟨i, lt_of_lt_of_le hi hr⟩ < ((n : ℕ) : WithTop ℕ) :=
     fun i hi => hpivn ⟨i, hi⟩
   have hpiv_le_last : ∀ (i : Fin m), pivot G' i < ⊤ → pivot G' i ≤ ((n : ℕ) : WithTop ℕ) := by
     intro i h
     rw [pivot_eq_coe_leadOf G' i h]
     exact WithTop.coe_le_coe.mpr (Nat.lt_succ_iff.mp (leadOf _ _).isLt)
-  have hpiv_ge_r : ((n : ℕ) : WithTop ℕ) ≤ pivot G' ⟨r, hr⟩ := by
-    by_cases h : pivot G' ⟨r, hr⟩ = ⊤
-    · rw [h]; exact le_top
-    · have hlt : pivot G' ⟨r, hr⟩ < ⊤ := lt_top_iff_ne_top.mpr h
-      have hk' : pivot G' ⟨r, hr⟩ = ((leadOf (G' ⟨r, hr⟩)
-          (exists_ne_zero_of_pivot_lt G' ⟨r, hr⟩ hlt) : ℕ) : WithTop ℕ) :=
-        pivot_eq_coe_leadOf G' ⟨r, hr⟩ hlt
-      set kk := leadOf (G' ⟨r, hr⟩) (exists_ne_zero_of_pivot_lt G' ⟨r, hr⟩ hlt) with hkk
-      have hkpos : G' ⟨r, hr⟩ kk ≠ 0 := leadOf_mem _ _
-      have hkn : n ≤ (kk : ℕ) := by
-        by_contra hkn
-        rcases Fin.eq_castSucc_or_eq_last kk with ⟨j, hj⟩ | hlast
-        · rw [hj] at hkpos
-          exact hkpos (hrowr j)
-        · rw [hlast] at hkn
-          simp at hkn
-      rw [hk']
-      exact WithTop.coe_le_coe.mpr hkn
   have hrt_ge : r ≤ rt := by
     by_contra hcon
     have hlt : rt < r := not_le.mp hcon
-    have hrtm : rt < m := lt_of_lt_of_le hlt (Nat.le_of_lt hr)
-    have hz : pivot G' ⟨rt, lt_of_lt_of_le hlt (Nat.le_of_lt hr)⟩ = ⊤ :=
+    have hrtm : rt < m := lt_of_lt_of_le hlt hr
+    have hz : pivot G' ⟨rt, lt_of_lt_of_le hlt hr⟩ = ⊤ :=
       h3 rt (le_refl _) hrtm
     have hp := hpivn' rt hlt
     rw [hz] at hp
     exact absurd hp (not_lt.mpr le_top)
-  have hrt_le : rt ≤ r + 1 := by
-    by_contra hcon
-    have hlt : r + 1 < rt := by omega
-    have hlt' := h2 r hlt
-    have hle := hpiv_le_last ⟨r + 1, lt_of_lt_of_le hlt hrt⟩ (h1 (r + 1) hlt)
-    exact absurd hlt' (not_lt.mpr (le_trans hle hpiv_ge_r))
+  have hpiv_ge_r : ∀ (hrm : r < m), ((n : ℕ) : WithTop ℕ) ≤ pivot G' ⟨r, hrm⟩ := by
+    intro hrm
+    by_cases h : pivot G' ⟨r, hrm⟩ = ⊤
+    · rw [h]; exact le_top
+    · have hlt : pivot G' ⟨r, hrm⟩ < ⊤ := lt_top_iff_ne_top.mpr h
+      have hk' : pivot G' ⟨r, hrm⟩ = ((leadOf (G' ⟨r, hrm⟩)
+          (exists_ne_zero_of_pivot_lt G' ⟨r, hrm⟩ hlt) : ℕ) : WithTop ℕ) :=
+        pivot_eq_coe_leadOf G' ⟨r, hrm⟩ hlt
+      set kk := leadOf (G' ⟨r, hrm⟩) (exists_ne_zero_of_pivot_lt G' ⟨r, hrm⟩ hlt) with hkk
+      have hkpos : G' ⟨r, hrm⟩ kk ≠ 0 := leadOf_mem _ _
+      have hkn : n ≤ (kk : ℕ) := by
+        by_contra hkn
+        rcases Fin.eq_castSucc_or_eq_last kk with ⟨j, hj⟩ | hlast
+        · rw [hj] at hkpos
+          exact hkpos (hrowr hrm j)
+        · rw [hlast] at hkn
+          simp at hkn
+      rw [hk']
+      exact WithTop.coe_le_coe.mpr hkn
   have hprefix_row : ∀ (i : ℕ) (hi : r ≤ i) (hm : i < m) (j : Fin n),
       (G'.submatrix id Fin.castSucc) ⟨i, hm⟩ j = 0 := by
     intro i hi hm j
     by_cases hij : i = r
     · subst hij
-      simpa [Matrix.submatrix_apply] using hrowr j
+      simpa [Matrix.submatrix_apply] using hrowr hm j
     · have hri : r < i := by omega
       have hpi_top : pivot G' ⟨i, hm⟩ = ⊤ := by
         by_contra hne
@@ -2299,14 +2298,14 @@ theorem rank_analysis_of_ref (m n r : ℕ) (hr : r < m) (A : Matrix (Fin m) (Fin
           exact absurd hlt (lt_irrefl _)
         have hmono := pivot_lt_pivot_of_lt G' rt hrt h2 hri hirt
         have hle := hpiv_le_last ⟨i, hm⟩ hlt
-        exact absurd hmono (not_lt.mpr (le_trans hle hpiv_ge_r))
+        exact absurd hmono (not_lt.mpr (le_trans hle (hpiv_ge_r (lt_trans hri hm))))
       have hrow : ∀ c, G' ⟨i, hm⟩ c = 0 := (pivot_eq_top_iff G' _).mp hpi_top
       simpa [Matrix.submatrix_apply] using hrow (Fin.castSucc j)
   have hREF' : IsREF (G'.submatrix id Fin.castSucc) := by
-    refine ⟨r, Nat.le_of_lt hr, ?_, ?_, ?_⟩
+    refine ⟨r, hr, ?_, ?_, ?_⟩
     · intro i hi
       have hin := hpivn' i hi
-      rw [pivot_sub_eq19 G' ⟨i, lt_of_lt_of_le hi (Nat.le_of_lt hr)⟩ hin]
+      rw [pivot_sub_eq19 G' ⟨i, lt_of_lt_of_le hi hr⟩ hin]
       exact lt_of_lt_of_le hin le_top
     · intro i hi
       have hin1 := hpivn' i (by omega)
@@ -2320,52 +2319,66 @@ theorem rank_analysis_of_ref (m n r : ℕ) (hr : r < m) (A : Matrix (Fin m) (Fin
   have hrankA : rank A = rank (G'.submatrix id Fin.castSucc) := rowAddReach_rank_eq19 hA'
   have hrankG : rank (blockConcat A B) = rank G' := rowAddReach_rank_eq19 hG
   have hrankA' : rank (G'.submatrix id Fin.castSucc) = r := by
-    apply rank_eq_of_ref_rows19 _ (Nat.le_of_lt hr) hREF'
+    apply rank_eq_of_ref_rows19 _ hr hREF'
     · intro i hi
       have hin := hpivn' i hi
-      rw [pivot_sub_eq19 G' ⟨i, lt_of_lt_of_le hi (Nat.le_of_lt hr)⟩ hin]
+      rw [pivot_sub_eq19 G' ⟨i, lt_of_lt_of_le hi hr⟩ hin]
       exact lt_of_lt_of_le hin le_top
     · intro i hi hm
       rw [pivot_eq_top_iff]
       exact hprefix_row i hi hm
   have hrankG' : rank G' = rt := rank_of_ref m (n + 1) rt G' hrt hF0 h1 h2 h3
-  have hrt_cases : rt = r ∨ rt = r + 1 := by omega
-  have hb_iff : G' ⟨r, hr⟩ (Fin.last n) ≠ 0 ↔ rt = r + 1 := by
-    constructor
-    · intro hb
-      have hpivlt : pivot G' ⟨r, hr⟩ < ⊤ := by
-        have hp : ∃ c, G' ⟨r, hr⟩ c ≠ 0 := ⟨Fin.last n, hb⟩
-        rw [pivot, dif_pos hp]
-        exact WithTop.coe_lt_top _
-      by_contra hne
-      have hle : rt ≤ r := by omega
-      rw [h3 r hle hr] at hpivlt
-      exact absurd hpivlt (lt_irrefl _)
-    · intro hrt'
-      have hpivlt : pivot G' ⟨r, hr⟩ < ⊤ := h1 r (by omega)
-      have hex : ∃ c, G' ⟨r, hr⟩ c ≠ 0 := by
-        by_contra hcon
-        push_neg at hcon
-        rw [(pivot_eq_top_iff G' _).mpr hcon] at hpivlt
+  by_cases hrm : r < m
+  · have hrt_le : rt ≤ r + 1 := by
+      by_contra hcon
+      have hlt : r + 1 < rt := by omega
+      have hlt' := h2 r hlt
+      have hle := hpiv_le_last ⟨r + 1, lt_of_lt_of_le hlt hrt⟩ (h1 (r + 1) hlt)
+      exact absurd hlt' (not_lt.mpr (le_trans hle (hpiv_ge_r hrm)))
+    have hb_iff : G' ⟨r, hrm⟩ (Fin.last n) ≠ 0 ↔ rt = r + 1 := by
+      constructor
+      · intro hb
+        have hpivlt : pivot G' ⟨r, hrm⟩ < ⊤ := by
+          have hp : ∃ c, G' ⟨r, hrm⟩ c ≠ 0 := ⟨Fin.last n, hb⟩
+          rw [pivot, dif_pos hp]
+          exact WithTop.coe_lt_top _
+        by_contra hne
+        have hle : rt ≤ r := by omega
+        rw [h3 r hle hrm] at hpivlt
         exact absurd hpivlt (lt_irrefl _)
-      obtain ⟨c, hc⟩ := hex
-      rcases Fin.eq_castSucc_or_eq_last c with ⟨j, rfl⟩ | rfl
-      · exact absurd (hrowr j) hc
-      · exact hc
-  have h0iff : G' ⟨r, hr⟩ (Fin.last n) = 0 ↔ rt = r := by
-    constructor
-    · intro hb
-      by_contra hne
-      have h1 : rt = r + 1 := by omega
-      exact (hb_iff.mpr h1) (by simpa using hb)
-    · intro h
-      by_contra hne
-      have : rt = r + 1 := hb_iff.mp hne
+      · intro hrt'
+        have hpivlt : pivot G' ⟨r, hrm⟩ < ⊤ := h1 r (by omega)
+        have hex : ∃ c, G' ⟨r, hrm⟩ c ≠ 0 := by
+          by_contra hcon
+          push_neg at hcon
+          rw [(pivot_eq_top_iff G' _).mpr hcon] at hpivlt
+          exact absurd hpivlt (lt_irrefl _)
+        obtain ⟨c, hc⟩ := hex
+        rcases Fin.eq_castSucc_or_eq_last c with ⟨j, rfl⟩ | rfl
+        · exact absurd (hrowr hrm j) hc
+        · exact hc
+    have h0iff : G' ⟨r, hrm⟩ (Fin.last n) = 0 ↔ rt = r := by
+      constructor
+      · intro hb
+        by_contra hne
+        have hcase : rt = r + 1 := by omega
+        exact (hb_iff.mpr hcase) (by simpa using hb)
+      · intro h
+        by_contra hne
+        have : rt = r + 1 := hb_iff.mp hne
+        omega
+    refine ⟨hREF', hA', hrankA, hrankA', hrankG, ?_, ?_⟩
+    · rw [dif_pos hrm, hb_iff, hrankG', hrankA']
       omega
-  refine ⟨hREF', hA', hrankA, hrankG, ?_, ?_⟩
-  · rw [hrankG', hrankA', hb_iff]
-    omega
-  · rw [hrankG', hrankA', h0iff]
+    · rw [dif_pos hrm, h0iff, hrankG', hrankA']
+  · have hle : m ≤ r := not_lt.mp hrm
+    have hrt_eq : rt = r := le_antisymm (le_trans hrt hle) hrt_ge
+    have hif : (if h : r < m then G' ⟨r, h⟩ (Fin.last n) else 0) = 0 := dif_neg hrm
+    refine ⟨hREF', hA', hrankA, hrankA', hrankG, ?_, ?_⟩
+    · rw [hif, hrankG', hrankA', hrt_eq]
+      simp
+    · rw [hif, hrankG', hrankA', hrt_eq]
+      simp
 
 private lemma col_bc_left20 {m n : ℕ} (A : Matrix (Fin m) (Fin n) ℚ) (B : Matrix (Fin m) (Fin 1) ℚ)
     (j : Fin n) : (blockConcat A B).col j.castSucc = A.col j := by
