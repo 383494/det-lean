@@ -418,11 +418,15 @@ positions `i` and `i + 1`), from left to right. -/
 def adjacentSwaps (l : List ℤ) (idxs : List ℕ) : List ℤ :=
   idxs.foldl (fun l i => swapAt l i (i+1)) l
 
-/-- 9. Example: on `3, 2, 5, 1, 4`, swapping positions `0` and `2` gives
-`5, 2, 3, 1, 4`, which also equals three adjacent transpositions. -/
+/-- 9. Example: for the permutation I `3, 2, 5, 1, 4`, swapping the values `3` and
+`1` (at positions `1` and `4`, 1-based) gives II `1, 2, 5, 3, 4`, and II is also
+obtained from I by `2 * (4 - 1) - 1 = 2 * 3 - 1 = 5` adjacent transpositions:
+swap `3` with `2`, then `3` with `5`, then `3` with `1`, then `5` with `1`, then
+`2` with `1`. -/
 theorem example_swapAt :
-    swapAt [3, 2, 5, 1, 4] 0 2 = [5, 2, 3, 1, 4] ∧
-    swapAt (swapAt (swapAt [3, 2, 5, 1, 4] 0 1) 1 2) 0 1 = [5, 2, 3, 1, 4] := by
+    swapAt [3, 2, 5, 1, 4] 0 3 = [1, 2, 5, 3, 4] ∧
+    adjacentSwaps [3, 2, 5, 1, 4] [0, 1, 2, 1, 0] = [1, 2, 5, 3, 4] ∧
+    [0, 1, 2, 1, 0].length = 2 * 3 - 1 := by
   decide
 
 lemma length_swapAt (l : List ℤ) (i j : ℕ) : (swapAt l i j).length = l.length := by
