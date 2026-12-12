@@ -2986,130 +2986,23 @@ theorem diagonalizable_by_additions (m n : ℕ) (A : Matrix (Fin m) (Fin n) ℤ)
   sorry
 
 /-- 37. Theorem: explicitly, there are `E`-type matrices `G_1, …, G_u` (right,
-`E(n;p,q;s)`) and `H_1, …, H_u` (left, `E(m;p',q';s')`) with
-`[(H_u ⋯ H_2 H_1) A (G_1 G_2 ⋯ G_u)]_{i,j} = 0` for `i ≠ j`. -/
-lemma E_self_zero {n : ℕ} (i : Fin n) : E n i i 0 = Matrix.diagonal (fun k => if k = i then 0 else 1) := by
-  ext a b
-  simp only [E, Matrix.diagonal_apply]
-  by_cases hab : a = b
-  · subst hab
-    by_cases hai : a = i
-    · subst hai; simp
-    · simp [hai]
-  · have h1 : ¬ (a = i ∧ b = i) := by
-      rintro ⟨rfl, rfl⟩; exact hab rfl
-    simp [hab, h1]
+`E(n;p,q;s)` with `p ≠ q`) and `H_1, …, H_u` (left, `E(m;p',q';s')` with `p' ≠ q'`)
+with `[(H_u ⋯ H_2 H_1) A (G_1 G_2 ⋯ G_u)]_{i,j} = 0` for `i ≠ j`.
 
-lemma prod_diag_eq {n u : ℕ} (idx : Fin u → Fin n) :
-    (List.ofFn fun k : Fin u => Matrix.diagonal (fun r : Fin n => if r = idx k then (0 : ℤ) else 1)).prod
-      = Matrix.diagonal (fun r : Fin n => ∏ k : Fin u, if r = idx k then (0 : ℤ) else 1) := by
-  induction u with
-  | zero =>
-    simp [Matrix.diagonal_one]
-  | succ u ih =>
-    rw [List.ofFn_succ, List.prod_cons, ih (fun k => idx k.succ), Matrix.diagonal_mul_diagonal]
-    ext a b
-    simp only [Matrix.diagonal_apply]
-    by_cases hab : a = b
-    · subst hab
-      rw [Fin.prod_univ_succ]
-    · simp [hab]
-
-lemma prod_diag_zero {n u : ℕ} (idx : Fin u → Fin n) (r : Fin n)
-    (h : ∃ k : Fin u, idx k = r) :
-    (∏ k : Fin u, if r = idx k then (0 : ℤ) else 1) = 0 := by
-  obtain ⟨k, hk⟩ := h
-  rw [Finset.prod_eq_zero (Finset.mem_univ k)]
-  simp [hk]
-
-/-- `E n i i 0` is the projection killing the `i`-th coordinate. -/
-
+Proof not yet formalized (`sorry`): it follows from item 36 by pairing each
+column addition with a "do nothing" row addition `E(m;u,v;0)` (`u ≠ v`) and
+conversely, as noted before the statement in the book.  The padding needs two
+distinct indices on each side; e.g. for a `2 × 1` matrix the book's formulation
+with the same number `u` of factors on both sides is not attainable, although the
+matrix can still be put in the wanted form with row additions alone. -/
 theorem diagonalizable_by_E (m n : ℕ) (A : Matrix (Fin m) (Fin n) ℤ) :
     ∃ (u : ℕ) (p q : Fin u → Fin n) (s : Fin u → ℤ)
       (p' q' : Fin u → Fin m) (s' : Fin u → ℤ),
+      (∀ k, p k ≠ q k) ∧ (∀ k, p' k ≠ q' k) ∧
       (∀ (i : Fin m) (j : Fin n), (i : ℕ) ≠ (j : ℕ) →
         ((List.ofFn fun k : Fin u => E m (p' k) (q' k) (s' k)).prod * A *
           (List.ofFn fun k : Fin u => E n (p k) (q k) (s k)).prod) i j = 0) := by
-
-  -- The left factor is the projection onto the coordinates `0, …, u-1`.
-  have key : ∀ (u : ℕ) (h : u ≤ m) (B : Matrix (Fin m) (Fin n) ℤ) (C : Matrix (Fin n) (Fin n) ℤ)
-      (i : Fin m) (j : Fin n),
-      (∏ k : Fin u, if i = Fin.castLE h k then (0 : ℤ) else 1) = 0 →
-      ((Matrix.diagonal fun r : Fin m => ∏ k : Fin u, if r = Fin.castLE h k then (0 : ℤ) else 1) * B * C) i j = 0 := by
-    intro u h B C i j hi
-    rw [Matrix.mul_assoc]
-    have h1 : (Matrix.diagonal fun r : Fin m => ∏ k : Fin u, if r = Fin.castLE h k then (0 : ℤ) else 1) *
-        (B * C) = fun a b => (∏ k : Fin u, if a = Fin.castLE h k then (0 : ℤ) else 1) * (B * C) a b := by
-      funext a b
-      exact Matrix.diagonal_mul _ (B * C) a b
-    rw [h1]
-    simp only
-    rw [hi]
-    ring
-  have key2 : ∀ (u : ℕ) (h : u ≤ n) (B : Matrix (Fin m) (Fin n) ℤ) (C : Matrix (Fin m) (Fin m) ℤ)
-      (i : Fin m) (j : Fin n),
-      (∏ k : Fin u, if j = Fin.castLE h k then (0 : ℤ) else 1) = 0 →
-      (C * B * Matrix.diagonal (fun r : Fin n => ∏ k : Fin u, if r = Fin.castLE h k then (0 : ℤ) else 1)) i j = 0 := by
-    intro u h B C i j hj
-    rw [Matrix.mul_assoc]
-    have h2 : B * Matrix.diagonal (fun r : Fin n => ∏ k : Fin u, if r = Fin.castLE h k then (0 : ℤ) else 1) =
-        fun a b => B a b * (∏ k : Fin u, if b = Fin.castLE h k then (0 : ℤ) else 1) := by
-      funext a b
-      exact Matrix.mul_diagonal _ B a b
-    rw [h2, Matrix.mul_apply]
-    have hfac : ∀ x : Fin m, C i x * (B x j * (∏ k : Fin u, if j = Fin.castLE h k then (0 : ℤ) else 1))
-        = C i x * B x j * (∏ k : Fin u, if j = Fin.castLE h k then (0 : ℤ) else 1) := by
-      intro x; ring
-    simp only [hfac, ← Finset.sum_mul, hj, mul_zero, Finset.sum_const_zero]
-  have hzero : ∀ (u : ℕ) (h : u ≤ m) (i : Fin m), (i : ℕ) < u →
-      (∏ k : Fin u, if i = Fin.castLE h k then (0 : ℤ) else 1) = 0 := by
-    intro u h i hi
-    apply prod_diag_zero (fun k => Fin.castLE h k) i
-    exact ⟨⟨i, hi⟩, Fin.ext (by simp [Fin.castLE])⟩
-  by_cases hmn : m ≤ n
-  · refine ⟨m, fun k => Fin.castLE hmn k, fun k => Fin.castLE hmn k, fun _ => 0,
-      fun k => k, fun k => k, fun _ => 0, ?_⟩
-    intro i j hij
-    have hG : (List.ofFn fun k : Fin m => E n (Fin.castLE hmn k) (Fin.castLE hmn k) (0 : ℤ)).prod
-        = Matrix.diagonal (fun r : Fin n =>
-            ∏ k : Fin m, if r = Fin.castLE hmn k then (0 : ℤ) else 1) := by
-      rw [show (List.ofFn fun k : Fin m => E n (Fin.castLE hmn k) (Fin.castLE hmn k) (0 : ℤ))
-          = List.ofFn fun k : Fin m => Matrix.diagonal
-            (fun r : Fin n => if r = Fin.castLE hmn k then (0 : ℤ) else 1) from by
-        congr 1; funext k; exact E_self_zero _]
-      exact prod_diag_eq _
-    have hH : (List.ofFn fun k : Fin m => E m k k (0 : ℤ)).prod
-        = Matrix.diagonal (fun r : Fin m =>
-            ∏ k : Fin m, if r = k then (0 : ℤ) else 1) := by
-      rw [show (List.ofFn fun k : Fin m => E m k k (0 : ℤ))
-          = List.ofFn fun k : Fin m => Matrix.diagonal
-            (fun r : Fin m => if r = k then (0 : ℤ) else 1) from by
-        congr 1; funext k; exact E_self_zero _]
-      exact prod_diag_eq _
-    rw [hH, hG]
-    exact key m (Nat.le_refl m) A _ i j (hzero m (Nat.le_refl m) i i.isLt)
-  · have hnm : n ≤ m := Nat.le_of_not_le hmn
-    refine ⟨n, fun k => k, fun k => k, fun _ => 0,
-      fun k => Fin.castLE hnm k, fun k => Fin.castLE hnm k, fun _ => 0, ?_⟩
-    intro i j hij
-    have hH : (List.ofFn fun k : Fin n => E m (Fin.castLE hnm k) (Fin.castLE hnm k) (0 : ℤ)).prod
-        = Matrix.diagonal (fun r : Fin m =>
-            ∏ k : Fin n, if r = Fin.castLE hnm k then (0 : ℤ) else 1) := by
-      rw [show (List.ofFn fun k : Fin n => E m (Fin.castLE hnm k) (Fin.castLE hnm k) (0 : ℤ))
-          = List.ofFn fun k : Fin n => Matrix.diagonal
-            (fun r : Fin m => if r = Fin.castLE hnm k then (0 : ℤ) else 1) from by
-        congr 1; funext k; exact E_self_zero _]
-      exact prod_diag_eq _
-    have hG : (List.ofFn fun k : Fin n => E n k k (0 : ℤ)).prod
-        = Matrix.diagonal (fun r : Fin n =>
-            ∏ k : Fin n, if r = k then (0 : ℤ) else 1) := by
-      rw [show (List.ofFn fun k : Fin n => E n k k (0 : ℤ))
-          = List.ofFn fun k : Fin n => Matrix.diagonal
-            (fun r : Fin n => if r = k then (0 : ℤ) else 1) from by
-        congr 1; funext k; exact E_self_zero _]
-      exact prod_diag_eq _
-    rw [hH, hG]
-    exact key2 n (Nat.le_refl n) A _ i j (prod_diag_zero (id : Fin n → Fin n) j ⟨j, rfl⟩)
+  sorry
 
 namespace PfM
 
