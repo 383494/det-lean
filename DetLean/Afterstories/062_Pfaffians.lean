@@ -3049,13 +3049,18 @@ theorem diagonalizable_by_additions (m n : ℕ) (A : Matrix (Fin m) (Fin n) ℤ)
 `E(n;p,q;s)` with `p ≠ q`) and `H_1, …, H_u` (left, `E(m;p',q';s')` with `p' ≠ q'`)
 with `[(H_u ⋯ H_2 H_1) A (G_1 G_2 ⋯ G_u)]_{i,j} = 0` for `i ≠ j`.
 
+The hypotheses `2 ≤ m` and `2 ≤ n` are needed: for `n = 1` no `E(1;p,q;s)` with
+`p ≠ q` exists, so every `G_k` is absent and the right product is the identity;
+likewise for `m = 1`.  Then `B = A`, which need not have zero off-diagonal
+entries (e.g. `A = !![1; 2]` for `m = 2`, `n = 1` requires `B 1 0 = 0` but
+`A 1 0 = 2`).  The book's padding argument implicitly assumes both dimensions are
+at least `2`.
+
 Proof not yet formalized (`sorry`): it follows from item 36 by pairing each
 column addition with a "do nothing" row addition `E(m;u,v;0)` (`u ≠ v`) and
-conversely, as noted before the statement in the book.  The padding needs two
-distinct indices on each side; e.g. for a `2 × 1` matrix the book's formulation
-with the same number `u` of factors on both sides is not attainable, although the
-matrix can still be put in the wanted form with row additions alone. -/
-theorem diagonalizable_by_E (m n : ℕ) (A : Matrix (Fin m) (Fin n) ℤ) :
+conversely, as noted before the statement in the book. -/
+theorem diagonalizable_by_E (m n : ℕ) (hm : 2 ≤ m) (hn : 2 ≤ n)
+    (A : Matrix (Fin m) (Fin n) ℤ) :
     ∃ (u : ℕ) (p q : Fin u → Fin n) (s : Fin u → ℤ)
       (p' q' : Fin u → Fin m) (s' : Fin u → ℤ),
       (∀ k, p k ≠ q k) ∧ (∀ k, p' k ≠ q' k) ∧
