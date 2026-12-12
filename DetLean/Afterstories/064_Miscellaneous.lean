@@ -3119,7 +3119,7 @@ lemma submatrixDel_swap_det {n : ℕ} (A : Matrix (Fin n) (Fin n) ℤ) (hA : IsA
       (({k, i}ᶜ : Finset (Fin n)).orderEmbOfFin (k := n - 2) (by rw [Finset.card_compl, Finset.card_pair hik.symm, Fintype.card_fin])) =
       -(A.submatrix
       (({i, k}ᶜ : Finset (Fin n)).orderEmbOfFin (k := n - 2) (by rw [Finset.card_compl, Finset.card_pair hik, Fintype.card_fin]))
-      (({i, l}ᶜ : Finset (Fin n)).orderEmbOfFin (k := n - 2) (by rw [Finset.card_compl, Finset.card_pair hil, Fintype.card_fin])))ᵀ := by
+      (({i, l}ᶜ : Finset (Fin n)).orderEmbOfFin (k := n - 2) (by rw [Finset.card_compl, Finset.card_pair hil, Fintype.card_fin]))).transpose := by
     ext a b
     simp only [Matrix.submatrix_apply, Matrix.transpose_apply, Matrix.neg_apply]
     rw [hki b]
