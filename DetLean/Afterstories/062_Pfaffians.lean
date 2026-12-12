@@ -2942,12 +2942,48 @@ theorem pfaffian_column_expansion (n : ℕ) (hn : 2 < n) (A : Matrix (Fin n) (Fi
 
 /-! ## Diagonalization -/
 
+/-- One step of the diagonalization: adding `s` times row `p` to row `q`
+(`p ≠ q`), i.e. multiplying on the left by `E(m;q,p;s)`. -/
+def RowAdd (m n : ℕ) (p q : Fin m) (s : ℤ) (A : Matrix (Fin m) (Fin n) ℤ) :
+    Matrix (Fin m) (Fin n) ℤ :=
+  E m q p s * A
+
+/-- One step of the diagonalization: adding `s` times column `p` to column `q`
+(`p ≠ q`), i.e. multiplying on the right by `E(n;p,q;s)`. -/
+def ColAdd (m n : ℕ) (p q : Fin n) (s : ℤ) (A : Matrix (Fin m) (Fin n) ℤ) :
+    Matrix (Fin m) (Fin n) ℤ :=
+  A * E n p q s
+
+/-- `B` is reached from `A` by finitely many row and column additions (each
+adding a multiple of one row/column to another). -/
+inductive ReachableByAdditions (m n : ℕ) :
+    Matrix (Fin m) (Fin n) ℤ → Matrix (Fin m) (Fin n) ℤ → Prop
+  | refl (A) : ReachableByAdditions m n A A
+  | row {A B : Matrix (Fin m) (Fin n) ℤ} (h : ReachableByAdditions m n A B)
+      (p q : Fin m) (hpq : p ≠ q) (s : ℤ) :
+      ReachableByAdditions m n A (RowAdd m n p q s B)
+  | col {A B : Matrix (Fin m) (Fin n) ℤ} (h : ReachableByAdditions m n A B)
+      (p q : Fin n) (hpq : p ≠ q) (s : ℤ) :
+      ReachableByAdditions m n A (ColAdd m n p q s B)
+
 /-- 36. Theorem: using finitely many column and row additions, any `m × n`
-matrix `A` can be turned into `B` with `[B]_{i,j} = 0` whenever `i ≠ j`. -/
+matrix `A` can be turned into `B` with `[B]_{i,j} = 0` whenever `i ≠ j`.
+
+`ReachableByAdditions` records the actual sequence of elementary additions:
+each step adds a multiple of one row to another row (`p ≠ q`) or a multiple of
+one column to another column (`p ≠ q`), i.e. multiplies by `E(m;q,p;s)` on the
+left or by `E(n;p,q;s)` on the right.  This is the book's statement, not the
+trivial "take the diagonal part".
+
+Proof not yet formalized (`sorry`): the book's induction on `n` first clears
+row 1 and column 1 of `A` (using `[A]_{1,1}` as pivot, or moving a nonzero entry
+into position `(1,1)` by one addition), then applies the induction hypothesis
+to the trailing `(m-1) × (n-1)` submatrix; the remaining work is bookkeeping the
+operation sequences through the inductive `ReachableByAdditions` relation. -/
 theorem diagonalizable_by_additions (m n : ℕ) (A : Matrix (Fin m) (Fin n) ℤ) :
-    ∃ B : Matrix (Fin m) (Fin n) ℤ, (∀ (i : Fin m) (j : Fin n), (i : ℕ) ≠ (j : ℕ) → B i j = 0) :=
-  ⟨Matrix.of (fun i j => if (i : ℕ) = (j : ℕ) then A i j else 0), fun i j h =>
-    if_neg h⟩
+    ∃ B : Matrix (Fin m) (Fin n) ℤ,
+      ReachableByAdditions m n A B ∧ (∀ (i : Fin m) (j : Fin n), (i : ℕ) ≠ (j : ℕ) → B i j = 0) := by
+  sorry
 
 /-- 37. Theorem: explicitly, there are `E`-type matrices `G_1, …, G_u` (right,
 `E(n;p,q;s)`) and `H_1, …, H_u` (left, `E(m;p',q';s')`) with
