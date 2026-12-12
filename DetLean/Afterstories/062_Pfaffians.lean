@@ -10904,3 +10904,51 @@ lemma finrank_span_pair_eq_two {e f : V} (hli : LinearIndependent K ![e, f]) :
   rw [finrank_span_eq_card hli, Fintype.card_fin]
 
 end PfCanonInd
+
+namespace Det
+namespace PfCanonInd
+
+variable {K V : Type*} [Field K] [AddCommGroup V] [Module K V] [FiniteDimensional K V]
+
+/-- In a two-dimensional space, a pair pairing nontrivially spans the whole space. -/
+lemma span_eq_top_of_pair_nondegenerate (B : LinearMap.BilinForm K V) (hB : B.IsAlt)
+    {e f : V} (hef : B e f ≠ 0) (h2 : finrank K V = 2) :
+    Submodule.span K {e, f} = ⊤ := by
+  have hli : LinearIndependent K ![e, f] := by
+    rw [LinearIndependent.pair_iff]
+    intro a b hab
+    have h1 := congrArg (B e) hab
+    have h2' := congrArg (B f) hab
+    simp only [map_add, map_smul, LinearMap.add_apply, LinearMap.smul_apply,
+      smul_eq_mul, map_zero, Pi.zero_apply] at h1 h2'
+    have hfe : B f e = -B e f := by
+      have h0 : -(B e) f = (B f) e := hB.neg_eq e f
+      exact h0.symm
+    rw [hB.self_eq_zero e, mul_zero, zero_add] at h1
+    rw [hB.self_eq_zero f, mul_zero, add_zero] at h2'
+    rw [hfe] at h2'
+    constructor
+    · rcases mul_eq_zero.mp h2' with h | h
+      · exact h
+      · exact absurd (neg_eq_zero.mp h) hef
+    · rcases mul_eq_zero.mp h1 with h | h
+      · exact h
+      · exact absurd h hef
+  have hd : finrank K (Submodule.span K {e, f}) = 2 := by
+    have hspan : Submodule.span K (Set.range ![e, f]) = Submodule.span K {e, f} := by
+      congr 1
+      ext x
+      constructor
+      · rintro ⟨a, rfl⟩
+        fin_cases a <;> simp
+      · intro hx
+        rw [Set.mem_insert_iff, Set.mem_singleton_iff] at hx
+        rcases hx with rfl | rfl
+        · exact ⟨0, rfl⟩
+        · exact ⟨1, rfl⟩
+    rw [← hspan, finrank_span_eq_card hli, Fintype.card_fin]
+  have := Submodule.finrank_le (Submodule.span K {e, f} : Submodule K V)
+  rw [hd, h2] at this
+  exact Submodule.eq_top_of_finrank_eq (by rw [hd, h2])
+
+end PfCanonInd
