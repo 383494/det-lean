@@ -2119,11 +2119,12 @@ private lemma neg_one_pow_sq (k : ℕ) : ((-1 : ℤ) ^ (k + 1)) ^ 2 = 1 := by
   rw [pow_two, ← pow_add, show k + 1 + (k + 1) = 2 * (k + 1) from by ring, pow_mul]
   norm_num
 
-/-- 20. Example: `Δ(0,a₀,…,aₘ) = a₀² Δ(a₀,…,aₘ)`.
+/-- 20. Example: `Δ(0,a₁,…,aₙ) = a₁² Δ(a₁,…,aₙ)` for `n ≥ 2`.
 
-Statement corrected: the original encoding wrote the right-hand side as
-`a₁² Δ(a₁,…)`, which is false for `n ≥ 3`; the correct identity shifts the
-coefficients (`Δ(0 :: a) = a₀² Δ(a)`), and is proved here in that form. -/
+Here `a` is the coefficient sequence of the shorter polynomial
+(`a₀, a₁, …` standing for `a₁, …, aₙ` of the book) and `Delta n` is the book's
+`Δ` on `n + 1` coefficients, so this is exactly the book's identity under the
+relabeling `a 0 ↔ a₁`, `Δₙ ↔ Δ_{n-1}`. -/
 theorem Delta_zero_cons (n : ℕ) (hn : 2 ≤ n) (a : ℕ → ℤ) :
     Delta n (fun k => if k = 0 then 0 else a (k - 1))
       = a 0 ^ 2 * Delta (n - 1) a := by
