@@ -2202,7 +2202,17 @@ indexed with the degrees swapped relative to the truncation hypotheses
 (`a` is truncated at `m`, `b` at `n`, so `S(f,g)` is `S(f,g;m,n)`). As encoded
 the statement is FALSE: for `m = 1`, `n = 2`, `a = (-2, 1, 0, …)` and
 `b = (1, -1, -2, 0, …)` the left side is `1458` but the right side is `2`
-(checked with `decide`). With the indices corrected below the identity holds. -/
+(checked with `decide`). With the indices corrected below the identity holds.
+
+Still open. The exponent bookkeeping matches: if `a = a₀ ∏ (x - xᵢ)` and
+`b = b₀ ∏ (x - yⱼ)` then both sides are `(∏_{i,j} (xᵢ - yⱼ)²) * (∏_{i<k} (xᵢ - xₖ)²) *
+(∏_{j<l} (yⱼ - yₗ)²)` times `a₀ ^ (2m+2n-1) * b₀ ^ (2m+2n-1)` (e.g. for `m = n = 2`
+both sides are `144 a₀⁷ b₀⁷`). The remaining gap is structural: the factorized
+route needs `a` and `b` to split into linear factors over `ℤ`, which fails for
+arbitrary coefficients, so a complete proof needs a factorization-free route
+(e.g. the block triangularization of the Sylvester matrix sketched for item 21).
+The pieces that compile are `derivEval_polyMul`, its root specializations,
+`coeffOf_eq_of_agree`, `resultant_eq_of_agree` and `resultant_self_eq_zero`. -/
 theorem resultant_mul_deriv (m n : ℕ) (a b : ℕ → ℤ) (hmn : 1 ≤ m + n)
     (ha : ∀ k, m < k → a k = 0) (hb : ∀ k, n < k → b k = 0) :
     resultant (m + n) (m + n - 1) (polyMul a b) (polyDeriv (m + n) (polyMul a b))
