@@ -10952,3 +10952,16 @@ lemma span_eq_top_of_pair_nondegenerate (B : LinearMap.BilinForm K V) (hB : B.Is
   exact Submodule.eq_top_of_finrank_eq (by rw [hd, h2])
 
 end PfCanonInd
+
+namespace Det
+namespace PfCanonInd
+
+variable {n : ℕ}
+
+/-- The second elementary column operation, in the form `A * E p q s` at the column `p`. -/
+lemma mul_E_apply_col (A : Matrix (Fin n) (Fin n) ℤ) (p q : Fin n) (hpq : p ≠ q) (s : ℤ)
+    (i : Fin n) (j : Fin n) :
+    (A * E n p q s) i j = (if j = q then A i q + s * A i p else A i j) := by
+  rw [mul_E_column n A p q hpq s]
+
+end PfCanonInd
