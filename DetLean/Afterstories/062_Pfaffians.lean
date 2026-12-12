@@ -462,7 +462,7 @@ def E (n : ℕ) (p q : Fin n) (s : ℤ) : Matrix (Fin n) (Fin n) ℤ :=
 
 
 /-- The vector `e_p` with `s` at `p`, `1` at `q` and `0` elsewhere (`p ≠ q`). -/
-private theorem mulVec_E_col {n : ℕ} (A : Matrix (Fin n) (Fin n) ℤ) (p q : Fin n)
+private theorem mulVec_E_col {m n : ℕ} (A : Matrix (Fin m) (Fin n) ℤ) (p q : Fin n)
     (hpq : p ≠ q) (s : ℤ) :
     A *ᵥ (fun i => if i = p then s else if i = q then 1 else 0)
       = fun i => A i q + s * A i p := by
@@ -508,8 +508,8 @@ private theorem E_eq_updateCol {n : ℕ} (p q : Fin n) (hpq : p ≠ q) (s : ℤ)
     · simp [E, hij, hj]
 
 /-- 14. Theorem: adding `s` times column `p` of `A` to column `q` (leaving the
-other columns) gives `A E(n;p,q;s)`. -/
-theorem mul_E_column (n : ℕ) (A : Matrix (Fin n) (Fin n) ℤ) (p q : Fin n)
+other columns) gives `A E(n;p,q;s)`, for an `m × n` matrix `A`. -/
+theorem mul_E_column (n : ℕ) {m : ℕ} (A : Matrix (Fin m) (Fin n) ℤ) (p q : Fin n)
     (hpq : p ≠ q) (s : ℤ) :
     A * E n p q s = fun i j => if j = q then A i q + s * A i p else A i j := by
   rw [E_eq_updateCol p q hpq, Matrix.mul_updateCol, Matrix.mul_one, mulVec_E_col A p q hpq]
@@ -519,8 +519,8 @@ theorem mul_E_column (n : ℕ) (A : Matrix (Fin n) (Fin n) ℤ) (p q : Fin n)
   · rw [if_neg hj, Matrix.updateCol_ne hj]
 
 /-- 15. Theorem: adding `s` times row `p` of `A` to row `q` (leaving the other
-rows) gives `E(m;q,p;s) A`. -/
-theorem E_mul_row (m : ℕ) (A : Matrix (Fin m) (Fin m) ℤ) (p q : Fin m)
+rows) gives `E(m;q,p;s) A`, for an `m × n` matrix `A`. -/
+theorem E_mul_row (m : ℕ) {n : ℕ} (A : Matrix (Fin m) (Fin n) ℤ) (p q : Fin m)
     (hpq : p ≠ q) (s : ℤ) :
     E m q p s * A = fun i j => if i = q then A q j + s * A p j else A i j := by
   have h := mul_E_column m Aᵀ p q hpq s
@@ -537,6 +537,7 @@ theorem E_mul_row (m : ℕ) (A : Matrix (Fin m) (Fin m) ℤ) (p q : Fin m)
     simp [Matrix.transpose_apply]
   · rw [if_neg hi, Matrix.transpose_apply, if_neg hi]
     simp [Matrix.transpose_apply]
+
 
 /-- 16. Theorem: for antisymmetric `A`, a column addition followed by the
 corresponding row addition keeps the matrix antisymmetric; doing the row
