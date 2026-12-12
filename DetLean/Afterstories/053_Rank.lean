@@ -858,12 +858,48 @@ private lemma lead_mem_pivots {m n : ℕ} (A : Matrix (Fin m) (Fin n) ℚ)
       exact ⟨x, by omega, hpx⟩
 
 
+private lemma isREF_zero (m n : ℕ) : IsREF (0 : Matrix (Fin m) (Fin n) ℚ) := by
+  refine ⟨0, by omega, ?_, ?_, ?_⟩
+  · intro i hi
+    omega
+  · intro i hi
+    omega
+  · intro i hi hi'
+    rw [pivot_eq_top_iff]
+    intro j
+    simp
+
+private lemma isREF_one_row (n : ℕ) (A : Matrix (Fin 1) (Fin n) ℚ) : IsREF A := by
+  by_cases h : ∀ j, A 0 j = 0
+  · refine ⟨0, by omega, ?_, ?_, ?_⟩
+    · intro i hi
+      omega
+    · intro i hi
+      omega
+    · intro i hi hi'
+      rw [pivot_eq_top_iff]
+      have hi0 : i = 0 := by omega
+      subst hi0
+      exact h
+  · push_neg at h
+    obtain ⟨j, hj⟩ := h
+    have hex : ∃ j : Fin n, A ⟨0, by omega⟩ j ≠ 0 := ⟨j, hj⟩
+    refine ⟨1, by omega, ?_, ?_, ?_⟩
+    · intro i hi
+      have hi0 : i = 0 := by omega
+      subst hi0
+      rw [pivot, dif_pos hex]
+      exact WithTop.coe_lt_top _
+    · intro i hi
+      omega
+    · intro i hi hi'
+      omega
+
 /-- 12. Example: the zero matrix and `1 × n` matrices are REF; several concrete
 matrices are REF and several others are not. -/
-theorem example_ref_matrices :
-    IsREF (0 : Matrix (Fin 0) (Fin 0) ℚ) ∧
-    IsREF (!![3, 0, 7, 2] : Matrix (Fin 1) (Fin 4) ℚ) ∧
-    IsREF (!![0, 0, 5, 0, 1] : Matrix (Fin 1) (Fin 5) ℚ) ∧
+theorem example_ref_matrices (m n : ℕ) (A : Matrix (Fin 1) (Fin n) ℚ) :
+    IsREF (0 : Matrix (Fin m) (Fin n) ℚ) ∧
+    IsREF A ∧
     IsREF (!![6, 8, 15; 0, 4, 15; 0, 0, 15] : Matrix (Fin 3) (Fin 3) ℚ) ∧
     IsREF (!![37, 0, 73, 0, 1; 0, 39, 54, 93, 0; 0, 0, 0, 86, 20; 0, 0, 0, 0, 0] :
       Matrix (Fin 4) (Fin 5) ℚ) ∧
@@ -873,7 +909,8 @@ theorem example_ref_matrices :
     ¬ IsREF (!![37, 73, 0, 0; 0, 39, 0, 93; 0, 86, 20, 0; 0, 0, 0, 0] :
       Matrix (Fin 4) (Fin 4) ℚ) ∧
     ¬ IsREF (!![0, 0, 0, 6; 0, 0, 2, 0; 0, 8, 0, 0] : Matrix (Fin 3) (Fin 4) ℚ) := by
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> rw [IsREF_decide] <;> decide
+  refine ⟨isREF_zero m n, isREF_one_row n A, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
+    rw [IsREF_decide] <;> decide
 
 private lemma rowAddReach_swap {m n : ℕ} (A : Matrix (Fin m) (Fin n) ℚ) (p q : Fin m)
     (hpq : p ≠ q) :
