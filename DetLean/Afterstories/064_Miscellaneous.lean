@@ -3092,3 +3092,48 @@ private lemma updateRow_updateCol_eq (n : ℕ) (A : Matrix (Fin n) (Fin n) ℤ)
     · rw [if_neg ha]
 
 end Det
+
+namespace Det
+
+lemma monotone_to_emb {n : ℕ} {s : Finset (Fin n)} {k : ℕ} (h : s.card = k)
+    {f : Fin k → Fin n} (hfs : ∀ x, f x ∈ s) (hmono : StrictMono f) : f = s.orderEmbOfFin h :=
+  Finset.orderEmbOfFin_unique h hfs hmono
+
+lemma submatrixDel_swap_det {n : ℕ} (A : Matrix (Fin n) (Fin n) ℤ) (hA : IsAntisymmetric n A)
+    (i k l : Fin n) (hik : i ≠ k) (hil : i ≠ l) (hkl : k ≠ l) :
+    Matrix.det (A.submatrix
+        (({i, l}ᶜ : Finset (Fin n)).orderEmbOfFin (k := n - 2) (by rw [Finset.card_compl, Finset.card_pair hil, Fintype.card_fin]))
+        (({k, i}ᶜ : Finset (Fin n)).orderEmbOfFin (k := n - 2) (by rw [Finset.card_compl, Finset.card_pair hik.symm, Fintype.card_fin]))) =
+      (-1 : ℤ) ^ (n - 2) * Matrix.det (del2RC (n := n) A i k l hik hil) := by
+  have hki : ∀ x, (({k, i}ᶜ : Finset (Fin n)).orderEmbOfFin (k := n - 2) (by rw [Finset.card_compl, Finset.card_pair hik.symm, Fintype.card_fin])) x =
+      (({i, k}ᶜ : Finset (Fin n)).orderEmbOfFin (k := n - 2) (by rw [Finset.card_compl, Finset.card_pair hik, Fintype.card_fin])) x := by
+    intro x
+    have hp : ∀ y, y ∈ ({k, i}ᶜ : Finset (Fin n)) → y ∈ ({i, k}ᶜ : Finset (Fin n)) := by
+      intro y hy
+      simp only [Finset.mem_compl, Finset.mem_insert, Finset.mem_singleton, not_or] at hy ⊢
+      exact ⟨hy.2, hy.1⟩
+    exact congrFun (monotone_to_emb (s := {i, k}ᶜ) _ (fun y => hp _ (Finset.orderEmbOfFin_mem _ _ y))
+      (Finset.orderEmbOfFin _ _).strictMono) x
+  have h : A.submatrix
+      (({i, l}ᶜ : Finset (Fin n)).orderEmbOfFin (k := n - 2) (by rw [Finset.card_compl, Finset.card_pair hil, Fintype.card_fin]))
+      (({k, i}ᶜ : Finset (Fin n)).orderEmbOfFin (k := n - 2) (by rw [Finset.card_compl, Finset.card_pair hik.symm, Fintype.card_fin])) =
+      -(A.submatrix
+      (({i, k}ᶜ : Finset (Fin n)).orderEmbOfFin (k := n - 2) (by rw [Finset.card_compl, Finset.card_pair hik, Fintype.card_fin]))
+      (({i, l}ᶜ : Finset (Fin n)).orderEmbOfFin (k := n - 2) (by rw [Finset.card_compl, Finset.card_pair hil, Fintype.card_fin])))ᵀ := by
+    ext a b
+    simp only [Matrix.submatrix_apply, Matrix.transpose_apply, Matrix.neg_apply]
+    rw [hki b]
+    have h := hA.2 (({i, l}ᶜ : Finset (Fin n)).orderEmbOfFin (by rw [Finset.card_compl, Finset.card_pair hil, Fintype.card_fin]) a)
+      (({i, k}ᶜ : Finset (Fin n)).orderEmbOfFin (by rw [Finset.card_compl, Finset.card_pair hik, Fintype.card_fin]) b)
+    linarith
+  rw [h, Matrix.det_neg, Matrix.det_transpose]
+  have h3 : Matrix.det (A.submatrix
+      (({i, k}ᶜ : Finset (Fin n)).orderEmbOfFin (k := n - 2) (by rw [Finset.card_compl, Finset.card_pair hik, Fintype.card_fin]))
+      (({i, l}ᶜ : Finset (Fin n)).orderEmbOfFin (k := n - 2) (by rw [Finset.card_compl, Finset.card_pair hil, Fintype.card_fin]))) =
+      Matrix.det (del2RC (n := n) A i k l hik hil) := by
+    rw [del2RC]
+    congr 2 <;> rfl
+  rw [h3]
+  rw [Fintype.card_fin]
+
+end Det
