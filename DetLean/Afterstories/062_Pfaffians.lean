@@ -26,16 +26,32 @@ theorem transpose_add_smul_mul {m n s : Type*} [Fintype n] (A B : Matrix m n ℤ
     simp
   · exact Matrix.transpose_mul A C
 
+/-- The product `A 0 * A 1 * ⋯ * A (k-1)` of a chain of matrices, where `A j` is
+a `d j × d (j+1)` matrix (so consecutive factors are compatible). -/
+def chainProd : (k : ℕ) → (d : ℕ → ℕ) →
+    ((j : Fin k) → Matrix (Fin (d j)) (Fin (d ((j : ℕ) + 1))) ℤ) →
+    Matrix (Fin (d 0)) (Fin (d k)) ℤ
+  | 0, _, _ => 1
+  | k + 1, d, A => chainProd k d (fun j => A j.castSucc) * A ⟨k, Nat.lt_succ_self k⟩
+
+/-- The product `A (k-1)ᵀ * ⋯ * A 1ᵀ * A 0ᵀ` of the transposes of a chain, in
+reverse order. -/
+def chainProdRev : (k : ℕ) → (d : ℕ → ℕ) →
+    ((j : Fin k) → Matrix (Fin (d j)) (Fin (d ((j : ℕ) + 1))) ℤ) →
+    Matrix (Fin (d k)) (Fin (d 0)) ℤ
+  | 0, _, _ => 1
+  | k + 1, d, A => (A ⟨k, Nat.lt_succ_self k⟩)ᵀ * chainProdRev k d (fun j => A j.castSucc)
+
 /-- 2. Theorem: the transpose of a product of matrices reverses the order,
-`(A₁ ⋯ Aₙ)ᵀ = Aₙᵀ ⋯ A₁ᵀ`. -/
-theorem transpose_prod {d : ℕ} (l : List (Matrix (Fin d) (Fin d) ℤ)) :
-    (l.prod)ᵀ = (l.reverse.map Matrix.transpose).prod := by
-  induction l with
-  | nil => simp
-  | cons a l ih =>
-    rw [List.prod_cons, Matrix.transpose_mul, ih, List.reverse_cons, List.map_append,
-      List.prod_append]
-    simp
+`(A₁ ⋯ Aₙ)ᵀ = Aₙᵀ ⋯ A₁ᵀ`.  The chain `A` consists of compatible rectangular
+matrices: `A j` is a `d j × d (j+1)` matrix. -/
+theorem transpose_prod {k : ℕ} (d : ℕ → ℕ)
+    (A : (j : Fin k) → Matrix (Fin (d j)) (Fin (d ((j : ℕ) + 1))) ℤ) :
+    (chainProd k d A)ᵀ = chainProdRev k d A := by
+  induction k with
+  | zero => simp [chainProd, chainProdRev]
+  | succ k ih =>
+    rw [chainProd, chainProdRev, Matrix.transpose_mul, ih]
 
 /-! ## Symplectic matrices -/
 
