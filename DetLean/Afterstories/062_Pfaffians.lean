@@ -10965,3 +10965,18 @@ lemma mul_E_apply_col (A : Matrix (Fin n) (Fin n) ℤ) (p q : Fin n) (hpq : p �
   rw [mul_E_column n A p q hpq s]
 
 end PfCanonInd
+
+namespace Det
+namespace PfCanonInd
+
+variable {n : ℕ}
+
+/-- Congruence preserves antisymmetry. -/
+lemma isAntisymmetric_cong (A : Matrix (Fin n) (Fin n) ℤ) (hA : IsAntisymmetric n A)
+    (P : Matrix (Fin n) (Fin n) ℤ) : IsAntisymmetric n (Pᵀ * A * P) := by
+  have hTA : Aᵀ = -A := isAntisymmetric_iff A |>.mp hA
+  rw [isAntisymmetric_iff]
+  rw [Matrix.transpose_mul, Matrix.transpose_mul, Matrix.transpose_transpose, hTA]
+  noncomm_ring
+
+end PfCanonInd
