@@ -10824,3 +10824,29 @@ lemma canonicalEntry_antisym' (b : ℕ → ℤ) : IsAntisymmetric n (canonicalEn
         ring
 
 end PfCanonInd
+
+namespace Det
+namespace PfCanonInd
+
+/-- Entries of the standard symplectic matrix `J = [[0,-1],[1,0]]`. -/
+lemma JQ_apply_inl_inr {m : ℕ} (a c : Fin m) :
+    Matrix.J (Fin m) ℚ (Sum.inl a) (Sum.inr c) = if a = c then -1 else 0 := by
+  rw [Matrix.J, Matrix.fromBlocks_apply₁₂]
+  by_cases h : a = c <;> simp [h, Matrix.one_apply]
+
+lemma JQ_apply_inr_inl {m : ℕ} (a c : Fin m) :
+    Matrix.J (Fin m) ℚ (Sum.inr a) (Sum.inl c) = if a = c then 1 else 0 := by
+  rw [Matrix.J, Matrix.fromBlocks_apply₂₁]
+  by_cases h : a = c <;> simp [h, Matrix.one_apply]
+
+lemma JQ_apply_inl_inl {m : ℕ} (a c : Fin m) :
+    Matrix.J (Fin m) ℚ (Sum.inl a) (Sum.inl c) = 0 := by
+  rw [Matrix.J, Matrix.fromBlocks_apply₁₁]
+  rfl
+
+lemma JQ_apply_inr_inr {m : ℕ} (a c : Fin m) :
+    Matrix.J (Fin m) ℚ (Sum.inr a) (Sum.inr c) = 0 := by
+  rw [Matrix.J, Matrix.fromBlocks_apply₂₂]
+  rfl
+
+end PfCanonInd
