@@ -3498,12 +3498,11 @@ private lemma pfaffian_K (m : ℕ) : pfaffian (m + m) (K m) = (-1 : ℤ) ^ (m * 
   exact pfPerm_K m
 
 
-/-- 24. Example: for the `2m`-square antisymmetric matrix with interleaved
-`2 × 2` blocks `[[0, b_i], [-b_i, 0]]` (`b_i` at `(2i, 2i+1)` and `-b_i` at
-`(2i+1, 2i)`), the pfaffian is `b_1 b_2 ⋯ b_m`, and the determinant is its square.
+/-- Entries of `blockAntisymmetric m b` in the `inl`/`inr` blocks: the
+`(inl i, inr j)` entry is `b i` if `i = j` and `0` otherwise.
 
-This is the book's example.  The same matrix is also `blockAntisymmetric m b`
-read through `interleave`, i.e. `S(diag b)` after interleaving, which is why the
+The same matrix is the book's interleaved `2 × 2` block matrix read through
+`interleave`, i.e. `S(diag b)` after interleaving, which is why the
 `blockAntisymmetric` lemma below carries the sign `(-1)^{m(m-1)/2}`. -/
 private lemma block_entry₁₂ (m : ℕ) (b : Fin m → ℤ) (i j : Fin m) :
     blockAntisymmetric m b (finSumFinEquiv (Sum.inl i)) (finSumFinEquiv (Sum.inr j)) =
