@@ -2616,13 +2616,15 @@ theorem example_cramer_concrete :
 
 /-- 22. Example: for the parametric `3`-equation system in `k`: it is solvable iff
 `k = 0` or `k = 1`; for `k = 0` the solution is unique (`x = y = 1`); for `k = 1` the
-solutions are `x = 1 - c`, `y = c`. -/
+solution set is exactly `x = 1 - c`, `y = c` (`c` arbitrary), and it is not unique. -/
 theorem example_parametric_system (k : ℚ) :
     let A : Matrix (Fin 3) (Fin 2) ℚ := !![1, k; k, 1; -k ^ 2 + k + 1, 1]
     let B : Matrix (Fin 3) (Fin 1) ℚ := !![1; 1; k ^ 2 - 2 * k + 2]
     (eqSystem A B ↔ k = 0 ∨ k = 1) ∧
     (k = 0 → ∀ X : Matrix (Fin 2) (Fin 1) ℚ, A * X = B → X = !![1; 1]) ∧
-    (k = 1 → ∀ c : ℚ, A * !![1 - c; c] = B) := by
+    (k = 1 → (∀ c : ℚ, A * !![1 - c; c] = B) ∧
+      (∀ X : Matrix (Fin 2) (Fin 1) ℚ, A * X = B → ∃ c : ℚ, X = !![1 - c; c]) ∧
+      ∃ X Y : Matrix (Fin 2) (Fin 1) ℚ, X ≠ Y ∧ A * X = B ∧ A * Y = B) := by
   intro A B
   have hA : ∀ (X : Matrix (Fin 2) (Fin 1) ℚ), A * X = !![X 0 0 + k * X 1 0; k * X 0 0 + X 1 0;
       (-k ^ 2 + k + 1) * X 0 0 + X 1 0] := by
@@ -2683,12 +2685,31 @@ theorem example_parametric_system (k : ℚ) :
       fin_cases i <;> fin_cases j
       · simpa using h1
       · simpa using h2
-    · intro hk c
+    · intro hk
       subst hk
-      rw [hA]
-      ext i j
-      fin_cases i <;> fin_cases j <;> simp [B]
-      all_goals ring
+      have hfwd : ∀ c : ℚ, A * !![1 - c; c] = B := by
+        intro c
+        rw [hA]
+        ext i j
+        fin_cases i <;> fin_cases j <;> simp [B]
+        all_goals ring
+      refine ⟨hfwd, ?_, ?_⟩
+      · intro X hX
+        have h := hA X
+        rw [hX] at h
+        have h1 : X 0 0 + 1 * X 1 0 = 1 := by
+          have := congrFun (congrFun h 0) 0
+          simpa [B] using this.symm
+        refine ⟨X 1 0, ?_⟩
+        ext i j
+        fin_cases i <;> fin_cases j
+        · show X 0 0 = 1 - X 1 0
+          linarith
+        · rfl
+      · refine ⟨!![1 - 0; 0], !![1 - 1; 1], ?_, hfwd 0, hfwd 1⟩
+        intro hc
+        have h00 := congrFun (congrFun hc 0) 0
+        norm_num at h00
 
 /-! ## Special and reduced row-echelon forms -/
 
