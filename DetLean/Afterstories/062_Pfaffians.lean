@@ -7085,12 +7085,8 @@ end Det
 
 /-- 27. Theorem: (1) `pf [[A, 0], [0, D]] = pf(A) pf(D)` for antisymmetric `A`,
 `D`; (2) `pf [[0, A], [-Aᵀ, 0]] = (-1)^{m(m-1)/2} det(A)`, in particular
-`pf(K_m) = (-1)^{m(m-1)/2}`; (3) the pfaffian of the `b_i`-block matrix is
-`(-1)^{m(m-1)/2} b_1 b_2 ⋯ b_m`.  Here the block matrix is the Lean encoding
-`blockAntisymmetric m b = [[0, diag b], [-diag b, 0]]` (blocks, not the book's
-interleaved `2 × 2` blocks); this is exactly `S(diag b)`, so (3) is the
-book's formula for `pf [[0, A], [-Aᵀ, 0]]` with `A = diag b` (cf. 26), and the
-book's own `b_i`-block example has pfaffian `b_1 b_2 ⋯ b_m` with no sign. -/
+`pf(K_m) = (-1)^{m(m-1)/2}`; (3) the pfaffian of the `2m`-square matrix with
+interleaved `2 × 2` blocks `[[0, b_i], [-b_i, 0]]` is `b_1 b_2 ⋯ b_m`. -/
 theorem pfaffian_blocks (m : ℕ) :
     (∀ (n t : ℕ) (A : Matrix (Fin n) (Fin n) ℤ) (D : Matrix (Fin t) (Fin t) ℤ),
       IsAntisymmetric n A → IsAntisymmetric t D →
@@ -7098,7 +7094,7 @@ theorem pfaffian_blocks (m : ℕ) :
     (∀ A : Matrix (Fin m) (Fin m) ℤ,
       pfaffian (m + m) (symplecticEmbedding A) = (-1 : ℤ) ^ (m * (m - 1) / 2) * det m A) ∧
     (pfaffian (m + m) (K m) = (-1 : ℤ) ^ (m * (m - 1) / 2)) ∧
-    (∀ b : Fin m → ℤ, pfaffian (m + m) (blockAntisymmetric m b) = (-1 : ℤ) ^ (m * (m - 1) / 2) * ∏ i : Fin m, b i) := by
+    (∀ b : Fin m → ℤ, pfaffian (m + m) (Det.Det.interleavedBlock m b) = ∏ i : Fin m, b i) := by
   refine ⟨?_, ?_, ?_, ?_⟩
   · intro n t A D hA hD
     exact Det.Det.pfaffian_blockDiagonalSum n t A D
@@ -7113,7 +7109,7 @@ theorem pfaffian_blocks (m : ℕ) :
       rw [det_eq_mathlib, Matrix.det_one]
     rw [hdet1, mul_one]
   · intro b
-    exact (Det.Det.pfaffian_blockAntisymmetric m b).1
+    exact (Det.Det.pfaffian_interleavedBlock_pair m b).1
 
 
 namespace Det
