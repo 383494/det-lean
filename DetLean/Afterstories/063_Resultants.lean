@@ -3977,11 +3977,14 @@ transformations of `g`:
 `(-1)^{mn} aₙ^m b₀^n ∏ᵢ ∏ⱼ (z - yⱼ/xᵢ)` (since `a₀ ∏ xᵢ = (-1)^n aₙ`).
 Here the coefficient sequences of `h`, `p`, `q` are expanded explicitly (they are
 polynomials in `z`), so the formulas are about the resultant `det S` itself, not only
-about the roots. -/
+about the roots. In part (1), `h(x;z,r) = ∑ cₖ x^{m-k}` has `c k = 0` for `k > m`
+(the Sylvester matrix `S(f,c;n,m)` reads `c` up to index `m + n - 1`), so this
+truncation is a hypothesis on `c`. -/
 theorem resultant_transformations (n m : ℕ) (a b : ℕ → ℤ) (x : Fin n → ℤ) (y : Fin m → ℤ)
     (a0 b0 : ℤ) (hf : ∀ z, evalPoly n a z = a0 * ∏ i : Fin n, (z - x i))
     (hg : ∀ z, evalPoly m b z = b0 * ∏ i : Fin m, (z - y i)) (r z : ℤ) :
-    (∀ c : ℕ → ℤ, (∀ t, evalPoly m c t = evalPoly m b (z - r * t)) →
+    (∀ c : ℕ → ℤ, (∀ k, m < k → c k = 0) →
+      (∀ t, evalPoly m c t = evalPoly m b (z - r * t)) →
       resultant n m a c = a0 ^ m * b0 ^ n * ∏ i : Fin n, ∏ j : Fin m, (z - (y j + r * x i))) ∧
     resultant n m a (fun k => if k ≤ m then b (m - k) * z ^ k else 0)
       = a0 ^ m * b0 ^ n * ∏ i : Fin n, ∏ j : Fin m, (z - x i * y j) ∧
@@ -4008,19 +4011,17 @@ theorem resultant_example_transform :
 `det(S(f,r;n,m)) = a₀^m (∏ u(x_i)) ∏ (z - v(x_i)/u(x_i))`, an `n`-degree polynomial
 with roots `v(x_i)/u(x_i)`.
 
-Correction: the earlier form of this statement was vacuous (its conclusion mentioned
-the resultant only through `* 0`). The book proves the identity from
-`res(f,r;n,m) = a₀^m ∏ r(x_i;z)` by factoring `r(x_i;z) = u(x_i)(z - v(x_i)/u(x_i))`.
-Here the resultant is stated with the coefficient sequence of `r` expanded
-(`b₀ = u₀z - v₀`, `b₁ = u₁z - v₁`, …) since `u`, `v` are arbitrary coefficient
-sequences: the integer identity `res(f,r;n,m) = a₀^m ∏ (u(x_i) z - v(x_i))`, and,
-over `ℚ`, the book's factored form (needing `u(x_i) ≠ 0`). -/
+Here `u`, `v` are coefficient sequences of degree `m`, and the coefficients of `r`
+are the full polynomial `b k = u k * z - v k` for all `k ≤ m` (`r = u z - v`), not
+just `b₀`, `b₁`. The integer identity is
+`res(f,r;n,m) = a₀^m ∏ (u(x_i) z - v(x_i))`, and, over `ℚ`, the book's factored form
+(needing `u(x_i) ≠ 0`). -/
 theorem resultant_linear_in_z (n m : ℕ) (a u v : ℕ → ℤ) (x : Fin n → ℤ) (a0 z : ℤ)
     (hf : ∀ t, evalPoly n a t = a0 * ∏ i : Fin n, (t - x i)) :
-    resultant n m a (fun k => if k = 0 then u 0 * z - v 0 else if k = 1 then u 1 * z - v 1 else 0)
+    resultant n m a (fun k => u k * z - v k)
         = a0 ^ m * ∏ i : Fin n, (evalPoly m u (x i) * z - evalPoly m v (x i)) ∧
     ((∀ i, evalPoly m u (x i) ≠ 0) →
-      (resultant n m a (fun k => if k = 0 then u 0 * z - v 0 else if k = 1 then u 1 * z - v 1 else 0) : ℚ)
+      (resultant n m a (fun k => u k * z - v k) : ℚ)
         = (a0 : ℚ) ^ m * ∏ i : Fin n, evalPoly m u (x i)
           * ∏ i : Fin n, (z - (evalPoly m v (x i) : ℚ) / (evalPoly m u (x i) : ℚ))) := by
   sorry
