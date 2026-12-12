@@ -10742,3 +10742,20 @@ lemma padBlocks_tail (B : Matrix (Fin 2) (Fin 2) ℤ) (V : Matrix (Fin n) (Fin n
   rw [Matrix.submatrix_apply, padBlocks_apply₂₂]
 
 end PfCanonInd
+
+namespace Det
+namespace PfCanonInd
+
+variable {K V : Type*} [Field K] [AddCommGroup V] [Module K V] [FiniteDimensional K V]
+
+/-- In a nondegenerate alternating space the dimension of the space is even. -/
+lemma even_finrank_of_isAlt (B : LinearMap.BilinForm K V) (hB : B.IsAlt)
+    (hnd : B.Nondegenerate) : Even (finrank K V) := by
+  obtain ⟨m, b, hb⟩ := Det.PfSignSq.exists_basis_toMatrix_eq_J hB hnd
+  have hdim : finrank K V = m + m := by
+    rw [finrank_eq_card_basis b]
+    simp
+  rw [hdim]
+  exact Even.add_self m
+
+end PfCanonInd
