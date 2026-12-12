@@ -3668,6 +3668,324 @@ theorem pfaffian_blockAntisymmetric (m : ℕ) (b : Fin m → ℤ) :
   rw [hdet, ← h2, ← hpf]
 
 
+
+/-- The `2m`-square matrix with interleaved `2 × 2` blocks `[[0, b_i], [-b_i, 0]]`. -/
+noncomputable def interleavedBlock (m : ℕ) (b : Fin m → ℤ) : Matrix (Fin (m + m)) (Fin (m + m)) ℤ :=
+  (blockAntisymmetric m b).submatrix ((PfCanon2.interleave m).symm.trans finSumFinEquiv)
+    ((PfCanon2.interleave m).symm.trans finSumFinEquiv)
+
+private lemma interleave_symm_even (m : ℕ) (k : Fin m) :
+    (PfCanon2.interleave m).symm (⟨2 * (k : ℕ), by omega⟩ : Fin (m + m)) = Sum.inl k := by
+  rw [Equiv.symm_apply_eq]
+  rfl
+
+private lemma interleave_apply_even (m : ℕ) (k : Fin m) :
+    (PfCanon2.interleave m) (Sum.inl k) = ⟨2 * (k : ℕ), by omega⟩ := rfl
+
+private lemma interleave_apply_odd (m : ℕ) (k : Fin m) :
+    (PfCanon2.interleave m) (Sum.inr k) = ⟨2 * (k : ℕ) + 1, by omega⟩ := rfl
+
+private lemma interleave_symm_odd (m : ℕ) (k : Fin m) :
+    (PfCanon2.interleave m).symm (⟨2 * (k : ℕ) + 1, by omega⟩ : Fin (m + m)) = Sum.inr k := by
+  rw [Equiv.symm_apply_eq]
+  rfl
+
+private lemma interleavedBlock_even_even (m : ℕ) (b : Fin m → ℤ) (i j : Fin m) :
+    interleavedBlock m b ⟨2 * (i : ℕ), by omega⟩ ⟨2 * (j : ℕ), by omega⟩ = 0 := by
+  have h : interleavedBlock m b ⟨2 * (i : ℕ), by omega⟩ ⟨2 * (j : ℕ), by omega⟩ =
+      blockAntisymmetric m b (finSumFinEquiv (Sum.inl i)) (finSumFinEquiv (Sum.inl j)) := by
+    show blockAntisymmetric m b _ _ = _
+    rw [Equiv.trans_apply, Equiv.trans_apply, interleave_symm_even, interleave_symm_even]
+  rw [h]
+  exact block_entry₁₁ m b i j
+
+private lemma interleavedBlock_even_odd (m : ℕ) (b : Fin m → ℤ) (i j : Fin m) :
+    interleavedBlock m b ⟨2 * (i : ℕ), by omega⟩ ⟨2 * (j : ℕ) + 1, by omega⟩ =
+      if i = j then b i else 0 := by
+  have h : interleavedBlock m b ⟨2 * (i : ℕ), by omega⟩ ⟨2 * (j : ℕ) + 1, by omega⟩ =
+      blockAntisymmetric m b (finSumFinEquiv (Sum.inl i)) (finSumFinEquiv (Sum.inr j)) := by
+    show blockAntisymmetric m b _ _ = _
+    rw [Equiv.trans_apply, Equiv.trans_apply, interleave_symm_even, interleave_symm_odd]
+  rw [h]
+  exact block_entry₁₂ m b i j
+
+private lemma interleavedBlock_odd_even (m : ℕ) (b : Fin m → ℤ) (i j : Fin m) :
+    interleavedBlock m b ⟨2 * (i : ℕ) + 1, by omega⟩ ⟨2 * (j : ℕ), by omega⟩ =
+      -(if i = j then b i else 0) := by
+  have h : interleavedBlock m b ⟨2 * (i : ℕ) + 1, by omega⟩ ⟨2 * (j : ℕ), by omega⟩ =
+      blockAntisymmetric m b (finSumFinEquiv (Sum.inr i)) (finSumFinEquiv (Sum.inl j)) := by
+    show blockAntisymmetric m b _ _ = _
+    rw [Equiv.trans_apply, Equiv.trans_apply, interleave_symm_odd, interleave_symm_even]
+  rw [h]
+  exact block_entry₂₁ m b i j
+
+private lemma interleavedBlock_odd_odd (m : ℕ) (b : Fin m → ℤ) (i j : Fin m) :
+    interleavedBlock m b ⟨2 * (i : ℕ) + 1, by omega⟩ ⟨2 * (j : ℕ) + 1, by omega⟩ = 0 := by
+  have h : interleavedBlock m b ⟨2 * (i : ℕ) + 1, by omega⟩ ⟨2 * (j : ℕ) + 1, by omega⟩ =
+      blockAntisymmetric m b (finSumFinEquiv (Sum.inr i)) (finSumFinEquiv (Sum.inr j)) := by
+    show blockAntisymmetric m b _ _ = _
+    rw [Equiv.trans_apply, Equiv.trans_apply, interleave_symm_odd, interleave_symm_odd]
+  rw [h]
+  exact block_entry₂₂ m b i j
+/-- Every index of `Fin (m + m)` is `2k` or `2k + 1`. -/
+private lemma split_two (m : ℕ) (x : Fin (m + m)) :
+    ∃ k : Fin m, (x : ℕ) = 2 * (k : ℕ) ∨ (x : ℕ) = 2 * (k : ℕ) + 1 := by
+  have hx := x.isLt
+  rcases Nat.even_or_odd (x : ℕ) with ⟨t, ht⟩ | ⟨t, ht⟩
+  · have ht' : t < m := by omega
+    refine ⟨⟨t, ht'⟩, Or.inl ?_⟩
+    show (x : ℕ) = 2 * t
+    omega
+  · have ht' : t < m := by omega
+    refine ⟨⟨t, ht'⟩, Or.inr ?_⟩
+    show (x : ℕ) = 2 * t + 1
+    omega
+
+/-- The interleaved block matrix is antisymmetric. -/
+private lemma interleavedBlock_antisym (m : ℕ) (b : Fin m → ℤ) :
+    IsAntisymmetric (m + m) (interleavedBlock m b) := by
+  constructor
+  · intro x
+    obtain ⟨k, hk⟩ := split_two m x
+    rcases hk with hk | hk
+    · rw [show x = ⟨2 * (k : ℕ), by omega⟩ from Fin.ext hk]
+      rw [interleavedBlock_even_even]
+    · rw [show x = ⟨2 * (k : ℕ) + 1, by omega⟩ from Fin.ext hk]
+      rw [interleavedBlock_odd_odd]
+  · intro x y
+    obtain ⟨k, hk⟩ := split_two m x
+    obtain ⟨l, hl⟩ := split_two m y
+    rcases hk with hk | hk <;> rcases hl with hl | hl
+    · rw [show x = ⟨2 * (k : ℕ), by omega⟩ from Fin.ext hk,
+        show y = ⟨2 * (l : ℕ), by omega⟩ from Fin.ext hl,
+        interleavedBlock_even_even, interleavedBlock_even_even]
+      ring
+    · rw [show x = ⟨2 * (k : ℕ), by omega⟩ from Fin.ext hk,
+        show y = ⟨2 * (l : ℕ) + 1, by omega⟩ from Fin.ext hl,
+        interleavedBlock_even_odd, interleavedBlock_odd_even]
+      by_cases hkl : k = l
+      · subst hkl; simp
+      · rw [if_neg hkl, if_neg (Ne.symm hkl)]; ring
+    · rw [show x = ⟨2 * (k : ℕ) + 1, by omega⟩ from Fin.ext hk,
+        show y = ⟨2 * (l : ℕ), by omega⟩ from Fin.ext hl,
+        interleavedBlock_odd_even, interleavedBlock_even_odd]
+      by_cases hkl : k = l
+      · subst hkl; simp
+      · rw [if_neg hkl, if_neg (Ne.symm hkl)]; ring
+    · rw [show x = ⟨2 * (k : ℕ) + 1, by omega⟩ from Fin.ext hk,
+        show y = ⟨2 * (l : ℕ) + 1, by omega⟩ from Fin.ext hl,
+        interleavedBlock_odd_odd, interleavedBlock_odd_odd]
+      ring
+/-- The pairing `2k ↔ 2k+1` of `Fin (m + m)`. -/
+private def pairFun (m : ℕ) (x : Fin (m + m)) : Fin (m + m) :=
+  if h : (x : ℕ) % 2 = 0 then ⟨(x : ℕ) + 1, by have hx := x.isLt; omega⟩
+  else ⟨(x : ℕ) - 1, by have hx := x.isLt; omega⟩
+
+private lemma pairFun_even {m : ℕ} {x : Fin (m + m)} (h : (x : ℕ) % 2 = 0) :
+    pairFun m x = ⟨(x : ℕ) + 1, by have hx := x.isLt; omega⟩ := by
+  unfold pairFun
+  rw [dif_pos h]
+
+private lemma pairFun_odd {m : ℕ} {x : Fin (m + m)} (h : ¬ (x : ℕ) % 2 = 0) :
+    pairFun m x = ⟨(x : ℕ) - 1, by have hx := x.isLt; omega⟩ := by
+  unfold pairFun
+  rw [dif_neg h]
+
+private lemma pairFun_invol (m : ℕ) : Function.Involutive (pairFun m) := by
+  intro x
+  rcases Nat.even_or_odd (x : ℕ) with ⟨t, ht⟩ | ⟨t, ht⟩
+  · have hx : (x : ℕ) % 2 = 0 := by omega
+    rw [pairFun_even hx]
+    have : ¬ ((⟨(x : ℕ) + 1, by have hx := x.isLt; omega⟩ : Fin (m + m)) : ℕ) % 2 = 0 := by
+      show ((x : ℕ) + 1) % 2 ≠ 0
+      omega
+    rw [pairFun_odd this]
+    apply Fin.ext
+    simp only [Fin.val_mk]
+    omega
+  · have hx : ¬ (x : ℕ) % 2 = 0 := by omega
+    rw [pairFun_odd hx]
+    have : ((⟨(x : ℕ) - 1, by have hx := x.isLt; omega⟩ : Fin (m + m)) : ℕ) % 2 = 0 := by
+      show ((x : ℕ) - 1) % 2 = 0
+      omega
+    rw [pairFun_even this]
+    apply Fin.ext
+    simp only [Fin.val_mk]
+    omega
+
+private lemma pairFun_ne (m : ℕ) (x : Fin (m + m)) : pairFun m x ≠ x := by
+  intro h
+  rcases Nat.even_or_odd (x : ℕ) with ⟨t, ht⟩ | ⟨t, ht⟩
+  · have hx : (x : ℕ) % 2 = 0 := by omega
+    rw [pairFun_even hx] at h
+    have := congrArg Fin.val h
+    simp only [Fin.val_mk] at this
+    omega
+  · have hx : ¬ (x : ℕ) % 2 = 0 := by omega
+    rw [pairFun_odd hx] at h
+    have := congrArg Fin.val h
+    simp only [Fin.val_mk] at this
+    omega
+
+private def pairFpf (m : ℕ) : FpfInvol (m + m) :=
+  ⟨Function.Involutive.toPerm _ (pairFun_invol m), by
+    intro i; show Function.Involutive.toPerm _ _ (Function.Involutive.toPerm _ _ i) = i
+    exact pairFun_invol m i, pairFun_ne m⟩
+
+private lemma pairFpf_apply (m : ℕ) (x : Fin (m + m)) : (pairFpf m).1 x = pairFun m x := rfl
+
+private lemma pairFun_crossPairs (m : ℕ) : crossPairs (pairFpf m).1 = ∅ := by
+  apply Finset.eq_empty_iff_forall_not_mem.mpr
+  intro p hp
+  rw [mem_crossPairs_iff] at hp
+  obtain ⟨h1, h2, h3, h4, h5⟩ := hp
+  rw [pairFpf_apply] at h4
+  rcases Nat.even_or_odd (p.1 : ℕ) with ⟨t, ht⟩ | ⟨t, ht⟩
+  · have hx : (p.1 : ℕ) % 2 = 0 := by omega
+    rw [pairFun_even hx] at h4
+    have := h4
+    have h4' : (p.2 : ℕ) < (p.1 : ℕ) + 1 := h4
+    omega
+  · have hx : ¬ (p.1 : ℕ) % 2 = 0 := by omega
+    rw [pairFun_odd hx] at h4
+    have h4' : (p.2 : ℕ) < (p.1 : ℕ) - 1 := h4
+    omega
+
+private lemma pairFun_crossNum (m : ℕ) : Det.crossNum (pairFpf m).1 = 0 := by
+  rw [crossNum_eq_card, pairFun_crossPairs]
+  simp
+
+private lemma pairFun_arcs (m : ℕ) :
+    Finset.univ.filter (fun i : Fin (m + m) => i < (pairFpf m).1 i) =
+      Finset.univ.image (fun k : Fin m => (⟨2 * (k : ℕ), by omega⟩ : Fin (m + m))) := by
+  ext x
+  rw [Finset.mem_filter, Finset.mem_image]
+  simp only [Finset.mem_univ, true_and]
+  constructor
+  · intro h
+    rw [pairFpf_apply] at h
+    rcases Nat.even_or_odd (x : ℕ) with ⟨t, ht⟩ | ⟨t, ht⟩
+    · refine ⟨⟨t, by omega⟩, ?_⟩
+      apply Fin.ext
+      simp only [Fin.val_mk]
+      omega
+    · exfalso
+      have hx : ¬ (x : ℕ) % 2 = 0 := by omega
+      rw [pairFun_odd hx] at h
+      have := h
+      have : (x : ℕ) < (x : ℕ) - 1 := h
+      omega
+  · rintro ⟨k, rfl⟩
+    show (⟨2 * (k : ℕ), by omega⟩ : Fin (m + m)) < (pairFpf m).1 _
+    rw [pairFpf_apply]
+    have hx : ((⟨2 * (k : ℕ), by omega⟩ : Fin (m + m)) : ℕ) % 2 = 0 := by
+      show (2 * (k : ℕ)) % 2 = 0
+      omega
+    rw [pairFun_even hx]
+    show 2 * (k : ℕ) < 2 * (k : ℕ) + 1
+    omega
+
+private lemma pairFun_prod (m : ℕ) (b : Fin m → ℤ) :
+    (∏ i ∈ Finset.univ.filter (fun i : Fin (m + m) => i < (pairFpf m).1 i),
+      interleavedBlock m b i ((pairFpf m).1 i)) = ∏ k : Fin m, b k := by
+  rw [pairFun_arcs]
+  rw [Finset.prod_image (fun a _ c _ h => by
+    have := congrArg Fin.val h
+    simp only [Fin.val_mk] at this
+    exact Fin.ext (by omega))]
+  refine Finset.prod_congr rfl (fun k _ => ?_)
+  show interleavedBlock m b ⟨2 * (k : ℕ), by omega⟩ ((pairFpf m).1 ⟨2 * (k : ℕ), by omega⟩) = b k
+  rw [pairFpf_apply]
+  have hx : ((⟨2 * (k : ℕ), by omega⟩ : Fin (m + m)) : ℕ) % 2 = 0 := by
+    show (2 * (k : ℕ)) % 2 = 0
+    omega
+  rw [pairFun_even hx]
+  show interleavedBlock m b ⟨2 * (k : ℕ), by omega⟩ ⟨2 * (k : ℕ) + 1, by omega⟩ = b k
+  rw [interleavedBlock_even_odd, if_pos rfl]
+
+private lemma pfPerm_interleavedBlock (m : ℕ) (b : Fin m → ℤ) :
+    pfPerm (interleavedBlock m b) = ∏ k : Fin m, b k := by
+  have h := pfPerm_eq_of_arc (pairFpf m) (interleavedBlock m b) (fun i j _ hne => ?_)
+  · rw [h, pairFun_prod, pairFun_crossNum]
+    simp
+  · -- nonzero entries lie on the arcs
+    obtain ⟨a, ha⟩ : ∃ a : Fin m,
+        (i : ℕ) = 2 * (a : ℕ) ∨ (i : ℕ) = 2 * (a : ℕ) + 1 := split_two m i
+    obtain ⟨c, hc⟩ : ∃ c : Fin m,
+        (j : ℕ) = 2 * (c : ℕ) ∨ (j : ℕ) = 2 * (c : ℕ) + 1 := split_two m j
+    rcases ha with ha | ha <;> rcases hc with hc | hc
+    · rw [show i = ⟨2 * (a : ℕ), by omega⟩ from Fin.ext ha,
+        show j = ⟨2 * (c : ℕ), by omega⟩ from Fin.ext hc,
+        interleavedBlock_even_even] at hne
+      exact absurd rfl hne
+    · rw [show i = ⟨2 * (a : ℕ), by omega⟩ from Fin.ext ha,
+        show j = ⟨2 * (c : ℕ) + 1, by omega⟩ from Fin.ext hc,
+        interleavedBlock_even_odd] at hne
+      have hac : a = c := by
+        by_contra h
+        rw [if_neg h] at hne
+        exact hne rfl
+      subst hac
+      apply Fin.ext
+      show (j : ℕ) = ((pairFpf m).1 i : ℕ)
+      rw [pairFpf_apply]
+      rw [show i = ⟨2 * (a : ℕ), by omega⟩ from Fin.ext ha]
+      have hi : ((⟨2 * (a : ℕ), by omega⟩ : Fin (m + m)) : ℕ) % 2 = 0 := by
+        show (2 * (a : ℕ)) % 2 = 0
+        omega
+      rw [pairFun_even hi]
+      show (j : ℕ) = 2 * (a : ℕ) + 1
+      omega
+    · rw [show i = ⟨2 * (a : ℕ) + 1, by omega⟩ from Fin.ext ha,
+        show j = ⟨2 * (c : ℕ), by omega⟩ from Fin.ext hc,
+        interleavedBlock_odd_even] at hne
+      have hac : a = c := by
+        by_contra h
+        rw [if_neg h] at hne
+        exact hne rfl
+      subst hac
+      apply Fin.ext
+      show (j : ℕ) = ((pairFpf m).1 i : ℕ)
+      rw [pairFpf_apply]
+      rw [show i = ⟨2 * (a : ℕ) + 1, by omega⟩ from Fin.ext ha]
+      have hi : ¬ ((⟨2 * (a : ℕ) + 1, by omega⟩ : Fin (m + m)) : ℕ) % 2 = 0 := by
+        show (2 * (a : ℕ) + 1) % 2 ≠ 0
+        omega
+      rw [pairFun_odd hi]
+      show (j : ℕ) = (2 * (a : ℕ) + 1) - 1
+      omega
+    · rw [show i = ⟨2 * (a : ℕ) + 1, by omega⟩ from Fin.ext ha,
+        show j = ⟨2 * (c : ℕ) + 1, by omega⟩ from Fin.ext hc,
+        interleavedBlock_odd_odd] at hne
+      exact absurd rfl hne
+
+/-- `pf` of the interleaved block matrix is `b_1 ⋯ b_m`. -/
+private lemma pfaffian_interleavedBlock (m : ℕ) (b : Fin m → ℤ) :
+    pfaffian (m + m) (interleavedBlock m b) = ∏ k : Fin m, b k := by
+  rw [pfaffian_eq_pfPerm]
+  exact pfPerm_interleavedBlock m b
+
+/-- The determinant of the interleaved block matrix is `(b_1 ⋯ b_m)^2`. -/
+private lemma det_interleavedBlock (m : ℕ) (b : Fin m → ℤ) :
+    det (m + m) (interleavedBlock m b) = (∏ k : Fin m, b k) * (∏ k : Fin m, b k) := by
+  change detRec (m + m) (interleavedBlock m b) = _
+  rw [det_eq_mathlib]
+  have h : interleavedBlock m b =
+      (blockAntisymmetric m b).submatrix ((PfCanon2.interleave m).symm.trans finSumFinEquiv)
+        ((PfCanon2.interleave m).symm.trans finSumFinEquiv) := rfl
+  rw [h, Matrix.det_submatrix_equiv_self]
+  have h2 : blockAntisymmetric m b = Matrix.reindex finSumFinEquiv finSumFinEquiv
+      (Matrix.fromBlocks (0 : Matrix (Fin m) (Fin m) ℤ)
+        (Matrix.diagonal b) (-Matrix.diagonal b) 0) := rfl
+  rw [h2, Matrix.det_reindex_self, det_block_antisym, Matrix.det_diagonal]
+
+/-- 24. Example: pfaffian and determinant of the interleaved block matrix. -/
+theorem pfaffian_interleavedBlock_pair (m : ℕ) (b : Fin m → ℤ) :
+    pfaffian (m + m) (interleavedBlock m b) = ∏ k : Fin m, b k ∧
+      det (m + m) (interleavedBlock m b) =
+        (pfaffian (m + m) (interleavedBlock m b)) ^ 2 := by
+  refine ⟨pfaffian_interleavedBlock m b, ?_⟩
+  rw [pfaffian_interleavedBlock, det_interleavedBlock, pow_two]
 private lemma finSum_val_inl {a b : ℕ} (i : Fin a) :
     ((finSumFinEquiv (Sum.inl i) : Fin (a + b)) : ℕ) = (i : ℕ) := rfl
 
