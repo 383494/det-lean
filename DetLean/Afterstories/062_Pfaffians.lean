@@ -10222,3 +10222,125 @@ lemma crossNum_mod_arcWord {n : ℕ} (σ : Equiv.Perm (Fin n)) (hσ : ∀ i, σ 
   omega
 
 end Det
+
+namespace Det
+namespace PfCanonInd
+
+variable {K V : Type*} [Field K] [AddCommGroup V] [Module K V] [FiniteDimensional K V]
+
+omit [FiniteDimensional K V] in
+/-- A nonzero vector of a nondegenerate alternating space has a partner `f` with
+`B f e = 1`. -/
+lemma exists_hyperbolic_partner (B : LinearMap.BilinForm K V) (hB : B.IsAlt)
+    (hnd : B.Nondegenerate) {e : V} (he : e ≠ 0) : ∃ f : V, B f e = 1 := by
+  have hne : ∃ y, B e y ≠ 0 := by
+    by_contra hc
+    apply he
+    apply hnd e
+    intro y
+    by_contra hy
+    exact hc ⟨y, hy⟩
+  obtain ⟨y, hy⟩ := hne
+  refine ⟨-(B e y)⁻¹ • y, ?_⟩
+  have h := LinearMap.map_smul B (-(B e y)⁻¹) y
+  have h2 := congrArg (fun g => g e) h
+  simp only [LinearMap.smul_apply, smul_eq_mul] at h2
+  rw [h2]
+  have hfe : B y e = -B e y := by
+    have h0 : -(B e) y = (B y) e := hB.neg_eq e y
+    exact h0.symm
+  rw [hfe]
+  have h3 : -(B e y)⁻¹ * -B e y = 1 := by
+    rw [neg_mul_neg, inv_mul_cancel₀ hy]
+  exact h3
+
+/-- In dimension `2` a nondegenerate alternating form has a symplectic basis. -/
+lemma exists_symplectic_basis_two (B : LinearMap.BilinForm K V) (hB : B.IsAlt)
+    (hnd : B.Nondegenerate) (h2 : finrank K V = 2) :
+    ∃ b : Basis (Fin 1 ⊕ Fin 1) K V, BilinForm.toMatrix b B = Matrix.J (Fin 1) K := by
+  have hpos : 0 < finrank K V := by rw [h2]; norm_num
+  haveI : Nontrivial V := Module.nontrivial_of_finrank_pos hpos
+  obtain ⟨e, he⟩ := exists_ne (0 : V)
+  obtain ⟨f, hfe⟩ := exists_hyperbolic_partner B hB hnd he
+  have hef : B e f = -1 := Det.PfSignSq.apply_eq_neg_one_of_apply_eq_one hB hfe
+  have hli : LinearIndependent K ![e, f] := Det.PfSignSq.linearIndependent_pair_of_apply_eq_one hB hfe
+  have hcard : Fintype.card (Fin 2) = finrank K V := by
+    rw [Fintype.card_fin, h2]
+  set hb2 : Basis (Fin 2) K V := basisOfLinearIndependentOfCardEqFinrank hli hcard
+  have hb0 : hb2 0 = e := by
+    show ⇑(basisOfLinearIndependentOfCardEqFinrank hli hcard : Basis (Fin 2) K V) 0 = e
+    rw [coe_basisOfLinearIndependentOfCardEqFinrank]
+    simp
+  have hb1 : hb2 1 = f := by
+    show ⇑(basisOfLinearIndependentOfCardEqFinrank hli hcard : Basis (Fin 2) K V) 1 = f
+    rw [coe_basisOfLinearIndependentOfCardEqFinrank]
+    simp
+  let b : Basis (Fin 1 ⊕ Fin 1) K V := hb2.reindex (finSumFinEquiv (m := 1) (n := 1)).symm
+  refine ⟨b, ?_⟩
+  ext x y
+  rw [BilinForm.toMatrix_apply]
+  have hx : b x = hb2 (finSumFinEquiv (m := 1) (n := 1) x) := by
+    show (hb2.reindex (finSumFinEquiv (m := 1) (n := 1)).symm) x =
+      hb2 (finSumFinEquiv (m := 1) (n := 1) x)
+    rw [Basis.reindex_apply, Equiv.symm_symm]
+  have hy : b y = hb2 (finSumFinEquiv (m := 1) (n := 1) y) := by
+    show (hb2.reindex (finSumFinEquiv (m := 1) (n := 1)).symm) y =
+      hb2 (finSumFinEquiv (m := 1) (n := 1) y)
+    rw [Basis.reindex_apply, Equiv.symm_symm]
+  rw [hx, hy]
+  rcases x with x | x <;> rcases y with y | y
+  · rw [Matrix.J, Matrix.fromBlocks_apply₁₁]
+    rw [show (finSumFinEquiv (m := 1) (n := 1) (Sum.inl x)) = (0 : Fin 2) from by
+      apply Fin.ext
+      rw [finSumFinEquiv_apply_left]
+      simp]
+    rw [show (finSumFinEquiv (m := 1) (n := 1) (Sum.inl y)) = (0 : Fin 2) from by
+      apply Fin.ext
+      rw [finSumFinEquiv_apply_left]
+      simp]
+    rw [hb0]
+    have hxy : x = y := Subsingleton.elim x y
+    rw [hxy]
+    exact hB.self_eq_zero e
+  · rw [Matrix.J, Matrix.fromBlocks_apply₁₂]
+    simp only [Matrix.neg_apply, Matrix.one_apply]
+    rw [show (finSumFinEquiv (m := 1) (n := 1) (Sum.inl x)) = (0 : Fin 2) from by
+      apply Fin.ext
+      rw [finSumFinEquiv_apply_left]
+      simp]
+    rw [show (finSumFinEquiv (m := 1) (n := 1) (Sum.inr y)) = (1 : Fin 2) from by
+      apply Fin.ext
+      rw [finSumFinEquiv_apply_right]
+      simp]
+    rw [hb0, hb1, hef]
+    have hxy : x = y := Subsingleton.elim x y
+    rw [if_pos hxy]
+  · rw [Matrix.J, Matrix.fromBlocks_apply₂₁]
+    simp only [Matrix.one_apply]
+    rw [show (finSumFinEquiv (m := 1) (n := 1) (Sum.inr x)) = (1 : Fin 2) from by
+      apply Fin.ext
+      rw [finSumFinEquiv_apply_right]
+      simp]
+    rw [show (finSumFinEquiv (m := 1) (n := 1) (Sum.inl y)) = (0 : Fin 2) from by
+      apply Fin.ext
+      rw [finSumFinEquiv_apply_left]
+      simp]
+    rw [hb1, hb0]
+    have hxy : x = y := Subsingleton.elim x y
+    rw [if_pos hxy]
+    exact hfe
+  · rw [Matrix.J, Matrix.fromBlocks_apply₂₂]
+    rw [show (finSumFinEquiv (m := 1) (n := 1) (Sum.inr x)) = (1 : Fin 2) from by
+      apply Fin.ext
+      rw [finSumFinEquiv_apply_right]
+      simp]
+    rw [show (finSumFinEquiv (m := 1) (n := 1) (Sum.inr y)) = (1 : Fin 2) from by
+      apply Fin.ext
+      rw [finSumFinEquiv_apply_right]
+      simp]
+    rw [hb1]
+    have hxy : x = y := Subsingleton.elim x y
+    rw [hxy]
+    exact hB.self_eq_zero f
+
+end PfCanonInd
