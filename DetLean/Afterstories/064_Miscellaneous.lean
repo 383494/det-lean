@@ -1498,21 +1498,22 @@ def hermitianMatrix (n : ℕ) : Matrix (Fin n) (Fin n) ℂ :=
     else if (k : ℕ) < (l : ℕ) then ((k : ℕ) + 1 : ℂ) + Complex.I * ((l : ℕ) + 1 : ℂ)
     else ((l : ℕ) + 1 : ℂ) + Complex.I * ((k : ℕ) + 1 : ℂ)
 
-/-- The symmetric matrix `H` to which `A` is reduced:
-`[H]_{k,k} = -2k - i(2k+2)` for `k < n`, `[H]_{k,ℓ} = ℓ + iℓ` for `2 ≤ k+1 = ℓ`,
-`[H]_{k,ℓ} = k + ik` for `2 ≤ ℓ = k+1`, `[H]_{1,n} = [H]_{n,1} = 1 - i` and
+/-- The symmetric matrix `H` to which `A` is reduced (indices from `1`):
+`[H]_{k,k} = -2k - i(2k+2)` for `k < n`, `[H]_{k,ℓ} = ℓ + iℓ` for `k + 1 = ℓ`,
+`[H]_{k,ℓ} = k + ik` for `ℓ = k + 1`, `[H]_{1,n} = [H]_{n,1} = 1 - i` and
 `[H]_{n,n} = -2n + 2i`.
 
-For `n = 2` the case list overlaps at the entry `(1,2)` (`2 + 2i` versus `1 - i`),
-so `hMatrix 2` depends on the order of the cases; and even with the symmetric
-reading `H` is not the congruent matrix `Qᵀ A Q` for `n = 2` (whose `(1,2)`-entry
-is `3 + i`). -/
+For `n = 6` this is exactly the display
+`[[-2-4i, 2+2i, 0, 0, 0, 1-i], [2+2i, -4-6i, 3+3i, 0, 0, 0], …,
+[1-i, 0, 0, 0, 6+6i, -12+2i]]` of the book. For `n = 2` the case list overlaps at
+`(1,2)` (the neighbour case gives `2 + 2i`, the corner case `1 - i`); the corner
+case only applies for `n ≥ 3`, where the cases are disjoint. -/
 def hMatrix (n : ℕ) : Matrix (Fin n) (Fin n) ℂ :=
   fun k l =>
     if k = l then
       (if (k : ℕ) + 1 < n then -2 * ((k : ℂ) + 1) - Complex.I * (2 * ((k : ℕ) + 1) + 2)
-       else if (k : ℕ) + 1 = n then -2 * (n : ℂ) + Complex.I * 2 else 1 - Complex.I)
-    else if ((k : ℕ) + 1 = (l : ℕ) ∨ (l : ℕ) + 1 = (k : ℕ)) ∧ (k : ℕ) ≠ 0 ∧ (l : ℕ) ≠ 0 then
+       else -2 * (n : ℂ) + Complex.I * 2)
+    else if (k : ℕ) + 1 = (l : ℕ) ∨ (l : ℕ) + 1 = (k : ℕ) then
       ((max (k : ℕ) (l : ℕ)) + 1 : ℂ) + Complex.I * ((max (k : ℕ) (l : ℕ)) + 1)
     else if ((k : ℕ) = 0 ∧ (l : ℕ) + 1 = n) ∨ ((l : ℕ) = 0 ∧ (k : ℕ) + 1 = n) then
       1 - Complex.I
