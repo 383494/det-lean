@@ -1483,16 +1483,30 @@ theorem exists_mul_eq_det_smul (n : ℕ) (A : Matrix (Fin n) (Fin n) ℤ) :
     rw [Matrix.adjugate_mul]
     rw [show A.det = det n A from (det_eq_mathlib n A).symm]
 
-/-! ## A Hermitian matrix over the complex numbers -/
+/-! ## A symmetric matrix over the complex numbers -/
 
-/-- The Hermitian matrix with `[A]_{k,ℓ} = 0` for `k = ℓ`, `k + iℓ` for `k < ℓ` and
-`ℓ + ik` for `ℓ < k`. -/
+/-- The matrix `A` with `[A]_{k,k} = 0`, `[A]_{k,ℓ} = k + iℓ` for `k < ℓ` and
+`[A]_{k,ℓ} = ℓ + ik` for `ℓ < k` (indices counted from `1`).
+
+This matrix is *symmetric*, not Hermitian (the name `hermitianMatrix` is kept for
+compatibility). The previous docstring claimed it was Hermitian, which is wrong:
+for `k < ℓ` the entries `k + iℓ` are not real, so `[A]_{ℓ,k} = [A]_{k,ℓ}` whereas
+the Hermitian condition would require `[A]_{ℓ,k} = conj [A]_{k,ℓ}`. For `n = 2`,
+`[A]_{1,0} = 1 + 2i` but `conj [A]_{0,1} = 1 - 2i`. -/
 def hermitianMatrix (n : ℕ) : Matrix (Fin n) (Fin n) ℂ :=
   fun k l => if k = l then 0
     else if (k : ℕ) < (l : ℕ) then ((k : ℕ) + 1 : ℂ) + Complex.I * ((l : ℕ) + 1 : ℂ)
     else ((l : ℕ) + 1 : ℂ) + Complex.I * ((k : ℕ) + 1 : ℂ)
 
-/-- The symmetric matrix obtained from `hermitianMatrix` by the congruence below. -/
+/-- The symmetric matrix `H` to which `A` is reduced:
+`[H]_{k,k} = -2k - i(2k+2)` for `k < n`, `[H]_{k,ℓ} = ℓ + iℓ` for `2 ≤ k+1 = ℓ`,
+`[H]_{k,ℓ} = k + ik` for `2 ≤ ℓ = k+1`, `[H]_{1,n} = [H]_{n,1} = 1 - i` and
+`[H]_{n,n} = -2n + 2i`.
+
+For `n = 2` the case list overlaps at the entry `(1,2)` (`2 + 2i` versus `1 - i`),
+so `hMatrix 2` depends on the order of the cases; and even with the symmetric
+reading `H` is not the congruent matrix `Qᵀ A Q` for `n = 2` (whose `(1,2)`-entry
+is `3 + i`). -/
 def hMatrix (n : ℕ) : Matrix (Fin n) (Fin n) ℂ :=
   fun k l =>
     if k = l then
@@ -1504,7 +1518,13 @@ def hMatrix (n : ℕ) : Matrix (Fin n) (Fin n) ℂ :=
       1 - Complex.I
     else 0
 
-/-- The matrix by which `hermitianMatrix` is reduced, with determinant `1 + i`. -/
+/-- The matrix by which `hermitianMatrix` is reduced.
+
+This encoding is wrong: it is upper triangular with all diagonal entries `1`,
+hence has determinant `1`, not `1 + i`; it is not the book's `Q` (a product of
+elementary matrices with determinant `(1 - i) i = 1 + i`), and the congruence
+`Qᵀ A Q = H` fails for it (e.g. `n = 2`: the `(0,0)`-entry of `Qᵀ A Q` is
+`-2 - 2i` instead of `-2 - 4i`). -/
 def contractMatrix (n : ℕ) : Matrix (Fin n) (Fin n) ℂ :=
   fun k l => if (k : ℕ) + 1 = (l : ℕ) then -1 else if k = l then 1
     else if (k : ℕ) = 0 ∧ (l : ℕ) + 1 = n then Complex.I else 0
