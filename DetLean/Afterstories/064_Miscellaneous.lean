@@ -2201,17 +2201,22 @@ theorem resultant_mul (p q r : ℕ) (a b c : ℕ → ℤ) (hnm : 1 ≤ r)
     resultant (p + q) r (polyMul a b) c = resultant p r a c * resultant q r b c := by
   sorry
 
-/-- 22. Example: for `f`, `g` with nonzero leading coefficients (the book's
-standing assumption: `m + n ≥ 1`, with the coefficients zero beyond the degrees),
+/-- 22. Example: for `f`, `g` with nonzero leading coefficients, degrees `m`, `n ≥ 1`
+(the book's hypotheses: `n`, `m ≥ 1`, coefficients zero beyond the degrees, and
+`a₀`, `b₀ ≠ 0`),
 `det S(fg, D(fg); m+n, m+n-1) = (-1)^{mn} (det S(f,g;m,n))² ·
 det S(f,Df;m,m-1) · det S(g,Dg;n,n-1)`.
 
-Correction: the squared cross-resultant and the two derivative resultants were
-indexed with the degrees swapped relative to the truncation hypotheses
-(`a` is truncated at `m`, `b` at `n`, so `S(f,g)` is `S(f,g;m,n)`). As encoded
-the statement is FALSE: for `m = 1`, `n = 2`, `a = (-2, 1, 0, …)` and
-`b = (1, -1, -2, 0, …)` the left side is `1458` but the right side is `2`
-(checked with `decide`). With the indices corrected below the identity holds.
+Correction: the earlier hypothesis was `1 ≤ m + n`, which also admits `m = 0` or
+`n = 0`, where the statement is FALSE: for `m = 0`, `n = 1`, `a = (2, 0, …)` and
+`b = (1, 3, 0, …)` the left side is `2` but the right side is `4` (checked with
+`decide`). The book assumes `n`, `m ≥ 1`, encoded below as `1 ≤ m` and `1 ≤ n`,
+and its standing assumption that the leading coefficients are nonzero, encoded as
+`ha0 : a 0 ≠ 0` and `hb0 : b 0 ≠ 0` (needed for the division by `a₀`, `b₀` in the
+book's final discriminant step). The squared cross-resultant and the two
+derivative resultants are indexed with the degrees `m`, `n` matching the
+truncation hypotheses (`a` is truncated at `m`, `b` at `n`, so `S(f,g)` is
+`S(f,g;m,n)`), which is the book's `S(f,g;n,m)` read in the other order.
 
 Still open. The exponent bookkeeping matches: if `a = a₀ ∏ (x - xᵢ)` and
 `b = b₀ ∏ (x - yⱼ)` then both sides are `(∏_{i,j} (xᵢ - yⱼ)²) * (∏_{i<k} (xᵢ - xₖ)²) *
@@ -2222,8 +2227,8 @@ arbitrary coefficients, so a complete proof needs a factorization-free route
 (e.g. the block triangularization of the Sylvester matrix sketched for item 21).
 The pieces that compile are `derivEval_polyMul`, its root specializations,
 `coeffOf_eq_of_agree`, `resultant_eq_of_agree` and `resultant_self_eq_zero`. -/
-theorem resultant_mul_deriv (m n : ℕ) (a b : ℕ → ℤ) (hmn : 1 ≤ m + n)
-    (ha : ∀ k, m < k → a k = 0) (hb : ∀ k, n < k → b k = 0) :
+theorem resultant_mul_deriv (m n : ℕ) (a b : ℕ → ℤ) (hm : 1 ≤ m) (hn : 1 ≤ n)
+    (ha : ∀ k, m < k → a k = 0) (hb : ∀ k, n < k → b k = 0) (ha0 : a 0 ≠ 0) (hb0 : b 0 ≠ 0) :
     resultant (m + n) (m + n - 1) (polyMul a b) (polyDeriv (m + n) (polyMul a b))
       = (-1) ^ (m * n) * (resultant m n a b) ^ 2 *
         resultant m (m - 1) a (polyDeriv m a) * resultant n (n - 1) b (polyDeriv n b) := by
