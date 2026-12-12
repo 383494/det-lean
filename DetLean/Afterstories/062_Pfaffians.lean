@@ -10850,3 +10850,32 @@ lemma JQ_apply_inr_inr {m : ℕ} (a c : Fin m) :
   rfl
 
 end PfCanonInd
+
+namespace Det
+namespace PfCanonInd
+
+variable {K V : Type*} [Field K] [AddCommGroup V] [Module K V] [FiniteDimensional K V]
+
+omit [FiniteDimensional K V] in
+/-- If the restriction of a form to a subspace `W` is nondegenerate, then `W` is
+disjoint from its orthogonal complement. -/
+lemma disjoint_orthogonal_of_restrict_nondegenerate (B : LinearMap.BilinForm K V)
+    (hR : B.IsRefl) (W : Submodule K V) (h : (B.restrict W).Nondegenerate) :
+    Disjoint W (B.orthogonal W) := by
+  rw [Submodule.disjoint_def]
+  intro u hu hu'
+  have h0 : (B.restrict W) ⟨u, hu⟩ = 0 := by
+    ext w
+    show B (u : V) (w : V) = 0
+    have hw := LinearMap.BilinForm.isOrtho_def.mp
+      ((LinearMap.BilinForm.mem_orthogonal_iff.mp hu') w w.2)
+    have hwu : B (u : V) w = 0 := hR w u hw
+    exact hwu.symm ▸ rfl
+  have h1 := h ⟨u, hu⟩ (fun w => by
+    have hw : (B.restrict W) ⟨u, hu⟩ w = (0 : W →ₗ[K] K) w := by rw [h0]
+    exact hw)
+  have h2 : (⟨u, hu⟩ : W) = 0 := h1
+  have := congrArg (Subtype.val) h2
+  simpa using this
+
+end PfCanonInd
