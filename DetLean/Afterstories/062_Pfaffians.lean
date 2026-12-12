@@ -10980,3 +10980,19 @@ lemma isAntisymmetric_cong (A : Matrix (Fin n) (Fin n) ℤ) (hA : IsAntisymmetri
   noncomm_ring
 
 end PfCanonInd
+
+namespace Det
+namespace PfCanonInd
+
+
+-- The sign convention of `Matrix.J`: `J` has `1` in the `(inl, inr)` entry and `-1` in the
+-- `(inr, inl)` entry, so `[[0,c],[-c,0]]` is `(-c) • J`, not `c • J`.
+/-- The canonical block `[[0,c],[-c,0]]` is `(-c)` times the standard `J` on `Fin 1 ⊕ Fin 1`. -/
+lemma firstBlock_eq_smul_J (c : ℤ) :
+    (!![0, c; -c, 0] : Matrix (Fin 2) (Fin 2) ℤ) =
+      Matrix.reindex finSumFinEquiv finSumFinEquiv ((-c) • Matrix.J (Fin 1) ℤ) := by
+  ext a d
+  fin_cases a <;> fin_cases d <;>
+    simp [Matrix.J, Matrix.fromBlocks, Matrix.reindex_apply, finSumFinEquiv, Fin.addCases]
+
+end PfCanonInd
