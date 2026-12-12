@@ -10344,3 +10344,140 @@ lemma exists_symplectic_basis_two (B : LinearMap.BilinForm K V) (hB : B.IsAlt)
     exact hB.self_eq_zero f
 
 end PfCanonInd
+
+namespace Det
+namespace PfCanonInd
+
+variable {n : ℕ}
+namespace Det
+namespace PfCanonInd
+
+variable {n : ℕ}
+
+/-- Padded block-diagonal matrix `[[B,0],[0,V]]` with `B` a `2×2` block. -/
+def padBlocks (B : Matrix (Fin 2) (Fin 2) ℤ) (V : Matrix (Fin n) (Fin n) ℤ) :
+    Matrix (Fin (2 + n)) (Fin (2 + n)) ℤ :=
+  (Matrix.reindexAlgEquiv ℤ ℤ (finSumFinEquiv (m := 2) (n := n)))
+    (Matrix.fromBlocks B 0 0 V)
+
+lemma padBlocks_apply (B : Matrix (Fin 2) (Fin 2) ℤ) (V : Matrix (Fin n) (Fin n) ℤ)
+    (a c : Fin 2) : padBlocks B V (finSumFinEquiv (Sum.inl a)) (finSumFinEquiv (Sum.inl c)) = B a c := by
+  unfold padBlocks
+  rw [Matrix.reindexAlgEquiv_apply, Matrix.reindex_apply, Matrix.submatrix_apply,
+    Equiv.symm_apply_apply, Equiv.symm_apply_apply, Matrix.fromBlocks_apply₁₁]
+
+lemma padBlocks_apply₁₂ (B : Matrix (Fin 2) (Fin 2) ℤ) (V : Matrix (Fin n) (Fin n) ℤ)
+    (a : Fin 2) (c : Fin n) :
+    padBlocks B V (finSumFinEquiv (Sum.inl a)) (finSumFinEquiv (Sum.inr c)) = 0 := by
+  unfold padBlocks
+  rw [Matrix.reindexAlgEquiv_apply, Matrix.reindex_apply, Matrix.submatrix_apply,
+    Equiv.symm_apply_apply, Equiv.symm_apply_apply, Matrix.fromBlocks_apply₁₂,
+    Matrix.zero_apply]
+
+lemma padBlocks_apply₂₁ (B : Matrix (Fin 2) (Fin 2) ℤ) (V : Matrix (Fin n) (Fin n) ℤ)
+    (a : Fin n) (c : Fin 2) :
+    padBlocks B V (finSumFinEquiv (Sum.inr a)) (finSumFinEquiv (Sum.inl c)) = 0 := by
+  unfold padBlocks
+  rw [Matrix.reindexAlgEquiv_apply, Matrix.reindex_apply, Matrix.submatrix_apply,
+    Equiv.symm_apply_apply, Equiv.symm_apply_apply, Matrix.fromBlocks_apply₂₁,
+    Matrix.zero_apply]
+
+lemma padBlocks_apply₂₂ (B : Matrix (Fin 2) (Fin 2) ℤ) (V : Matrix (Fin n) (Fin n) ℤ)
+    (a c : Fin n) : padBlocks B V (finSumFinEquiv (Sum.inr a)) (finSumFinEquiv (Sum.inr c)) = V a c := by
+  unfold padBlocks
+  rw [Matrix.reindexAlgEquiv_apply, Matrix.reindex_apply, Matrix.submatrix_apply,
+    Equiv.symm_apply_apply, Equiv.symm_apply_apply, Matrix.fromBlocks_apply₂₂]
+
+lemma padBlocks_transpose (B : Matrix (Fin 2) (Fin 2) ℤ) (V : Matrix (Fin n) (Fin n) ℤ) :
+    (padBlocks B V)ᵀ = padBlocks Bᵀ Vᵀ := by
+  ext i j
+  rw [Matrix.transpose_apply]
+  rcases hx : (finSumFinEquiv (m := 2) (n := n)).symm i with a | a <;>
+    rcases hy : (finSumFinEquiv (m := 2) (n := n)).symm j with c | c
+  · rw [show i = finSumFinEquiv (Sum.inl a) from by rw [← hx]; simp,
+      show j = finSumFinEquiv (Sum.inl c) from by rw [← hy]; simp]
+    rw [padBlocks_apply, padBlocks_apply, Matrix.transpose_apply]
+  · rw [show i = finSumFinEquiv (Sum.inl a) from by rw [← hx]; simp,
+      show j = finSumFinEquiv (Sum.inr c) from by rw [← hy]; simp]
+    rw [padBlocks_apply₂₁, padBlocks_apply₁₂]
+  · rw [show i = finSumFinEquiv (Sum.inr a) from by rw [← hx]; simp,
+      show j = finSumFinEquiv (Sum.inl c) from by rw [← hy]; simp]
+    rw [padBlocks_apply₁₂, padBlocks_apply₂₁]
+  · rw [show i = finSumFinEquiv (Sum.inr a) from by rw [← hx]; simp,
+      show j = finSumFinEquiv (Sum.inr c) from by rw [← hy]; simp]
+    rw [padBlocks_apply₂₂, padBlocks_apply₂₂, Matrix.transpose_apply]
+
+/-- Sum over `Fin 2 ⊕ Fin n` as an iterated sum. -/
+lemma sum_fin_sum_equiv {α : Type*} [AddCommMonoid α] (f : Fin (2 + n) → α) :
+    ∑ k, f k = (∑ a : Fin 2, f (finSumFinEquiv (Sum.inl a))) +
+      ∑ a : Fin n, f (finSumFinEquiv (Sum.inr a)) := by
+  rw [← Equiv.sum_comp (finSumFinEquiv (m := 2) (n := n)) f]
+  rw [Fintype.sum_sum_type]
+
+lemma padBlocks_mul (B B' : Matrix (Fin 2) (Fin 2) ℤ) (V V' : Matrix (Fin n) (Fin n) ℤ) :
+    padBlocks B V * padBlocks B' V' = padBlocks (B * B') (V * V') := by
+  ext i j
+  rw [Matrix.mul_apply]
+  rcases hx : (finSumFinEquiv (m := 2) (n := n)).symm i with a | a <;>
+    rcases hy : (finSumFinEquiv (m := 2) (n := n)).symm j with c | c
+  · rw [show i = finSumFinEquiv (Sum.inl a) from by rw [← hx]; simp,
+      show j = finSumFinEquiv (Sum.inl c) from by rw [← hy]; simp]
+    rw [sum_fin_sum_equiv (n := n) (fun k =>
+      padBlocks B V (finSumFinEquiv (Sum.inl a)) k *
+        padBlocks B' V' k (finSumFinEquiv (Sum.inl c)))]
+    simp only [padBlocks_apply, padBlocks_apply₁₂, padBlocks_apply₂₁, mul_zero,
+      Finset.sum_const_zero, add_zero]
+    exact (Matrix.mul_apply).symm
+  · rw [show i = finSumFinEquiv (Sum.inl a) from by rw [← hx]; simp,
+      show j = finSumFinEquiv (Sum.inr c) from by rw [← hy]; simp]
+    rw [sum_fin_sum_equiv (n := n) (fun k =>
+      padBlocks B V (finSumFinEquiv (Sum.inl a)) k *
+        padBlocks B' V' k (finSumFinEquiv (Sum.inr c)))]
+    simp only [padBlocks_apply, padBlocks_apply₁₂, padBlocks_apply₂₁, padBlocks_apply₂₂,
+      mul_zero, zero_mul, Finset.sum_const_zero, add_zero]
+  · rw [show i = finSumFinEquiv (Sum.inr a) from by rw [← hx]; simp,
+      show j = finSumFinEquiv (Sum.inl c) from by rw [← hy]; simp]
+    rw [sum_fin_sum_equiv (n := n) (fun k =>
+      padBlocks B V (finSumFinEquiv (Sum.inr a)) k *
+        padBlocks B' V' k (finSumFinEquiv (Sum.inl c)))]
+    simp only [padBlocks_apply, padBlocks_apply₁₂, padBlocks_apply₂₁, padBlocks_apply₂₂,
+      mul_zero, zero_mul, Finset.sum_const_zero, zero_add, add_zero]
+  · rw [show i = finSumFinEquiv (Sum.inr a) from by rw [← hx]; simp,
+      show j = finSumFinEquiv (Sum.inr c) from by rw [← hy]; simp]
+    rw [sum_fin_sum_equiv (n := n) (fun k =>
+      padBlocks B V (finSumFinEquiv (Sum.inr a)) k *
+        padBlocks B' V' k (finSumFinEquiv (Sum.inr c)))]
+    simp only [padBlocks_apply, padBlocks_apply₁₂, padBlocks_apply₂₁, padBlocks_apply₂₂,
+      mul_zero, zero_mul, Finset.sum_const_zero, add_zero]
+    rw [zero_add]
+    exact (Matrix.mul_apply).symm
+
+
+/-- A matrix whose block description along `Fin 2 ⊕ Fin n` is `[[B,0],[0,T]]` is
+`padBlocks B T`. -/
+lemma eq_padBlocks_of_entries (B : Matrix (Fin 2) (Fin 2) ℤ) (T : Matrix (Fin n) (Fin n) ℤ)
+    (M : Matrix (Fin (2 + n)) (Fin (2 + n)) ℤ)
+    (h00 : ∀ a c : Fin 2, M (finSumFinEquiv (Sum.inl a)) (finSumFinEquiv (Sum.inl c)) = B a c)
+    (h01 : ∀ (a : Fin 2) (c : Fin n),
+      M (finSumFinEquiv (Sum.inl a)) (finSumFinEquiv (Sum.inr c)) = 0)
+    (h10 : ∀ (a : Fin n) (c : Fin 2),
+      M (finSumFinEquiv (Sum.inr a)) (finSumFinEquiv (Sum.inl c)) = 0)
+    (h11 : ∀ a c : Fin n, M (finSumFinEquiv (Sum.inr a)) (finSumFinEquiv (Sum.inr c)) = T a c) :
+    M = padBlocks B T := by
+  ext i j
+  rcases hx : (finSumFinEquiv (m := 2) (n := n)).symm i with a | a <;>
+    rcases hy : (finSumFinEquiv (m := 2) (n := n)).symm j with c | c
+  · rw [show i = finSumFinEquiv (Sum.inl a) from by rw [← hx]; simp,
+      show j = finSumFinEquiv (Sum.inl c) from by rw [← hy]; simp,
+      h00, padBlocks_apply]
+  · rw [show i = finSumFinEquiv (Sum.inl a) from by rw [← hx]; simp,
+      show j = finSumFinEquiv (Sum.inr c) from by rw [← hy]; simp,
+      h01, padBlocks_apply₁₂]
+  · rw [show i = finSumFinEquiv (Sum.inr a) from by rw [← hx]; simp,
+      show j = finSumFinEquiv (Sum.inl c) from by rw [← hy]; simp,
+      h10, padBlocks_apply₂₁]
+  · rw [show i = finSumFinEquiv (Sum.inr a) from by rw [← hx]; simp,
+      show j = finSumFinEquiv (Sum.inr c) from by rw [← hy]; simp,
+      h11, padBlocks_apply₂₂]
+
+end PfCanonInd
