@@ -563,13 +563,32 @@ def canonicalEntry (n : ℕ) (b : ℕ → ℤ) (i j : Fin n) : ℤ :=
     if (i : ℕ) % 2 = 0 then b ((i : ℕ) / 2) else -b ((i : ℕ) / 2)
   else 0
 
+/-- `B` is reached from `A` by finitely many *matched* additions: a column
+addition (add `s` times column `p` to column `q`) immediately followed by the
+corresponding row addition (add `s` times row `p` to row `q`), with `p ≠ q`.
+One step thus replaces `A` by `E(n;q,p;s) * (A * E(n;p,q;s))`. -/
+inductive ReachableByMatchedAdditions (n : ℕ) :
+    Matrix (Fin n) (Fin n) ℤ → Matrix (Fin n) (Fin n) ℤ → Prop
+  | refl (A) : ReachableByMatchedAdditions n A A
+  | step {A B : Matrix (Fin n) (Fin n) ℤ} (h : ReachableByMatchedAdditions n A B)
+      (p q : Fin n) (hpq : p ≠ q) (s : ℤ) :
+      ReachableByMatchedAdditions n A (E n q p s * (B * E n p q s))
+
 /-- 17. Theorem: for an `n`-square antisymmetric `A`, simultaneous column and
-row additions turn `A` into block form with `2 × 2` diagonal blocks
-`[[0, b_i], [-b_i, 0]]` (and a zero block when `n` is odd). -/
+row additions (a column addition followed by the corresponding row addition)
+turn `A` into block form with `2 × 2` diagonal blocks `[[0, b_i], [-b_i, 0]]`
+(and a zero block when `n` is odd).
+
+The matrix `V` is not arbitrary: it is a product of the elementary additions
+actually performed, as recorded by `ReachableByMatchedAdditions`.
+
+Proof not yet formalized (`sorry`): the book inducts on `n`, first clearing
+rows/columns `1`, `2` with matched additions and then applying the induction
+hypothesis to the trailing `(n-2)`-square antisymmetric submatrix. -/
 theorem antisymmetric_canonical_form (n : ℕ) (A : Matrix (Fin n) (Fin n) ℤ)
     (hA : IsAntisymmetric n A) :
-    ∃ (V : Matrix (Fin n) (Fin n) ℤ) (b : ℕ → ℤ),
-      ∀ i j : Fin n, (Vᵀ * A * V) i j = canonicalEntry n b i j := by
+    ∃ (B : Matrix (Fin n) (Fin n) ℤ) (b : ℕ → ℤ),
+      ReachableByMatchedAdditions n A B ∧ ∀ i j : Fin n, B i j = canonicalEntry n b i j := by
   sorry
 
 /-- 18. Theorem: there are `E₁, …, E_w` of the form `E(n;p,q;s)` such that, with
