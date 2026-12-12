@@ -659,10 +659,11 @@ lemma adjacentSwaps_aux (idxs : List ℕ) :
       rw [hpar']
       exact hpar
 
-/-- 10. Theorem: if a permutation of `n` distinct integers has inversion
-number `τ = T` (in `τ`, the reversal count), then any sequence of adjacent
+/-- 10. Theorem (lower bound and parity): if a permutation of `n` distinct integers
+has inversion number `τ = T` (in `τ`, the reversal count), then any sequence of adjacent
 transpositions turning it into the increasing order uses at least `T` swaps
-and has the same parity as `T`; moreover `T` swaps suffice. -/
+and has the same parity as `T`. The sufficiency half (`T` swaps suffice) is
+`tau_adjacent_transpositions_suffices`. -/
 theorem tau_adjacent_transpositions (l : List ℤ) (h : l.Nodup) (idxs : List ℕ)
     (hidx : ∀ i ∈ idxs, i + 1 < l.length)
     (hsorted : (adjacentSwaps l idxs).Sorted (· ≤ ·)) :
@@ -679,6 +680,18 @@ theorem tau_adjacent_transpositions (l : List ℤ) (h : l.Nodup) (idxs : List �
     have := hpar
     rw [h2] at this
     omega
+
+/-- 10. Theorem (sufficiency): a list of distinct integers can be sorted into
+increasing order by exactly `τ l` adjacent transpositions, so together with
+`tau_adjacent_transpositions` the minimum number of adjacent transpositions needed
+is exactly the inversion number `τ l`.
+
+Deferred goal: `∃ idxs, idxs.length = τ l ∧ (∀ i ∈ idxs, i + 1 < l.length) ∧
+(adjacentSwaps l idxs).Sorted (· ≤ ·)` for `l.Nodup`. -/
+theorem tau_adjacent_transpositions_suffices (l : List ℤ) (h : l.Nodup) :
+    ∃ idxs : List ℕ, idxs.length = τ l ∧ (∀ i ∈ idxs, i + 1 < l.length)
+      ∧ (adjacentSwaps l idxs).Sorted (· ≤ ·) := by
+  sorry
 
 private lemma getD_eq_getElem (c : List ℤ) {i : ℕ} (h : i < c.length) : c.getD i 0 = c.get ⟨i, h⟩ := by
   rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h]
