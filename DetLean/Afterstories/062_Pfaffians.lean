@@ -2156,6 +2156,36 @@ theorem pfaffian_four (A : Matrix (Fin 4) (Fin 4) ℤ) (hA : IsAntisymmetric 4 A
   refine ⟨hpf, ?_⟩
   rw [hpf, det_antisymmetric_four A hA]
 
+namespace PfCanon2
+
+variable {n : ℕ}
+
+/-- The interleaving map `inl k ↦ 2k`, `inr k ↦ 2k+1` from a sum of two copies of
+`Fin m` to `Fin (m + m)`. -/
+def interleaveFun (m : ℕ) : Fin m ⊕ Fin m → Fin (m + m)
+  | Sum.inl a => ⟨2 * (a : ℕ), by omega⟩
+  | Sum.inr a => ⟨2 * (a : ℕ) + 1, by omega⟩
+
+lemma interleaveFun_injective (m : ℕ) : Function.Injective (interleaveFun m) := by
+  intro x y h
+  rcases x with a | a <;> rcases y with c | c
+  · have : 2 * (a : ℕ) = 2 * (c : ℕ) := congrArg Fin.val h
+    rw [show a = c from Fin.ext (by omega)]
+  · have : 2 * (a : ℕ) = 2 * (c : ℕ) + 1 := congrArg Fin.val h
+    omega
+  · have : 2 * (a : ℕ) + 1 = 2 * (c : ℕ) := congrArg Fin.val h
+    omega
+  · have : 2 * (a : ℕ) + 1 = 2 * (c : ℕ) + 1 := congrArg Fin.val h
+    rw [show a = c from Fin.ext (by omega)]
+
+/-- The interleaving equivalence. -/
+noncomputable def interleave (m : ℕ) : Fin m ⊕ Fin m ≃ Fin (m + m) :=
+  Equiv.ofBijective (interleaveFun m)
+    ((Fintype.bijective_iff_injective_and_card _).mpr ⟨interleaveFun_injective m, by simp⟩)
+
+lemma interleave_apply (m : ℕ) (x : Fin m ⊕ Fin m) : interleave m x = interleaveFun m x := rfl
+
+end PfCanon2
 /-! ## Block matrices -/
 
 /-- The `2m`-square antisymmetric matrix with `2 × 2` diagonal blocks
@@ -3474,14 +3504,13 @@ private lemma pfaffian_K (m : ℕ) : pfaffian (m + m) (K m) = (-1 : ℤ) ^ (m * 
   exact pfPerm_K m
 
 
-/-- 24. Example: for `blockAntisymmetric m b = [[0, diag b], [-diag b, 0]]`,
-`pf(B) = (-1)^{m(m-1)/2} b_1 b_2 ⋯ b_m` and `det(B) = (pf(B))^2`.
+/-- 24. Example: for the `2m`-square antisymmetric matrix with interleaved
+`2 × 2` blocks `[[0, b_i], [-b_i, 0]]` (`b_i` at `(2i, 2i+1)` and `-b_i` at
+`(2i+1, 2i)`), the pfaffian is `b_1 b_2 ⋯ b_m`, and the determinant is its square.
 
-The sign comes from this encoding: the book's `2m`-example uses the matrix with
-interleaved `2 × 2` blocks `[[0, b_i], [-b_i, 0]]`, whose pfaffian is
-`b_1 ⋯ b_m` (no sign), while here the blocks are `[[0, diag b], [-diag b, 0]]`
-(i.e. `S(diag b)`), whose matching has extra crossings.  For `m = 2`,
-`b = ![2, 3]`, `pf(B) = -6` here versus `6` for the book's matrix. -/
+This is the book's example.  The same matrix is also `blockAntisymmetric m b`
+read through `interleave`, i.e. `S(diag b)` after interleaving, which is why the
+`blockAntisymmetric` lemma below carries the sign `(-1)^{m(m-1)/2}`. -/
 private lemma block_entry₁₂ (m : ℕ) (b : Fin m → ℤ) (i j : Fin m) :
     blockAntisymmetric m b (finSumFinEquiv (Sum.inl i)) (finSumFinEquiv (Sum.inr j)) =
       if i = j then b i else 0 := by
@@ -6768,37 +6797,6 @@ theorem pfaffian_blocks (m : ℕ) :
   · intro b
     exact (Det.Det.pfaffian_blockAntisymmetric m b).1
 
-namespace Det
-namespace PfCanon2
-
-variable {n : ℕ}
-
-/-- The interleaving map `inl k ↦ 2k`, `inr k ↦ 2k+1` from a sum of two copies of
-`Fin m` to `Fin (m + m)`. -/
-def interleaveFun (m : ℕ) : Fin m ⊕ Fin m → Fin (m + m)
-  | Sum.inl a => ⟨2 * (a : ℕ), by omega⟩
-  | Sum.inr a => ⟨2 * (a : ℕ) + 1, by omega⟩
-
-lemma interleaveFun_injective (m : ℕ) : Function.Injective (interleaveFun m) := by
-  intro x y h
-  rcases x with a | a <;> rcases y with c | c
-  · have : 2 * (a : ℕ) = 2 * (c : ℕ) := congrArg Fin.val h
-    rw [show a = c from Fin.ext (by omega)]
-  · have : 2 * (a : ℕ) = 2 * (c : ℕ) + 1 := congrArg Fin.val h
-    omega
-  · have : 2 * (a : ℕ) + 1 = 2 * (c : ℕ) := congrArg Fin.val h
-    omega
-  · have : 2 * (a : ℕ) + 1 = 2 * (c : ℕ) + 1 := congrArg Fin.val h
-    rw [show a = c from Fin.ext (by omega)]
-
-/-- The interleaving equivalence. -/
-noncomputable def interleave (m : ℕ) : Fin m ⊕ Fin m ≃ Fin (m + m) :=
-  Equiv.ofBijective (interleaveFun m)
-    ((Fintype.bijective_iff_injective_and_card _).mpr ⟨interleaveFun_injective m, by simp⟩)
-
-lemma interleave_apply (m : ℕ) (x : Fin m ⊕ Fin m) : interleave m x = interleaveFun m x := rfl
-
-end PfCanon2
 
 namespace Det
 namespace PfCanon2
