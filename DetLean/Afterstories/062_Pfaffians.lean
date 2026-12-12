@@ -2955,18 +2955,32 @@ lemma det_square_of_antisym {n : ℕ} (A : Matrix (Fin n) (Fin n) ℤ) (hA : Det
 
 end PfSignSq
 
-/-- 33. Example: `det A` is a perfect square for an antisymmetric integral `A`.
+/-- 33. Example: for an antisymmetric integral `A` (`n`-square) and any field
+`S` of characteristic zero (e.g. `ℚ`, `ℝ`, `ℂ`), `pf(A)` is an `S`-number and
+`det A` is a square in `S`; in particular `det A` is a perfect square in `ℤ`.
 
-This is the book's `S = ℤ` case.  The book also states the result for `S` one of
-`ℚ`, `ℝ`, `ℂ`; those are covered by
-`PfSignSq.isSquare_det_of_transpose_eq_neg_field`.  The book's remark that
-`pf(A)` is an `S`-number is only statable for `S = ℤ` here, since `pfaffian` is
-defined for integral matrices.
+The book states this for `S` one of `ℤ`, `ℚ`, `ℝ`, `ℂ`: since the pfaffian is
+defined by sums, differences and products only, it is an `S`-number for each of
+them, and `det A = (pf A)^2` makes `det A` a square (`IsSquare.zero` for odd
+`n`, where `det A = 0`).
 
 No parity hypothesis on `n` is needed: for odd `n`, `det A = 0 = 0^2` by item 13. -/
 theorem pfaffian_integral_det_square (n : ℕ) (A : Matrix (Fin n) (Fin n) ℤ)
     (hA : IsAntisymmetric n A) :
-    ∃ s : ℤ, det n A = s ^ 2 := by
+    (∃ s : ℤ, det n A = s ^ 2) ∧
+      (∀ (S : Type) [Field S] [CharZero S], IsSquare ((det n A : ℤ) : S)) := by
+  have hfield : ∀ (S : Type) [Field S] [CharZero S], IsSquare ((det n A : ℤ) : S) := by
+    intro S _ _
+    have h : ((det n A : ℤ) : S) = (A.det : S) := by
+      show ((detRec n A : ℤ) : S) = _
+      rw [det_eq_mathlib]
+    rw [h, Int.cast_det]
+    have hAM : (A.map (fun x => (x : S)))ᵀ = -(A.map (fun x => (x : S))) := by
+      rw [← Matrix.transpose_map, (isAntisymmetric_iff A).mp hA]
+      ext i j
+      simp
+    exact PfSignSq.isSquare_det_of_transpose_eq_neg_field hAM
+  refine ⟨?_, hfield⟩
   rcases Nat.even_or_odd n with hn | hn
   · obtain ⟨s, hs⟩ := PfSignSq.det_square_of_antisym A hA
     exact ⟨s, by show detRec n A = s ^ 2; rw [det_eq_mathlib]; exact hs⟩
@@ -3050,11 +3064,11 @@ theorem diagonalizable_by_additions (m n : ℕ) (A : Matrix (Fin m) (Fin n) ℤ)
 with `[(H_u ⋯ H_2 H_1) A (G_1 G_2 ⋯ G_u)]_{i,j} = 0` for `i ≠ j`.
 
 The hypotheses `2 ≤ m` and `2 ≤ n` are needed: for `n = 1` no `E(1;p,q;s)` with
-`p ≠ q` exists, so every `G_k` is absent and the right product is the identity;
-likewise for `m = 1`.  Then `B = A`, which need not have zero off-diagonal
-entries (e.g. `A = !![1; 2]` for `m = 2`, `n = 1` requires `B 1 0 = 0` but
-`A 1 0 = 2`).  The book's padding argument implicitly assumes both dimensions are
-at least `2`.
+`p ≠ q` exists, so `p k ≠ q k` forces `u = 0`; likewise for `m = 1`.  Then both
+products are empty, so `B = A`, which need not have zero off-diagonal entries.
+Verified counterexample: `m = 2`, `n = 1`, `A = !![1; 2]` requires `B 1 0 = 0`
+but `B 1 0 = A 1 0 = 2`.  The book's padding argument implicitly assumes both
+dimensions are at least `2`.
 
 Proof not yet formalized (`sorry`): it follows from item 36 by pairing each
 column addition with a "do nothing" row addition `E(m;u,v;0)` (`u ≠ v`) and
