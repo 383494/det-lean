@@ -10879,3 +10879,28 @@ lemma disjoint_orthogonal_of_restrict_nondegenerate (B : LinearMap.BilinForm K V
   simpa using this
 
 end PfCanonInd
+
+namespace Det
+namespace PfCanonInd
+
+variable {K V : Type*} [Field K] [AddCommGroup V] [Module K V] [FiniteDimensional K V]
+
+omit [FiniteDimensional K V] in
+/-- A hyperbolic pair spans a `2`-dimensional subspace. -/
+lemma finrank_span_pair_eq_two {e f : V} (hli : LinearIndependent K ![e, f]) :
+    finrank K (Submodule.span K {e, f}) = 2 := by
+  have hspan : Submodule.span K (Set.range ![e, f]) = Submodule.span K {e, f} := by
+    congr 1
+    ext x
+    constructor
+    · rintro ⟨a, rfl⟩
+      fin_cases a <;> simp
+    · intro hx
+      rw [Set.mem_insert_iff, Set.mem_singleton_iff] at hx
+      rcases hx with rfl | rfl
+      · exact ⟨0, rfl⟩
+      · exact ⟨1, rfl⟩
+  rw [← hspan]
+  rw [finrank_span_eq_card hli, Fintype.card_fin]
+
+end PfCanonInd
