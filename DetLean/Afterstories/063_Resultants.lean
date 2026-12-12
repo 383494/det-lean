@@ -4126,12 +4126,21 @@ private lemma sylvester_lin_form (n : ℕ) (a : ℕ → ℤ) (z : ℤ) :
           omega
       · rw [if_neg hb]
 
-/-- 43. Example: with `u(x) = x`, `v(x) = 1`: the Sylvester matrix of `f` and
-`z x - 1` is lower triangular with first column `a` and diagonal `z` elsewhere, so
-the resultant is `a₀ zⁿ` (the earlier form of this statement, equating it to a
-cleared fraction of `f(1/z)`, is incorrect in integers). -/
-theorem resultant_example_u_x (n : ℕ) (a : ℕ → ℤ) (z : ℤ) (hz : z ≠ 0) :
-    resultant n 1 a (fun k => if k = 0 then 0 else if k = 1 then z else 0) = a 0 * z ^ n := by
-  rw [resultant, sylvester_lin_form, det_lin_form]
+/-- 43. Example: with `u(x) = x`, `v(x) = 1` and `f(x) = ∑ aₖ x^{n-k}`:
+`r(x;z) = z x - 1` has degree `m = 1`, and the resultant is
+`res(f, z x - 1; n, 1) = a₀ ∏ (z xᵢ - 1) = (-1)ⁿ zⁿ f(1/z)` (`z ≠ 0`), the last
+equality being the book's conclusion. The right-hand side is encoded over `ℚ` as
+`(-1)ⁿ zⁿ ∑ₖ aₖ (1/z)^{n-k}`, i.e. `f(1/z)` written with `1/z`.
+
+Correction: the earlier statement used `r = z x` (constant term `0`, not `-1`) and
+asserted `res = a₀ zⁿ`, which is not the book's claim and is false for the book's
+`r`: for `n = 1`, `a = (2,3)`, `z = 5` we have `res(f, 5x;1,1) = a₀ z = 10`, while
+`res(f, 5x - 1;1,1) = -17 = (-1)¹ · 5 · f(1/5)`. -/
+theorem resultant_example_u_x (n : ℕ) (hn : 1 ≤ n) (a : ℕ → ℤ) (x : Fin n → ℤ) (a0 z : ℤ)
+    (hf : ∀ t, evalPoly n a t = a0 * ∏ i : Fin n, (t - x i)) (hz : z ≠ 0) :
+    (resultant n 1 a (fun k => if k = 0 then z else if k = 1 then -1 else 0) : ℚ)
+      = (-1) ^ n * (z : ℚ) ^ n
+        * ∑ k ∈ Finset.range (n + 1), (a k : ℚ) * ((1 : ℚ) / z) ^ (n - k) := by
+  sorry
 
 end Det
