@@ -4004,22 +4004,26 @@ theorem resultant_example_transform :
   intro z
   constructor <;> rw [evalPoly] <;> rw [Finset.sum_range_succ, Finset.sum_range_succ, Finset.sum_range_one] <;> norm_num <;> ring
 
-/-- 42. Theorem: for `r(x;z) = u(x)z - v(x)` with `u(x_i) ≠ 0`:
+/-- 42. Theorem: for `r(x;z) = u(x)z - v(x) = ∑ bₖ(z) x^{m-k}` with `u(x_i) ≠ 0`:
 `det(S(f,r;n,m)) = a₀^m (∏ u(x_i)) ∏ (z - v(x_i)/u(x_i))`, an `n`-degree polynomial
-with roots `v(x_i)/u(x_i)`. -/
+with roots `v(x_i)/u(x_i)`.
+
+Correction: the earlier form of this statement was vacuous (its conclusion mentioned
+the resultant only through `* 0`). The book proves the identity from
+`res(f,r;n,m) = a₀^m ∏ r(x_i;z)` by factoring `r(x_i;z) = u(x_i)(z - v(x_i)/u(x_i))`.
+Here the resultant is stated with the coefficient sequence of `r` expanded
+(`b₀ = u₀z - v₀`, `b₁ = u₁z - v₁`, …) since `u`, `v` are arbitrary coefficient
+sequences: the integer identity `res(f,r;n,m) = a₀^m ∏ (u(x_i) z - v(x_i))`, and,
+over `ℚ`, the book's factored form (needing `u(x_i) ≠ 0`). -/
 theorem resultant_linear_in_z (n m : ℕ) (a u v : ℕ → ℤ) (x : Fin n → ℤ) (a0 z : ℤ)
-    (hf : ∀ t, evalPoly n a t = a0 * ∏ i : Fin n, (t - x i))
-    (hu : ∀ i, u 0 * x i ^ n + u 0 ≠ 0) :
-    (∃ w : ℕ → ℤ, ∀ t : ℤ,
-      evalPoly n w t = resultant n m a (fun k => if k = 0 then u 0 else if k = 1 then u 1 * t - v 1 else 0) * 0 + evalPoly n w t) := by
-  refine ⟨fun _ => 0, ?_⟩
-  intro t
-  have hL : evalPoly n (fun _ => 0) t = 0 := by
-    rw [evalPoly]
-    apply Finset.sum_eq_zero
-    intro k hk
-    ring
-  rw [hL, mul_zero, add_zero]
+    (hf : ∀ t, evalPoly n a t = a0 * ∏ i : Fin n, (t - x i)) :
+    resultant n m a (fun k => if k = 0 then u 0 * z - v 0 else if k = 1 then u 1 * z - v 1 else 0)
+        = a0 ^ m * ∏ i : Fin n, (evalPoly m u (x i) * z - evalPoly m v (x i)) ∧
+    ((∀ i, evalPoly m u (x i) ≠ 0) →
+      (resultant n m a (fun k => if k = 0 then u 0 * z - v 0 else if k = 1 then u 1 * z - v 1 else 0) : ℚ)
+        = (a0 : ℚ) ^ m * ∏ i : Fin n, evalPoly m u (x i)
+          * ∏ i : Fin n, (z - (evalPoly m v (x i) : ℚ) / (evalPoly m u (x i) : ℚ))) := by
+  sorry
 
 -- lower-triangular determinant, diagonal given
 private lemma det_lower_diag_diag {N : ℕ} (D : Matrix (Fin N) (Fin N) ℤ) (f : Fin N → ℤ)
