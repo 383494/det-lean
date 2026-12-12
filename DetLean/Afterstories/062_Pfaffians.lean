@@ -4732,6 +4732,13 @@ theorem pfaffian_blockDiagonalSum (n t : ℕ) (A : Matrix (Fin n) (Fin n) ℤ)
     pfaffian (n + t) (blockDiagonalSum A D) = pfaffian n A * pfaffian t D := by
   rw [pfaffian_eq_pfPerm, pfaffian_eq_pfPerm, pfaffian_eq_pfPerm, pfPerm_blockDiagonal]
 
+/-- 25. Example: for antisymmetric `A` (`n`-square) and `D` (`t`-square),
+`pf [[A, 0], [0, D]] = pf(A) · pf(D)`. -/
+theorem pfaffian_blockDiagonalSum_antisym (n t : ℕ) (A : Matrix (Fin n) (Fin n) ℤ)
+    (D : Matrix (Fin t) (Fin t) ℤ) (hA : IsAntisymmetric n A) (hD : IsAntisymmetric t D) :
+    pfaffian (n + t) (blockDiagonalSum A D) = pfaffian n A * pfaffian t D :=
+  pfaffian_blockDiagonalSum n t A D
+
 
 /-! ## Row expansion of the pfaffian (row 0) -/
 
