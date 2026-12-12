@@ -2914,6 +2914,20 @@ theorem isSquare_det_of_transpose_eq_neg_of_diag_eq_zero {K : Type*} [Field K]
   rw [hc, BilinForm.toMatrix_basisFun, LinearMap.BilinForm.toMatrix'_toBilin',
     det_reindex_self, det_J] at hdet
   exact ⟨_, by rw [hdet, mul_one, sq]⟩
+/-- **The determinant of a skew-symmetric matrix over a characteristic-zero field is a
+square.**  This covers the book's `S = ℚ`, `ℝ`, `ℂ`. -/
+theorem isSquare_det_of_transpose_eq_neg_field {K : Type*} [Field K] [CharZero K]
+    {ι : Type*} [Fintype ι] [DecidableEq ι] {M : Matrix ι ι K} (hM : Mᵀ = -M) :
+    IsSquare M.det := by
+  have hd : ∀ i, M i i = 0 := fun i => by
+    have h := congrFun (congrFun hM i) i
+    rw [Matrix.transpose_apply, Matrix.neg_apply] at h
+    have h2 : (2 : K) * M i i = 0 := by
+      rw [two_mul]
+      nth_rewrite 2 [h]
+      exact add_neg_cancel _
+    exact (mul_eq_zero.mp h2).resolve_left (by norm_num)
+  exact isSquare_det_of_transpose_eq_neg_of_diag_eq_zero hM hd
 
 /-- **The determinant of a skew-symmetric integer matrix is a square.** -/
 theorem isSquare_det_of_transpose_eq_neg {ι : Type*} [Fintype ι] [DecidableEq ι]
@@ -2941,12 +2955,22 @@ lemma det_square_of_antisym {n : ℕ} (A : Matrix (Fin n) (Fin n) ℤ) (hA : Det
 
 end PfSignSq
 
-/-- 33. Example: `det A` is a perfect square for an antisymmetric integral `A`. -/
-theorem pfaffian_integral_det_square (n : ℕ) (hn : Even n) (A : Matrix (Fin n) (Fin n) ℤ)
+/-- 33. Example: `det A` is a perfect square for an antisymmetric integral `A`.
+
+This is the book's `S = ℤ` case.  The book also states the result for `S` one of
+`ℚ`, `ℝ`, `ℂ`; those are covered by
+`PfSignSq.isSquare_det_of_transpose_eq_neg_field`.  The book's remark that
+`pf(A)` is an `S`-number is only statable for `S = ℤ` here, since `pfaffian` is
+defined for integral matrices.
+
+No parity hypothesis on `n` is needed: for odd `n`, `det A = 0 = 0^2` by item 13. -/
+theorem pfaffian_integral_det_square (n : ℕ) (A : Matrix (Fin n) (Fin n) ℤ)
     (hA : IsAntisymmetric n A) :
     ∃ s : ℤ, det n A = s ^ 2 := by
-  obtain ⟨s, hs⟩ := PfSignSq.det_square_of_antisym A hA
-  exact ⟨s, by show detRec n A = s ^ 2; rw [det_eq_mathlib]; exact hs⟩
+  rcases Nat.even_or_odd n with hn | hn
+  · obtain ⟨s, hs⟩ := PfSignSq.det_square_of_antisym A hA
+    exact ⟨s, by show detRec n A = s ^ 2; rw [det_eq_mathlib]; exact hs⟩
+  · exact ⟨0, by rw [det_antisymmetric_odd n A hA hn]; ring⟩
 
 /-! ## Expansions -/
 
