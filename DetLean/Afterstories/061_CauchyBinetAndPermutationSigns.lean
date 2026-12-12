@@ -409,8 +409,9 @@ theorem det_companion (n : ℕ) (hn : 1 ≤ n) (x : ℤ) (a : Fin (n+1) → ℤ)
 def swapAt (l : List ℤ) (i j : ℕ) : List ℤ := l.set i (l.getD j 0) |>.set j (l.getD i 0)
 
 /-- 8. Definition: transpositions of a list are "adjacent" when the swapped
-positions differ by one. -/
-def IsAdjacentTransposition (_l : List ℤ) (i j : ℕ) : Prop := j = i + 1
+positions differ by one, in either order (`j = i + 1` or `j = i - 1`, which for
+natural numbers is `i = j + 1`). -/
+def IsAdjacentTransposition (_l : List ℤ) (i j : ℕ) : Prop := j = i + 1 ∨ i = j + 1
 
 /-- Perform the adjacent transpositions at positions `idxs` (each `i` swaps
 positions `i` and `i + 1`), from left to right. -/
@@ -681,17 +682,75 @@ theorem tau_adjacent_transpositions (l : List ℤ) (h : l.Nodup) (idxs : List �
     rw [h2] at this
     omega
 
+/-- If a list is not sorted, some adjacent pair is decreasing. -/
+private lemma exists_adjacent_gt_of_not_sorted (l : List ℤ) (h : ¬ l.Sorted (· ≤ ·)) :
+    ∃ (i : ℕ) (h1 : i < l.length) (h2 : i + 1 < l.length),
+      l.get ⟨i+1, h2⟩ < l.get ⟨i, h1⟩ := by
+  induction l with
+  | nil => exact absurd List.sorted_nil h
+  | cons a t ih =>
+    cases t with
+    | nil => exact absurd (List.sorted_singleton a) h
+    | cons b t =>
+      by_cases hba : b < a
+      · exact ⟨0, by simp, by simp, by simpa using hba⟩
+      · have hab : a ≤ b := by omega
+        have h' : ¬ (b :: t).Sorted (· ≤ ·) := by
+          intro hs
+          exact h (hs.cons hab)
+        obtain ⟨i, h1, h2, hlt⟩ := ih h'
+        exact ⟨i + 1, by simpa using h1, by simpa using h2, by simpa using hlt⟩
+
+/-- An adjacent transposition on a decreasing adjacent pair lowers `τ` by one. -/
+private lemma τ_swapAt_step_gt (l : List ℤ) (h : l.Nodup) (i : ℕ) (hi : i + 1 < l.length)
+    (hlt : l[i+1] < l[i]) : τ (swapAt l i (i+1)) + 1 = τ l := by
+  have hl : l = l.take i ++ l[i] :: l[i+1] :: l.drop (i+2) := by
+    conv_lhs => rw [← List.take_append_drop i l]
+    rw [List.drop_eq_getElem_cons (by omega), List.drop_eq_getElem_cons hi]
+  have hswap : swapAt l i (i + 1) = l.take i ++ l[i+1] :: l[i] :: l.drop (i+2) :=
+    swapAt_eq_take_drop l i hi
+  have hτ := τ_swap_prefix (l.take i) (l[i]) (l[i+1]) (l.drop (i+2))
+  rw [← hswap, ← hl] at hτ
+  rw [if_neg (by omega), if_pos hlt] at hτ
+  rcases τ_swapAt_step l h i hi with h' | h' <;> omega
+
+private lemma τ_suffices_aux (n : ℕ) :
+    ∀ l : List ℤ, l.Nodup → τ l ≤ n →
+      ∃ idxs : List ℕ, idxs.length = τ l ∧ (∀ i ∈ idxs, i + 1 < l.length)
+        ∧ (adjacentSwaps l idxs).Sorted (· ≤ ·) := by
+  induction n with
+  | zero =>
+    intro l h hτ
+    by_cases hs : l.Sorted (· ≤ ·)
+    · exact ⟨[], by simp [τ_eq_zero_of_sorted l hs], by simp, hs⟩
+    · obtain ⟨i, h1, h2, hlt⟩ := exists_adjacent_gt_of_not_sorted l hs
+      have := τ_swapAt_step_gt l h i h2 (by simpa using hlt)
+      omega
+  | succ n ih =>
+    intro l h hτ
+    by_cases hs : l.Sorted (· ≤ ·)
+    · exact ⟨[], by simp [τ_eq_zero_of_sorted l hs], by simp, hs⟩
+    · obtain ⟨i, h1, h2, hlt⟩ := exists_adjacent_gt_of_not_sorted l hs
+      have hstep := τ_swapAt_step_gt l h i h2 (by simpa using hlt)
+      have hnd : (swapAt l i (i+1)).Nodup := nodup_swapAt l h i h2
+      have hτ' : τ (swapAt l i (i+1)) ≤ n := by omega
+      obtain ⟨idxs, hlen, hbound, hsorted⟩ := ih (swapAt l i (i+1)) hnd hτ'
+      refine ⟨i :: idxs, by simp [hlen, hstep], ?_, ?_⟩
+      · intro j hj
+        rcases List.mem_cons.mp hj with rfl | hj
+        · exact h2
+        · rw [length_swapAt] at hbound
+          exact hbound j hj
+      · exact hsorted
+
 /-- 10. Theorem (sufficiency): a list of distinct integers can be sorted into
 increasing order by exactly `τ l` adjacent transpositions, so together with
 `tau_adjacent_transpositions` the minimum number of adjacent transpositions needed
-is exactly the inversion number `τ l`.
-
-Deferred goal: `∃ idxs, idxs.length = τ l ∧ (∀ i ∈ idxs, i + 1 < l.length) ∧
-(adjacentSwaps l idxs).Sorted (· ≤ ·)` for `l.Nodup`. -/
+is exactly the inversion number `τ l`. -/
 theorem tau_adjacent_transpositions_suffices (l : List ℤ) (h : l.Nodup) :
     ∃ idxs : List ℕ, idxs.length = τ l ∧ (∀ i ∈ idxs, i + 1 < l.length)
-      ∧ (adjacentSwaps l idxs).Sorted (· ≤ ·) := by
-  sorry
+      ∧ (adjacentSwaps l idxs).Sorted (· ≤ ·) :=
+  τ_suffices_aux (τ l) l h le_rfl
 
 private lemma getD_eq_getElem (c : List ℤ) {i : ℕ} (h : i < c.length) : c.getD i 0 = c.get ⟨i, h⟩ := by
   rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h]
@@ -1131,6 +1190,15 @@ theorem eq_smul_det_of_multilinear_alternating' (n : ℕ) (f : Matrix (Fin n) (F
     simp [Pi.basisFun_apply, Matrix.one_apply, Pi.single_apply]
   rw [hF, hFe, det_basisFun_matrix] at hv
   exact hv
+
+/-- 13. Theorem (normalization): in particular, if `f 1 = 1` then the multilinear
+alternating `f` is the determinant itself. -/
+theorem eq_det_of_multilinear_alternating (n : ℕ) (f : Matrix (Fin n) (Fin n) ℤ → ℤ)
+    (hm : Multilinear f) (ha : Alternating f) (h1 : f 1 = 1) :
+    f = det n := by
+  rw [eq_smul_det_of_multilinear_alternating' n f hm ha, h1]
+  funext A
+  exact one_mul _
 
 /-- 14. Theorem: if `f` and `h` are multilinear and alternating with
 `f 1 = h 1`, then `f A = h A` for every `A`. -/
