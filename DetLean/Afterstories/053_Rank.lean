@@ -1296,78 +1296,77 @@ theorem exists_ref_of_rowAddReach (m n : ℕ) (A : Matrix (Fin m) (Fin n) ℚ) :
 
 /-- 14. Example: on several matrices, row additions are used to turn them into REF. -/
 theorem example_ref_reach :
-    (∃ B : Matrix (Fin 3) (Fin 1) ℚ, RowAddReach (!![1; 0; 1] : Matrix (Fin 3) (Fin 1) ℚ) B ∧
-      IsREF B) ∧
-    (∃ B : Matrix (Fin 4) (Fin 4) ℚ,
-      RowAddReach (!![37, 73, 0, 0; 0, 39, 0, 93; 0, 86, 20, 0; 0, 0, 0, 0] :
-        Matrix (Fin 4) (Fin 4) ℚ) B ∧ IsREF B) ∧
-    (∃ B : Matrix (Fin 3) (Fin 4) ℚ,
-      RowAddReach (!![0, 0, 0, 6; 0, 0, 2, 0; 0, 8, 0, 0] : Matrix (Fin 3) (Fin 4) ℚ) B ∧
-        IsREF B) := by
-  refine ⟨?_, ?_, ?_⟩
-  · refine ⟨!![1; 0; 0], ?_, ?_⟩
-    · have h : (!![1; 0; 0] : Matrix (Fin 3) (Fin 1) ℚ) =
-          ((!![1; 0; 1] : Matrix (Fin 3) (Fin 1) ℚ).updateRow 2
-            (fun j => (!![1; 0; 1] : Matrix (Fin 3) (Fin 1) ℚ) 2 j +
-              (-1) * (!![1; 0; 1] : Matrix (Fin 3) (Fin 1) ℚ) 0 j)) := by
-        ext i j
-        fin_cases i <;> fin_cases j <;> simp [Matrix.updateRow_apply] <;> norm_num
-      rw [h]
-      exact RowAddReach.step (RowAddReach.refl _) 0 2 (-1) (by decide)
-    · refine ⟨1, by omega, ?_, ?_, ?_⟩
-      · intro i hi
-        interval_cases i
-        · show pivot _ (0 : Fin 3) < ⊤
-          decide
-      · intro i hi
-        exact absurd hi (by omega)
-      · intro i hi hi'
-        have : i = 1 ∨ i = 2 := by omega
-        rcases this with rfl | rfl
-        · show pivot _ (1 : Fin 3) = ⊤
-          decide
-        · show pivot _ (2 : Fin 3) = ⊤
-          decide
-  · refine ⟨!![37, 73, 0, 0; 0, 39, 0, 93; 0, 0, 20, -2666/13; 0, 0, 0, 0], ?_, ?_⟩
-    · have h : (!![37, 73, 0, 0; 0, 39, 0, 93; 0, 0, 20, -2666/13; 0, 0, 0, 0] : Matrix (Fin 4) (Fin 4) ℚ) =
-          ((!![37, 73, 0, 0; 0, 39, 0, 93; 0, 86, 20, 0; 0, 0, 0, 0] : Matrix (Fin 4) (Fin 4) ℚ).updateRow 2
-            (fun j => (!![37, 73, 0, 0; 0, 39, 0, 93; 0, 86, 20, 0; 0, 0, 0, 0] : Matrix (Fin 4) (Fin 4) ℚ) 2 j +
-              (-86/39) * (!![37, 73, 0, 0; 0, 39, 0, 93; 0, 86, 20, 0; 0, 0, 0, 0] : Matrix (Fin 4) (Fin 4) ℚ) 1 j)) := by
-        ext i j
-        fin_cases i <;> fin_cases j <;> simp [Matrix.updateRow_apply] <;> norm_num
-      rw [h]
-      exact RowAddReach.step (RowAddReach.refl _) 1 2 (-86/39) (by decide)
-    · refine ⟨3, by omega, ?_, ?_, ?_⟩
-      · intro i hi
-        have hi2 : i < 3 := hi
-        interval_cases i
-        · exact pivot_lt_of_lt _ _ (k := (0 : Fin 4)) (by show (37:ℚ) ≠ 0; norm_num) (by
-            intro j hj; fin_cases j <;> simp_all <;> omega)
-        · exact pivot_lt_of_lt _ _ (k := (1 : Fin 4)) (by show (39:ℚ) ≠ 0; norm_num) (by
-            intro j hj; fin_cases j <;> simp_all <;> omega)
-        · exact pivot_lt_of_lt _ _ (k := (2 : Fin 4)) (by show (20:ℚ) ≠ 0; norm_num) (by
-            intro j hj; fin_cases j <;> simp_all <;> omega)
-      · intro i hi
-        have hi2 : i < 2 := by omega
-        interval_cases i
-        · rw [pivot_eq_of_ne_zero_of_lt _ _ (k := (0 : Fin 4)) (by show (37:ℚ) ≠ 0; norm_num) (by
-            intro j hj; fin_cases j <;> simp_all <;> omega),
-            pivot_eq_of_ne_zero_of_lt _ _ (k := (1 : Fin 4)) (by show (39:ℚ) ≠ 0; norm_num) (by
-            intro j hj; fin_cases j <;> simp_all <;> omega)]
-          exact WithTop.coe_lt_coe.mpr (by decide)
-        · rw [pivot_eq_of_ne_zero_of_lt _ _ (k := (1 : Fin 4)) (by show (39:ℚ) ≠ 0; norm_num) (by
-            intro j hj; fin_cases j <;> simp_all <;> omega),
-            pivot_eq_of_ne_zero_of_lt _ _ (k := (2 : Fin 4)) (by show (20:ℚ) ≠ 0; norm_num) (by
-            intro j hj; fin_cases j <;> simp_all <;> omega)]
-          exact WithTop.coe_lt_coe.mpr (by decide)
-      · intro i hi hi'
-        have : i = 3 := by omega
-        subst this
-        show pivot _ (3 : Fin 4) = ⊤
-        rw [pivot]
-        simp
-        intro j
-        fin_cases j <;> rfl
+    (RowAddReach (!![1; 0; 1] : Matrix (Fin 3) (Fin 1) ℚ) !![1; 0; 0] ∧
+      IsREF (!![1; 0; 0] : Matrix (Fin 3) (Fin 1) ℚ)) ∧
+    (RowAddReach (!![37, 73, 0, 0; 0, 39, 0, 93; 0, 86, 20, 0; 0, 0, 0, 0] :
+        Matrix (Fin 4) (Fin 4) ℚ) !![37, 73, 0, 0; 0, 39, 0, 93; 0, 0, 20, -2666/13; 0, 0, 0, 0] ∧
+      IsREF (!![37, 73, 0, 0; 0, 39, 0, 93; 0, 0, 20, -2666/13; 0, 0, 0, 0] :
+        Matrix (Fin 4) (Fin 4) ℚ)) ∧
+    (RowAddReach (!![0, 0, 0, 6; 0, 0, 2, 0; 0, 8, 0, 0] : Matrix (Fin 3) (Fin 4) ℚ)
+        !![0, 8, 0, 0; 0, 0, 2, 0; 0, 0, 0, -6] ∧
+      IsREF (!![0, 8, 0, 0; 0, 0, 2, 0; 0, 0, 0, -6] : Matrix (Fin 3) (Fin 4) ℚ)) := by
+  refine ⟨⟨?_, ?_⟩, ⟨?_, ?_⟩, ⟨?_, ?_⟩⟩
+  · have h : (!![1; 0; 0] : Matrix (Fin 3) (Fin 1) ℚ) =
+        ((!![1; 0; 1] : Matrix (Fin 3) (Fin 1) ℚ).updateRow 2
+          (fun j => (!![1; 0; 1] : Matrix (Fin 3) (Fin 1) ℚ) 2 j +
+            (-1) * (!![1; 0; 1] : Matrix (Fin 3) (Fin 1) ℚ) 0 j)) := by
+      ext i j
+      fin_cases i <;> fin_cases j <;> simp [Matrix.updateRow_apply] <;> norm_num
+    rw [h]
+    exact RowAddReach.step (RowAddReach.refl _) 0 2 (-1) (by decide)
+  · refine ⟨1, by omega, ?_, ?_, ?_⟩
+    · intro i hi
+      interval_cases i
+      · show pivot _ (0 : Fin 3) < ⊤
+        decide
+    · intro i hi
+      exact absurd hi (by omega)
+    · intro i hi hi'
+      have : i = 1 ∨ i = 2 := by omega
+      rcases this with rfl | rfl
+      · show pivot _ (1 : Fin 3) = ⊤
+        decide
+      · show pivot _ (2 : Fin 3) = ⊤
+        decide
+  · have h : (!![37, 73, 0, 0; 0, 39, 0, 93; 0, 0, 20, -2666/13; 0, 0, 0, 0] : Matrix (Fin 4) (Fin 4) ℚ) =
+        ((!![37, 73, 0, 0; 0, 39, 0, 93; 0, 86, 20, 0; 0, 0, 0, 0] : Matrix (Fin 4) (Fin 4) ℚ).updateRow 2
+          (fun j => (!![37, 73, 0, 0; 0, 39, 0, 93; 0, 86, 20, 0; 0, 0, 0, 0] : Matrix (Fin 4) (Fin 4) ℚ) 2 j +
+            (-86/39) * (!![37, 73, 0, 0; 0, 39, 0, 93; 0, 86, 20, 0; 0, 0, 0, 0] : Matrix (Fin 4) (Fin 4) ℚ) 1 j)) := by
+      ext i j
+      fin_cases i <;> fin_cases j <;> simp [Matrix.updateRow_apply] <;> norm_num
+    rw [h]
+    exact RowAddReach.step (RowAddReach.refl _) 1 2 (-86/39) (by decide)
+  · refine ⟨3, by omega, ?_, ?_, ?_⟩
+    · intro i hi
+      have hi2 : i < 3 := hi
+      interval_cases i
+      · exact pivot_lt_of_lt _ _ (k := (0 : Fin 4)) (by show (37:ℚ) ≠ 0; norm_num) (by
+          intro j hj; fin_cases j <;> simp_all <;> omega)
+      · exact pivot_lt_of_lt _ _ (k := (1 : Fin 4)) (by show (39:ℚ) ≠ 0; norm_num) (by
+          intro j hj; fin_cases j <;> simp_all <;> omega)
+      · exact pivot_lt_of_lt _ _ (k := (2 : Fin 4)) (by show (20:ℚ) ≠ 0; norm_num) (by
+          intro j hj; fin_cases j <;> simp_all <;> omega)
+    · intro i hi
+      have hi2 : i < 2 := by omega
+      interval_cases i
+      · rw [pivot_eq_of_ne_zero_of_lt _ _ (k := (0 : Fin 4)) (by show (37:ℚ) ≠ 0; norm_num) (by
+          intro j hj; fin_cases j <;> simp_all <;> omega),
+          pivot_eq_of_ne_zero_of_lt _ _ (k := (1 : Fin 4)) (by show (39:ℚ) ≠ 0; norm_num) (by
+          intro j hj; fin_cases j <;> simp_all <;> omega)]
+        exact WithTop.coe_lt_coe.mpr (by decide)
+      · rw [pivot_eq_of_ne_zero_of_lt _ _ (k := (1 : Fin 4)) (by show (39:ℚ) ≠ 0; norm_num) (by
+          intro j hj; fin_cases j <;> simp_all <;> omega),
+          pivot_eq_of_ne_zero_of_lt _ _ (k := (2 : Fin 4)) (by show (20:ℚ) ≠ 0; norm_num) (by
+          intro j hj; fin_cases j <;> simp_all <;> omega)]
+        exact WithTop.coe_lt_coe.mpr (by decide)
+    · intro i hi hi'
+      have : i = 3 := by omega
+      subst this
+      show pivot _ (3 : Fin 4) = ⊤
+      rw [pivot]
+      simp
+      intro j
+      fin_cases j <;> rfl
   · have hreach : RowAddReach (!![0, 0, 0, 6; 0, 0, 2, 0; 0, 8, 0, 0] : Matrix (Fin 3) (Fin 4) ℚ)
         (!![0, 8, 0, 0; 0, 0, 2, 0; 0, 0, 0, -6] : Matrix (Fin 3) (Fin 4) ℚ) := by
       let A : Matrix (Fin 3) (Fin 4) ℚ := !![0, 0, 0, 6; 0, 0, 2, 0; 0, 8, 0, 0]
@@ -1383,7 +1382,8 @@ theorem example_ref_reach :
         fin_cases i <;> fin_cases j <;> simp [A3, A2, A1, A, Matrix.updateRow_apply] <;> norm_num
       rw [hA, hA3] at h
       exact h
-    exact ⟨_, hreach, by rw [IsREF_decide]; decide⟩
+    exact hreach
+  · rw [IsREF_decide]; decide
 
 /-- 15. Example: the `5 × 6` matrix `G` is worked into REF by adding rows `2, …, 5`
 to row 1, then subtracting a quarter of row 1 from rows `2, …, 5`. -/
