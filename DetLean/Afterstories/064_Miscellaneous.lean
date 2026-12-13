@@ -1587,27 +1587,15 @@ theorem hermitianMatrix_det_three : (hermitianMatrix 3).det = -50 - Complex.I * 
 noncomputable def polyOf (d : ℕ) (a : ℕ → ℤ) : Polynomial ℤ :=
   ∑ k ∈ Finset.range (d + 1), Polynomial.C (a k) * Polynomial.X ^ (d - k)
 
-/-- Coefficients padded by `0` outside `0, …, n`. -/
-def coeffPad (a : ℕ → ℤ) (n : ℕ) (k : ℤ) : ℤ := if 0 ≤ k ∧ k ≤ n then a k.toNat else 0
-
-/-- The `T(f;n)` matrix of the discriminant: its entries are built from the
-coefficients of `f`. -/
-def Tmat (n : ℕ) (a : ℕ → ℤ) : Matrix (Fin (2 * n - 1)) (Fin (2 * n - 1)) ℤ :=
-  fun i j =>
-    if (i : ℕ) = 0 then
-      (if (j : ℕ) = 0 then 1 else if (j : ℕ) = n - 1 then (n : ℤ) else 0)
-    else if (j : ℕ) ≤ n - 2 then coeffPad a n ((i : ℤ) - (j : ℤ))
-    else (1 - (((i : ℕ) : ℤ) - (j : ℕ))) * coeffPad a n ((i : ℤ) - (j : ℤ) + n - 1)
-
 /-- The polynomial `Δ(a₀,…,aₙ) = (-1)^{n(n-1)/2} det (T(f;n))` attached to `f`. -/
 noncomputable def Delta (n : ℕ) (a : ℕ → ℤ) : ℤ :=
   (-1) ^ (n * (n - 1) / 2) * (Tmat n a).det
 
-/-! ### Helper lemmas about `coeffPad` -/
+/-! ### Helper lemmas about `coeffOf` -/
 
-private lemma coeffPad_cons_succ (n : ℕ) (a : ℕ → ℤ) (k : ℤ) :
-    coeffPad (fun k => if k = 0 then 0 else a (k - 1)) (n + 1) (k + 1) = coeffPad a n k := by
-  unfold coeffPad
+private lemma coeffOf_cons_succ (n : ℕ) (a : ℕ → ℤ) (k : ℤ) :
+    coeffOf (fun k => if k = 0 then 0 else a (k - 1)) (n + 1) (k + 1) = coeffOf a n k := by
+  unfold coeffOf
   by_cases hk : 0 ≤ k
   · have hk1 : 0 ≤ k + 1 := by omega
     have htn : (k + 1).toNat = k.toNat + 1 := by omega
@@ -1629,41 +1617,41 @@ private lemma coeffPad_cons_succ (n : ℕ) (a : ℕ → ℤ) (k : ℤ) :
     · rw [if_neg]
       omega
 
-private lemma coeffPad_cons_self (n : ℕ) (a : ℕ → ℤ) (k : ℤ) :
-    coeffPad (fun k => if k = 0 then 0 else a (k - 1)) (n + 1) k
-      = if k = 0 then 0 else coeffPad a n (k - 1) := by
+private lemma coeffOf_cons_self (n : ℕ) (a : ℕ → ℤ) (k : ℤ) :
+    coeffOf (fun k => if k = 0 then 0 else a (k - 1)) (n + 1) k
+      = if k = 0 then 0 else coeffOf a n (k - 1) := by
   by_cases hk : k = 0
   · subst hk
-    unfold coeffPad
+    unfold coeffOf
     rw [if_pos ⟨le_rfl, by omega⟩]
     rfl
   · rw [if_neg hk]
     obtain ⟨k', rfl⟩ : ∃ k', k = k' + 1 := ⟨k - 1, by omega⟩
     rw [show k' + 1 - 1 = k' from by ring]
-    exact coeffPad_cons_succ n a k'
+    exact coeffOf_cons_succ n a k'
 
-private lemma coeffPad_cons_sub_one (n : ℕ) (a : ℕ → ℤ) (K : ℤ) :
-    coeffPad (fun k => if k = 0 then 0 else a (k - 1)) (n + 1) K = coeffPad a n (K - 1) := by
-  rw [coeffPad_cons_self]
+private lemma coeffOf_cons_sub_one (n : ℕ) (a : ℕ → ℤ) (K : ℤ) :
+    coeffOf (fun k => if k = 0 then 0 else a (k - 1)) (n + 1) K = coeffOf a n (K - 1) := by
+  rw [coeffOf_cons_self]
   by_cases hK : K = 0
   · subst hK
     rw [if_pos rfl]
-    have h0 : coeffPad a n (0 - 1) = 0 := by
-      unfold coeffPad
+    have h0 : coeffOf a n (0 - 1) = 0 := by
+      unfold coeffOf
       rw [if_neg]
       omega
     rw [h0]
   · rw [if_neg hK]
 
-private lemma coeffPad_eq_zero_of_neg {a : ℕ → ℤ} {n : ℕ} {K : ℤ} (h : K < 0) :
-    coeffPad a n K = 0 := by
-  unfold coeffPad
+private lemma coeffOf_eq_zero_of_neg {a : ℕ → ℤ} {n : ℕ} {K : ℤ} (h : K < 0) :
+    coeffOf a n K = 0 := by
+  unfold coeffOf
   rw [if_neg]
   omega
 
-private lemma coeffPad_eq_zero_of_gt {a : ℕ → ℤ} {n : ℕ} {K : ℤ} (h : (n : ℤ) < K) :
-    coeffPad a n K = 0 := by
-  unfold coeffPad
+private lemma coeffOf_eq_zero_of_gt {a : ℕ → ℤ} {n : ℕ} {K : ℤ} (h : (n : ℤ) < K) :
+    coeffOf a n K = 0 := by
+  unfold coeffOf
   rw [if_neg]
   omega
 
@@ -1678,7 +1666,7 @@ private lemma Tmat_row0 (N : ℕ) (a : ℕ → ℤ) (hN : 1 ≤ N) (j : Fin (2 *
 
 private lemma Tmat_col0 (N : ℕ) (a : ℕ → ℤ) (hN : 1 ≤ N) (i : Fin (2 * N - 1))
     (hi : (i : ℕ) ≠ 0) :
-    Tmat N a i ⟨0, by omega⟩ = coeffPad a N (i : ℤ) := by
+    Tmat N a i ⟨0, by omega⟩ = coeffOf a N (i : ℤ) := by
   unfold Tmat
   rw [if_neg hi, if_pos (show ((⟨0, by omega⟩ : Fin (2 * N - 1)) : ℕ) ≤ N - 2 from by
     show (0:ℕ) ≤ N - 2
@@ -1687,8 +1675,8 @@ private lemma Tmat_col0 (N : ℕ) (a : ℕ → ℤ) (hN : 1 ≤ N) (i : Fin (2 *
 
 private lemma Tmat_entry (N : ℕ) (a : ℕ → ℤ) (i j : Fin (2 * N - 1))
     (hi : (i : ℕ) ≠ 0) :
-    Tmat N a i j = if (j : ℕ) ≤ N - 2 then coeffPad a N ((i : ℤ) - (j : ℤ))
-      else (1 - ((i : ℤ) - (j : ℤ))) * coeffPad a N ((i : ℤ) - (j : ℤ) + N - 1) := by
+    Tmat N a i j = if (j : ℕ) ≤ N - 2 then coeffOf a N ((i : ℤ) - (j : ℤ))
+      else (1 - ((i : ℤ) - (j : ℤ))) * coeffOf a N ((i : ℤ) - (j : ℤ) + N - 1) := by
   unfold Tmat
   rw [if_neg hi]
 
@@ -1696,19 +1684,19 @@ private lemma Tmat_entry (N : ℕ) (a : ℕ → ℤ) (i j : Fin (2 * N - 1))
 private lemma Tmat_cons_entry (m : ℕ) (a : ℕ → ℤ) (i j : Fin (2 * (m + 2) - 1))
     (hi : (i : ℕ) ≠ 0) :
     Tmat (m + 2) (fun k => if k = 0 then 0 else a (k - 1)) i j
-      = if (j : ℕ) ≤ m then coeffPad a (m + 1) ((i : ℤ) - (j : ℤ) - 1)
-        else (1 - ((i : ℤ) - (j : ℤ))) * coeffPad a (m + 1) ((i : ℤ) - (j : ℤ) + m) := by
+      = if (j : ℕ) ≤ m then coeffOf a (m + 1) ((i : ℤ) - (j : ℤ) - 1)
+        else (1 - ((i : ℤ) - (j : ℤ))) * coeffOf a (m + 1) ((i : ℤ) - (j : ℤ) + m) := by
   unfold Tmat
   rw [if_neg hi]
   by_cases hj : (j : ℕ) ≤ (m + 2) - 2
   · rw [if_pos hj, if_pos (by omega : (j : ℕ) ≤ m)]
-    exact coeffPad_cons_sub_one (m + 1) a ((i : ℤ) - (j : ℤ))
+    exact coeffOf_cons_sub_one (m + 1) a ((i : ℤ) - (j : ℤ))
   · rw [if_neg hj, if_neg (by omega : ¬ (j : ℕ) ≤ m)]
     have h : ((i : ℤ) - (j : ℤ) + ((m + 2 : ℕ) : ℤ) - 1)
         = ((i : ℤ) - (j : ℤ) + (m : ℤ)) + 1 := by
       push_cast
       ring
-    rw [h, coeffPad_cons_succ]
+    rw [h, coeffOf_cons_succ]
 
 /-- Row `0` of `Tmat (m+2) (0 :: a)`. -/
 private lemma Tmat_cons_row0 (m : ℕ) (a : ℕ → ℤ) (j : Fin (2 * (m + 2) - 1)) :
@@ -1853,9 +1841,9 @@ private lemma Tmat_cons_det (m : ℕ) (a : ℕ → ℤ) :
       show Tmat (m + 2) (fun k => if k = 0 then 0 else a (k - 1)) ⟨1, by omega⟩ ⟨0, by omega⟩ = a 0
       rw [Tmat_cons_entry m a ⟨1, by omega⟩ ⟨0, by omega⟩ (by norm_num),
         if_pos (by omega : (0 : ℕ) ≤ m)]
-      show coeffPad a (m + 1) ((1 : ℤ) - 0 - 1) = a 0
+      show coeffOf a (m + 1) ((1 : ℤ) - 0 - 1) = a 0
       rw [show (1 : ℤ) - 0 - 1 = 0 from by ring]
-      unfold coeffPad
+      unfold coeffOf
       rw [if_pos ⟨le_rfl, by omega⟩]
       rfl
     have hA0 : A ⟨0, by omega⟩ ⟨(j : ℕ) + 1, by omega⟩
@@ -1865,13 +1853,13 @@ private lemma Tmat_cons_det (m : ℕ) (a : ℕ → ℤ) :
       · rw [if_neg (by omega : (j : ℕ) + 1 ≠ 0), if_pos (by omega : (j : ℕ) + 1 = m + 1), hj, if_pos rfl]
       · rw [if_neg (by omega : (j : ℕ) + 1 ≠ 0), if_neg (by omega : (j : ℕ) + 1 ≠ m + 1), if_neg hj]
     have hA1 : A ⟨1, by omega⟩ ⟨(j : ℕ) + 1, by omega⟩
-        = if (j : ℕ) + 1 ≤ m then 0 else ((j : ℕ) + 1 : ℤ) * coeffPad a (m + 1) ((m : ℤ) - j) := by
+        = if (j : ℕ) + 1 ≤ m then 0 else ((j : ℕ) + 1 : ℤ) * coeffOf a (m + 1) ((m : ℤ) - j) := by
       show Tmat (m + 2) (fun k => if k = 0 then 0 else a (k - 1))
         ⟨1, by omega⟩ ⟨(j : ℕ) + 1, by omega⟩ = _
       rw [Tmat_cons_entry m a ⟨1, by omega⟩ ⟨(j : ℕ) + 1, by omega⟩ (by norm_num)]
       by_cases hjm : (j : ℕ) + 1 ≤ m
       · rw [if_pos hjm, if_pos hjm]
-        apply coeffPad_eq_zero_of_neg
+        apply coeffOf_eq_zero_of_neg
         push_cast
         omega
       · rw [if_neg hjm, if_neg hjm]
@@ -1888,9 +1876,9 @@ private lemma Tmat_cons_det (m : ℕ) (a : ℕ → ℤ) :
     rw [if_neg (by intro h; have hv := congrArg Fin.val h; simp at hv)]
     rw [hA10, hA1]
     by_cases hj : (j : ℕ) = m
-    · have hc : coeffPad a (m + 1) ((m : ℤ) - j) = a 0 := by
+    · have hc : coeffOf a (m + 1) ((m : ℤ) - j) = a 0 := by
         rw [show (m : ℤ) - j = 0 from by rw [hj]; ring]
-        unfold coeffPad
+        unfold coeffOf
         rw [if_pos ⟨le_rfl, by omega⟩]
         rfl
       rw [if_neg (by omega : ¬ (j : ℕ) + 1 ≤ m), hc, hA0, if_pos hj,
@@ -1904,8 +1892,8 @@ private lemma Tmat_cons_det (m : ℕ) (a : ℕ → ℤ) :
       · rw [if_pos hlt, if_neg (by intro h; exact hj (congrArg Fin.val h))]
         ring
       · rw [if_neg hlt, if_neg (by intro h; exact hj (congrArg Fin.val h))]
-        have hc : coeffPad a (m + 1) ((m : ℤ) - j) = 0 := by
-          apply coeffPad_eq_zero_of_neg
+        have hc : coeffOf a (m + 1) ((m : ℤ) - j) = 0 := by
+          apply coeffOf_eq_zero_of_neg
           push_cast
           omega
         rw [hc]
@@ -1935,8 +1923,8 @@ private lemma Tmat_cons_det (m : ℕ) (a : ℕ → ℤ) :
   have hA2j : ∀ (i j : Fin (2 * m + 1)),
       A ⟨(i : ℕ) + 2, by omega⟩
         ⟨(((⟨m, by omega⟩ : Fin (2 * m + 2)).succAbove j).succ : Fin (2 * m + 3)), by omega⟩
-        = if (j : ℕ) < m then coeffPad a (m + 1) ((i : ℤ) - (j : ℤ))
-          else (1 - ((i : ℤ) - (j : ℤ))) * coeffPad a (m + 1) ((i : ℤ) - (j : ℤ) + m) := by
+        = if (j : ℕ) < m then coeffOf a (m + 1) ((i : ℤ) - (j : ℤ))
+          else (1 - ((i : ℤ) - (j : ℤ))) * coeffOf a (m + 1) ((i : ℤ) - (j : ℤ) + m) := by
     intro i j
     show Tmat (m + 2) (fun k => if k = 0 then 0 else a (k - 1))
       ⟨(i : ℕ) + 2, by omega⟩
@@ -1965,7 +1953,7 @@ private lemma Tmat_cons_det (m : ℕ) (a : ℕ → ℤ) :
         push_cast; ring]
       congr 2 <;> ring
   have hAi0 : ∀ i : Fin (2 * m + 1),
-      A ⟨(i : ℕ) + 2, by omega⟩ ⟨0, by omega⟩ = coeffPad a (m + 1) ((i : ℕ) + 1) := by
+      A ⟨(i : ℕ) + 2, by omega⟩ ⟨0, by omega⟩ = coeffOf a (m + 1) ((i : ℕ) + 1) := by
     intro i
     show Tmat (m + 2) (fun k => if k = 0 then 0 else a (k - 1))
       ⟨(i : ℕ) + 2, by omega⟩ ⟨0, by omega⟩ = _
@@ -2019,7 +2007,7 @@ private lemma Tmat_cons_det (m : ℕ) (a : ℕ → ℤ) :
           have h0j : ((0 : ℕ) : ℤ) - (j : ℤ) = 0 := by
             rw [show (j : ℤ) = 0 from by exact_mod_cast hj0]; ring
           rw [h0j]
-          unfold coeffPad
+          unfold coeffOf
           rw [if_pos ⟨le_rfl, by omega⟩]
           norm_num
         · rw [if_neg hj0]
@@ -2028,17 +2016,17 @@ private lemma Tmat_cons_det (m : ℕ) (a : ℕ → ℤ) :
               have : 0 < (j : ℕ) := Nat.pos_of_ne_zero hj0
               exact_mod_cast this
             omega
-          rw [coeffPad_eq_zero_of_neg hneg]
+          rw [coeffOf_eq_zero_of_neg hneg]
           ring
       · rw [if_neg h]
         by_cases hjm : (j : ℕ) = m
         · rw [if_pos hjm]
           by_cases hj0 : (j : ℕ) = 0
           · rw [if_pos hj0]
-            have hc : coeffPad a (m + 1) (((0 : ℕ) : ℤ) - (j : ℤ) + m) = a 0 := by
+            have hc : coeffOf a (m + 1) (((0 : ℕ) : ℤ) - (j : ℤ) + m) = a 0 := by
               rw [show ((0 : ℕ) : ℤ) - (j : ℤ) + m = 0 from by
                 rw [show (j : ℤ) = (m : ℤ) from by exact_mod_cast hjm]; ring]
-              unfold coeffPad
+              unfold coeffOf
               rw [if_pos ⟨le_rfl, by omega⟩]
               rfl
             rw [hc]
@@ -2048,10 +2036,10 @@ private lemma Tmat_cons_det (m : ℕ) (a : ℕ → ℤ) :
             subst hm0
             norm_num
           · rw [if_neg hj0]
-            have hc : coeffPad a (m + 1) (((0 : ℕ) : ℤ) - (j : ℤ) + m) = a 0 := by
+            have hc : coeffOf a (m + 1) (((0 : ℕ) : ℤ) - (j : ℤ) + m) = a 0 := by
               rw [show ((0 : ℕ) : ℤ) - (j : ℤ) + m = 0 from by
                 rw [show (j : ℤ) = (m : ℤ) from by exact_mod_cast hjm]; ring]
-              unfold coeffPad
+              unfold coeffOf
               rw [if_pos ⟨le_rfl, by omega⟩]
               rfl
             rw [hc]
@@ -2065,7 +2053,7 @@ private lemma Tmat_cons_det (m : ℕ) (a : ℕ → ℤ) :
               exact_mod_cast hj
             omega
           rw [if_neg (by omega : (j : ℕ) ≠ 0)]
-          rw [coeffPad_eq_zero_of_neg hneg]
+          rw [coeffOf_eq_zero_of_neg hneg]
           ring
     · rw [Matrix.updateRow_ne hiF]
       have hiv : (i : ℕ) ≠ 0 := by
@@ -2161,7 +2149,7 @@ theorem Delta_two (a b c : ℤ) :
   have e : Tmat 2 (fun k => if k = 0 then a else if k = 1 then b else c)
       = !![1, 2, 0; b, b, 2*a; c, 0, b] := by
     ext i j
-    fin_cases i <;> fin_cases j <;> simp [Tmat, coeffPad]
+    fin_cases i <;> fin_cases j <;> simp [Tmat, coeffOf]
   rw [e]
   have hdet : (!![1, 2, 0; b, b, 2*a; c, 0, b] : Matrix (Fin 3) (Fin 3) ℤ).det = -(b^2 - 4*a*c) := by
     rw [Matrix.det_fin_three]
