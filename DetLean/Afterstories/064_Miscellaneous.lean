@@ -41,16 +41,16 @@ def del2RC {n : ℕ} (A : Matrix (Fin n) (Fin n) ℤ) (i k l : Fin n) (hik : i �
   (submatrixDel A {i, k} {i, l}).submatrix
     (finCongr (by rw [Finset.card_pair hik])) (finCongr (by rw [Finset.card_pair hil]))
 
-/-- 3. Example: for `m ≥ n`, `A` of size `m × n`, `B` of size `n × m` and `k ≤ n`, the
-sum of the `k × k` principal minors of `AB` equals that of `BA`.
-
-Statement corrected: the original encoding summed over *all* `k × k` minors (rows
-and columns chosen independently), which does not satisfy the identity, so the
-statement below uses the book's *principal* minors (same index set on both sides). -/
+/-- 3. Example: for `m ≥ n`, `A` of size `m × n`, `B` of size `n × m` and `k ≤ n`,
+the sum of the `k × k` minors of `AB` over the index sets `j₁ < ⋯ < jₖ ≤ m`
+equals the sum of the `k × k` minors of `BA` over the index sets `i₁ < ⋯ < iₖ ≤ n`
+(the book's identity, proved through the double sum over `i` and `j`). -/
 theorem minorSum_mul_comm (m n k : ℕ) (hmn : n ≤ m) (hk : k ≤ n)
     (A : Matrix (Fin m) (Fin n) ℤ) (B : Matrix (Fin n) (Fin m) ℤ) :
     (∑ rows : { rows : Finset (Fin m) // rows.card = k },
-        det k ((A * B).submatrix (rows.1.orderEmbOfFin rows.2) (rows.1.orderEmbOfFin rows.2)))
+        ∑ cols : { cols : Finset (Fin n) // cols.card = k },
+          det k (A.submatrix (rows.1.orderEmbOfFin rows.2) (cols.1.orderEmbOfFin cols.2)) *
+            det k (B.submatrix (cols.1.orderEmbOfFin cols.2) (rows.1.orderEmbOfFin rows.2)))
       = ∑ cols : { cols : Finset (Fin n) // cols.card = k },
         det k ((B * A).submatrix (cols.1.orderEmbOfFin cols.2) (cols.1.orderEmbOfFin cols.2)) := by
   have hAB : ∀ (rows : Finset (Fin m)) (hr : rows.card = k),
@@ -91,25 +91,15 @@ theorem minorSum_mul_comm (m n k : ℕ) (hmn : n ≤ m) (hk : k ≤ n)
     apply Finset.sum_congr rfl
     intro J _
     rfl
-  simp only [hAB, hBA]
-  rw [show (∑ rows : { rows : Finset (Fin m) // rows.card = k },
-        ∑ I : {I : Finset (Fin n) // I.card = k},
-          det k (A.submatrix (rows.1.orderEmbOfFin rows.2) (I.1.orderEmbOfFin I.2)) *
-            det k (B.submatrix (I.1.orderEmbOfFin I.2) (rows.1.orderEmbOfFin rows.2)))
-      = ∑ I : {I : Finset (Fin n) // I.card = k},
-        ∑ rows : { rows : Finset (Fin m) // rows.card = k},
-          det k (A.submatrix (rows.1.orderEmbOfFin rows.2) (I.1.orderEmbOfFin I.2)) *
-            det k (B.submatrix (I.1.orderEmbOfFin I.2) (rows.1.orderEmbOfFin rows.2)) from
-    Finset.sum_comm]
-  apply Finset.sum_congr rfl
-  intro I _
-  rw [show (∑ rows : { rows : Finset (Fin m) // rows.card = k },
-        det k (A.submatrix (rows.1.orderEmbOfFin rows.2) (I.1.orderEmbOfFin I.2)) *
-          det k (B.submatrix (I.1.orderEmbOfFin I.2) (rows.1.orderEmbOfFin rows.2)))
-      = ∑ rows : { rows : Finset (Fin m) // rows.card = k },
-        det k (B.submatrix (I.1.orderEmbOfFin I.2) (rows.1.orderEmbOfFin rows.2)) *
-          det k (A.submatrix (rows.1.orderEmbOfFin rows.2) (I.1.orderEmbOfFin I.2)) from
-    Finset.sum_congr rfl (fun _ _ => mul_comm _ _)]
+  have key : (∑ rows : { rows : Finset (Fin m) // rows.card = k },
+        det k ((A * B).submatrix (rows.1.orderEmbOfFin rows.2) (rows.1.orderEmbOfFin rows.2)))
+      = ∑ cols : { cols : Finset (Fin n) // cols.card = k },
+        det k ((B * A).submatrix (cols.1.orderEmbOfFin cols.2) (cols.1.orderEmbOfFin cols.2)) := by
+    rw [Finset.sum_congr rfl (fun rows _ => hAB rows.1 rows.2)]
+    rw [Finset.sum_comm]
+    rw [Finset.sum_congr rfl (fun I _ => Finset.sum_congr rfl (fun _ _ => mul_comm _ _))]
+    exact Finset.sum_congr rfl (fun cols _ => (hBA cols.1 cols.2).symm)
+  exact Eq.trans (Finset.sum_congr rfl (fun rows _ => (hAB rows.1 rows.2).symm)) key
 
 -- rational Weinstein-Aronszajn for nonzero scalar
 private lemma rat_wa_ne (m n : ℕ) (hmn : n ≤ m) (A : Matrix (Fin m) (Fin n) ℚ)
