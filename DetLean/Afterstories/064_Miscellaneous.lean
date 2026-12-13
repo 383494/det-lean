@@ -1487,7 +1487,6 @@ def hermitianMatrix (n : ℕ) : Matrix (Fin n) (Fin n) ℂ :=
   fun k l => if k = l then 0
     else if (k : ℕ) < (l : ℕ) then ((k : ℕ) + 1 : ℂ) + Complex.I * ((l : ℕ) + 1 : ℂ)
     else ((l : ℕ) + 1 : ℂ) + Complex.I * ((k : ℕ) + 1 : ℂ)
-
 /-- The symmetric matrix `H` to which `A` is reduced (indices from `1`):
 `[H]_{k,k} = -2k - i(2k+2)` for `k < n`, `[H]_{k,ℓ} = ℓ + iℓ` for `k + 1 = ℓ`,
 `[H]_{k,ℓ} = k + ik` for `ℓ = k + 1`, `[H]_{1,n} = [H]_{n,1} = 1 - i` and
@@ -1495,18 +1494,26 @@ def hermitianMatrix (n : ℕ) : Matrix (Fin n) (Fin n) ℂ :=
 
 For `n = 6` this is exactly the display
 `[[-2-4i, 2+2i, 0, 0, 0, 1-i], [2+2i, -4-6i, 3+3i, 0, 0, 0], …,
-[1-i, 0, 0, 0, 6+6i, -12+2i]]` of the book. For `n = 2` the case list overlaps at
-`(1,2)` (the neighbour case gives `2 + 2i`, the corner case `1 - i`); the corner
-case only applies for `n ≥ 3`, where the cases are disjoint. -/
+[1-i, 0, 0, 0, 6+6i, -12+2i]]` of the book.
+
+The book's case list is read with the *corner* cases `(1,n)`, `(n,1)` and `(n,n)`
+first: they apply to the entries at the extremal indices, and the neighbour case
+`k + 1 = ℓ` applies to the remaining entries. The two readings differ only at the
+entries where the index sets overlap: for `n = 2` the pair `(1,2)` is both a
+neighbour pair and the corner pair, where the book's display `H` (and
+`hermitianMatrix_congruence`) give the corner value `1 - i` rather than
+`2 + 2i`; for `n = 3` the pair `(2,3)` is both a neighbour pair and `(n-1,n)`,
+but there the two values agree (`3 + 3i`). This definition gives the corner
+value precedence, so it agrees with the book for `n = 2` and for `n ≥ 3`. -/
 def hMatrix (n : ℕ) : Matrix (Fin n) (Fin n) ℂ :=
   fun k l =>
     if k = l then
       (if (k : ℕ) + 1 < n then -2 * ((k : ℂ) + 1) - Complex.I * (2 * ((k : ℕ) + 1) + 2)
        else -2 * (n : ℂ) + Complex.I * 2)
-    else if (k : ℕ) + 1 = (l : ℕ) ∨ (l : ℕ) + 1 = (k : ℕ) then
-      ((max (k : ℕ) (l : ℕ)) + 1 : ℂ) + Complex.I * ((max (k : ℕ) (l : ℕ)) + 1)
     else if ((k : ℕ) = 0 ∧ (l : ℕ) + 1 = n) ∨ ((l : ℕ) = 0 ∧ (k : ℕ) + 1 = n) then
       1 - Complex.I
+    else if (k : ℕ) + 1 = (l : ℕ) ∨ (l : ℕ) + 1 = (k : ℕ) then
+      ((max (k : ℕ) (l : ℕ)) + 1 : ℂ) + Complex.I * ((max (k : ℕ) (l : ℕ)) + 1)
     else 0
 
 /-- The `i`-th elementary factor `P_{i+1}` of the reduction matrix `Q`
@@ -1529,10 +1536,14 @@ noncomputable def stepMatrix (n : ℕ) (i : ℕ) : Matrix (Fin n) (Fin n) ℂ :=
 noncomputable def contractMatrix (n : ℕ) : Matrix (Fin n) (Fin n) ℂ :=
   ((List.range (2 * n)).map (stepMatrix n)).prod
 
-/-- 19. Example: `A` is symmetric, `det Q = 1 + i`, and `det A ≠ 0` for `n ≥ 2`.
+/-- 19. Example: `A` is symmetric, `det Q = 1 + i`, and `det A ≠ 0` for `n ≥ 2`
+(the book's hypothesis is exactly `n ≥ 2`).
 
 `det A ≠ 0` is still a `sorry`: it is verified numerically for `n = 2, …, 8` and
 proved for `n = 2, 3` in `hermitianMatrix_det_two`, `hermitianMatrix_det_three`.
+The conjunct is not restricted to `n ≥ 3`: for `n = 2`, `det A = 3 - 4i ≠ 0`
+(`hermitianMatrix_det_two`), so it holds for `n = 2` as well; only `n = 1` gives
+`det A = 0`, and the book excludes it by assuming `n ≥ 2`.
 The intended proof is via `hermitianMatrix_congruence` (`H = Qᵀ A Q`, so
 `det H = 2i det A`) and diagonal dominance of `H`. -/
 theorem hermitianMatrix_properties (n : ℕ) (hn : 2 ≤ n) :
