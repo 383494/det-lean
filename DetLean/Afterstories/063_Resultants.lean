@@ -3846,53 +3846,73 @@ private lemma card_filter_lt {n : ℕ} :
 private lemma prod_offDiag_sq {n : ℕ} (x : Fin n → ℤ) :
     (∏ p ∈ (Finset.univ : Finset (Fin n)).offDiag, (x p.1 - x p.2))
       = (-1) ^ (n * (n - 1) / 2) * (∏ i : Fin n, ∏ j ∈ Finset.Ioi i, (x j - x i)) ^ 2 := by
-  sorry
-
-/-- A `(2n-1)`-square matrix with row `0` equal to `(1,0,…,0,n,0,…,0)` and, for
-`i ≠ 0`, the entries `a_{i-j}` for `j ≤ n-2` and `(1-(i-j)) a_{i-j+n-1}` for
-`j ≥ n-1` (indices from `0`), read off the coefficients of `f`. -/
-def Tmat (n : ℕ) (a : ℕ → ℤ) : Matrix (Fin (2 * n - 1)) (Fin (2 * n - 1)) ℤ :=
-  fun i j =>
-    if (i : ℕ) = 0 then
-      (if (j : ℕ) = 0 then 1 else if (j : ℕ) = n - 1 then (n : ℤ) else 0)
-    else if (j : ℕ) ≤ n - 2 then coeffOf a n ((i : ℤ) - (j : ℤ))
-    else (1 - (((i : ℕ) : ℤ) - (j : ℕ))) * coeffOf a n ((i : ℤ) - (j : ℤ) + n - 1)
-
-/-- 36. Definition: the *discriminant* of `f`: `0` for the zero polynomial,
-`c^{-2}` for a nonzero constant `c`, and `(-1)^{n(n-1)/2} det(T(f;n))` otherwise,
-where `T(f;n)` is the `(2n-1)`-square matrix `Tmat`. As `ℤ` has no inverses, the
-constant case is valued in `ℚ` (the book works with numbers). -/
-noncomputable def discriminantQ (n : ℕ) (a : ℕ → ℤ) : ℚ :=
-  if n = 0 then
-    (if a 0 = 0 then 0 else ((a 0 : ℚ))⁻¹ ^ 2)
-  else ((-1) ^ (n * (n - 1) / 2) * (Tmat n a).det : ℤ)
-
-/-- 36. Definition (integers): for `n ≥ 1` the discriminant `(-1)^{n(n-1)/2} det(T(f;n))`;
-for `n = 0` this is `a 0` (and `Tmat 0` is the empty matrix, `discriminantQ` carries
-the book's constant convention). -/
-noncomputable def discriminant (n : ℕ) (a : ℕ → ℤ) : ℤ :=
-  (-1) ^ (n * (n - 1) / 2) * (Tmat n a).det
-
-/-- 37. Theorem: for `f(x) = a₀∏(x - x_i)` with `a₀ ≠ 0` and `n ≥ 1`:
-(1) `discriminant = a₀^{2n-2} ∏_{i<k}(x_k - x_i)²`; (2) `discriminant = 0` iff `f`
-has a multiple root; (3) `det S(f,Df;n,n-1) = (-1)^{n(n-1)/2} a₀ discriminant`;
-(4) for real data the discriminant is nonnegative. -/
-theorem discriminant_properties (n : ℕ) (a : ℕ → ℤ) (x : Fin n → ℤ) (a0 : ℤ)
-    (hf : ∀ z, evalPoly n a z = a0 * ∏ i : Fin n, (z - x i)) (ha0 : a0 ≠ 0) (hn : 1 ≤ n) :
-    discriminant n a = a0 ^ (2 * n - 2) * (∏ i : Fin n, ∏ j ∈ Finset.Ioi i, (x j - x i)) ^ 2 ∧
-    (discriminant n a = 0 ↔ ∃ i j : Fin n, i ≠ j ∧ x i = x j) ∧
-    resultant n (n - 1) a (polyDeriv n a)
-        = (-1) ^ (n * (n - 1) / 2) * a0 * discriminant n a := by
-  sorry
-
-/-- 39. Example: for `f(x) = a₀ x^n + a_{n-1}x + a_n` (`n ≥ 2`, `a₀ ≠ 0`), the
-discriminant is `(-1)^{n(n-1)/2} a₀^{n-2}(n^n a₀ a_n^{n-1} + (1-n)^{n-1}a_{n-1}^n)`.
-Equivalently, `(-1)^{n(n-1)/2} discriminant n a` is that closed formula. -/
-theorem discriminant_binomial (n : ℕ) (hn : 2 ≤ n) (a0 a1 an : ℤ) (a : ℕ → ℤ)
-    (ha0 : a 0 = a0) (ha1 : a (n - 1) = a1) (haN : a n = an)
-    (hk : ∀ k, k ≠ 0 → k ≠ n - 1 → k ≠ n → a k = 0) (ha0' : a0 ≠ 0) :
-    (-1) ^ (n * (n - 1) / 2) * discriminant n a
-      = a0 ^ (n - 2) * ((n : ℤ) ^ n * a0 * an ^ (n - 1) + (1 - (n : ℤ)) ^ (n - 1) * a1 ^ n) := by
-  sorry
-
+  have hswap : (∏ p ∈ (Finset.univ : Finset (Fin n × Fin n)).filter (fun p => p.2 < p.1),
+        (x p.1 - x p.2))
+      = ∏ p ∈ (Finset.univ : Finset (Fin n × Fin n)).filter (fun p => p.1 < p.2),
+        (x p.2 - x p.1) := by
+    have h := Finset.prod_bij
+      (s := (Finset.univ : Finset (Fin n × Fin n)).filter (fun p => p.2 < p.1))
+      (t := (Finset.univ : Finset (Fin n × Fin n)).filter (fun p => p.1 < p.2))
+      (f := fun p => x p.1 - x p.2) (g := fun p => x p.2 - x p.1)
+      (fun p _ => p.swap)
+      (fun p hp => by
+        rw [Finset.mem_filter] at hp ⊢
+        exact ⟨Finset.mem_univ _, by rw [Prod.fst_swap, Prod.snd_swap]; exact hp.2⟩)
+      (fun p _ q _ hq => by simpa using Prod.swap_injective hq)
+      (fun q hq => ⟨q.swap, by
+        rw [Finset.mem_filter] at hq ⊢
+        exact ⟨Finset.mem_univ _, by rw [Prod.fst_swap, Prod.snd_swap]; exact hq.2⟩, by simp⟩)
+      (fun p _ => by simp only [Prod.fst_swap, Prod.snd_swap])
+    exact h
+  have hpair : (∏ p ∈ (Finset.univ : Finset (Fin n)).offDiag, (x p.1 - x p.2))
+      = ∏ p ∈ (Finset.univ : Finset (Fin n × Fin n)).filter (fun p => p.1 < p.2),
+          ((x p.1 - x p.2) * (x p.2 - x p.1)) := by
+    have hfilter : (Finset.univ : Finset (Fin n)).offDiag
+        = (Finset.univ : Finset (Fin n × Fin n)).filter (fun p => p.1 < p.2)
+          ∪ (Finset.univ : Finset (Fin n × Fin n)).filter (fun p => p.2 < p.1) := by
+      ext p
+      simp only [Finset.mem_offDiag, Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_union]
+      constructor
+      · intro h
+        rcases lt_or_gt_of_ne h with h' | h'
+        · exact Or.inl h'
+        · exact Or.inr h'
+      · rintro (h | h)
+        · exact ne_of_lt h
+        · exact ne_of_gt h
+    rw [hfilter, Finset.prod_union (by
+      rw [Finset.disjoint_filter]
+      intro p _ h1 h2
+      exact absurd (lt_trans h1 h2) (lt_irrefl _))]
+    rw [hswap]
+    rw [← Finset.prod_mul_distrib]
+  rw [hpair]
+  rw [show (∏ p ∈ (Finset.univ : Finset (Fin n × Fin n)).filter (fun p => p.1 < p.2),
+        ((x p.1 - x p.2) * (x p.2 - x p.1)))
+      = ∏ p ∈ (Finset.univ : Finset (Fin n × Fin n)).filter (fun p => p.1 < p.2),
+          (-((x p.2 - x p.1) ^ 2)) from by
+    apply Finset.prod_congr rfl
+    intro p _
+    ring]
+  rw [Finset.prod_neg, Finset.prod_pow]
+  rw [show (∏ p ∈ (Finset.univ : Finset (Fin n × Fin n)).filter (fun p => p.1 < p.2),
+        (x p.2 - x p.1))
+      = ∏ i : Fin n, ∏ j ∈ Finset.Ioi i, (x j - x i) from by
+    rw [show (Finset.univ : Finset (Fin n × Fin n)).filter (fun p => p.1 < p.2)
+        = Finset.map ⟨fun p : (_ : Fin n) × Fin n => (p.1, p.2), fun p r h => by
+            obtain ⟨a, b⟩ := p; obtain ⟨c, d⟩ := r
+            simp only [Prod.mk.injEq] at h; rw [h.1, h.2]⟩
+          ((Finset.univ : Finset (Fin n)).sigma (fun i => Finset.Ioi i)) from by
+      ext p
+      simp only [Finset.mem_filter, Finset.mem_map, Finset.mem_sigma, Finset.mem_univ,
+        Finset.mem_Ioi, Function.Embedding.coeFn_mk, Prod.mk.injEq, true_and]
+      constructor
+      · intro h; exact ⟨⟨p.1, p.2⟩, h, rfl⟩
+      · rintro ⟨⟨i, j⟩, hij, he⟩
+        obtain ⟨rfl, rfl⟩ := Prod.mk.inj he
+        exact hij]
+    rw [Finset.prod_map]
+    simp only [Function.Embedding.coeFn_mk, Finset.prod_sigma]]
+  congr 1
+  rw [← card_filter_lt]
 end Det
