@@ -1546,6 +1546,602 @@ The conjunct is not restricted to `n ≥ 3`: for `n = 2`, `det A = 3 - 4i ≠ 0`
 `det A = 0`, and the book excludes it by assuming `n ≥ 2`.
 The intended proof is via `hermitianMatrix_congruence` (`H = Qᵀ A Q`, so
 `det H = 2i det A`) and diagonal dominance of `H`. -/
+
+private lemma single_eq_mul {n : ℕ} (p q : Fin n) (s : ℂ) :
+    (Matrix.single p q s : Matrix (Fin n) (Fin n) ℂ) =
+      (Matrix.of fun (i : Fin n) (_ : Fin 1) => if i = p then s else 0) *
+        (Matrix.of fun (_ : Fin 1) (j : Fin n) => if j = q then (1:ℂ) else 0) := by
+  ext i j
+  rw [Matrix.mul_apply, Matrix.single, Matrix.of_apply]
+  rw [Fin.sum_univ_one]
+  rw [Matrix.of_apply, Matrix.of_apply]
+  by_cases hij : i = p ∧ j = q
+  · rw [if_pos ⟨hij.1.symm, hij.2.symm⟩, if_pos hij.1, if_pos hij.2]
+    simp
+  · rw [if_neg (fun h => hij ⟨h.1.symm, h.2.symm⟩)]
+    by_cases hi : i = p
+    · rw [if_pos hi]
+      by_cases hj : j = q
+      · exact absurd ⟨hi, hj⟩ hij
+      · rw [if_neg hj, mul_zero]
+    · rw [if_neg hi, zero_mul]
+
+private lemma det_one_add_single {n : ℕ} (p q : Fin n) (hpq : p ≠ q) (s : ℂ) :
+    ((1 : Matrix (Fin n) (Fin n) ℂ) + Matrix.single p q s).det = 1 := by
+  rw [single_eq_mul]
+  rw [Matrix.det_one_add_mul_comm
+    (A := Matrix.of fun (i : Fin n) (_ : Fin 1) => if i = p then s else 0)
+    (B := Matrix.of fun (_ : Fin 1) (j : Fin n) => if j = q then (1:ℂ) else 0)]
+  have hBA : (Matrix.of fun (_ : Fin 1) (j : Fin n) => if j = q then (1:ℂ) else 0) *
+      (Matrix.of fun (i : Fin n) (_ : Fin 1) => if i = p then s else 0) = 0 := by
+    ext a b
+    show (∑ j : Fin n, (if j = q then (1:ℂ) else 0) * (if j = p then s else 0)) = 0
+    apply Finset.sum_eq_zero
+    intro j _
+    by_cases hjq : j = q
+    · rw [hjq, if_pos rfl, if_neg (fun h => hpq h.symm)]
+      ring
+    · rw [if_neg hjq]
+      ring
+  rw [hBA, add_zero, Matrix.det_one]
+
+private lemma det_diag_special {n : ℕ} (hn : 0 < n) (x : ℂ) :
+    (Matrix.diagonal (fun k : Fin n => if (k : ℕ) + 1 = n then x else 1)).det = x := by
+  rw [Matrix.det_diagonal]
+  rw [Finset.prod_eq_mul_prod_diff_singleton (Finset.mem_univ (⟨n - 1, by omega⟩ : Fin n))]
+  have hlast : (if ((⟨n - 1, by omega⟩ : Fin n) : ℕ) + 1 = n then x else 1) = x := by
+    rw [if_pos (by simp only [Fin.val_mk]; omega)]
+  rw [hlast]
+  have hrest : ∏ y ∈ Finset.univ \ {(⟨n - 1, by omega⟩ : Fin n)},
+      (if (y : ℕ) + 1 = n then x else 1) = 1 := by
+    apply Finset.prod_eq_one
+    intro y hy
+    rw [Finset.mem_sdiff, Finset.mem_singleton] at hy
+    rw [if_neg]
+    intro hy1
+    exact hy.2 (Fin.ext (by simp only [Fin.val_mk]; omega))
+  rw [hrest, mul_one]
+
+
+-- The list `range (2n)` splits into the three ranges around `n-1` and `2n-1`.
+private lemma range_split (n : ℕ) (hn : 1 ≤ n) :
+    Finset.range (2 * n) =
+      (Finset.range (n - 1)) ∪ ({(n - 1)} ∪ ((Finset.Icc n (2 * n - 2)) ∪ {2 * n - 1})) := by
+  ext x
+  simp only [Finset.mem_range, Finset.mem_union, Finset.mem_singleton, Finset.mem_Icc]
+  omega
+
+private lemma step_det_of_lt {n i : ℕ} (h : i + 1 < n) : (stepMatrix n i).det = 1 := by
+  have : stepMatrix n i = fun k l : Fin n => if (k : ℕ) = i + 1 ∧ (l : ℕ) = i then (-1 : ℂ)
+      else if k = l then 1 else 0 := by
+    funext k l
+    unfold stepMatrix
+    rw [if_pos h]
+  rw [this]
+  have heq : (fun k l : Fin n => if (k : ℕ) = i + 1 ∧ (l : ℕ) = i then (-1 : ℂ)
+      else if k = l then 1 else 0)
+      = (1 : Matrix (Fin n) (Fin n) ℂ) + Matrix.single (⟨i + 1, h⟩ : Fin n) (⟨i, by omega⟩ : Fin n) (-1) := by
+    ext k l
+    rw [Matrix.add_apply, Matrix.single, Matrix.of_apply, Matrix.one_apply]
+    by_cases hkl : (k : ℕ) = i + 1 ∧ (l : ℕ) = i
+    · rw [if_pos hkl]
+      have hkl' : (⟨i + 1, h⟩ : Fin n) = k ∧ (⟨i, by omega⟩ : Fin n) = l :=
+        ⟨Fin.ext hkl.1.symm, Fin.ext hkl.2.symm⟩
+      rw [if_pos hkl']
+      rw [show (if k = l then (1:ℂ) else 0) = 0 from if_neg (by intro hh; have := congrArg Fin.val hh; omega)]
+      simp
+    · rw [if_neg hkl]
+      have hp : ¬ ((⟨i + 1, h⟩ : Fin n) = k ∧ (⟨i, by omega⟩ : Fin n) = l) := by
+        intro hh
+        exact hkl ⟨congrArg Fin.val hh.1 |>.symm, congrArg Fin.val hh.2 |>.symm⟩
+      rw [if_neg hp]
+      rw [add_zero]
+  rw [heq]
+  exact det_one_add_single _ _ (by intro hh; have := congrArg Fin.val hh; simp at this) (-1)
+
+private lemma step_det_of_eq {n i : ℕ} (hn : 1 ≤ n) (h : i + 1 = n) :
+    (stepMatrix n i).det = 1 - Complex.I := by
+  have : stepMatrix n i = fun k l : Fin n =>
+      if k = l then (if (k : ℕ) + 1 = n then (1 - Complex.I : ℂ) else 1) else 0 := by
+    funext k l
+    unfold stepMatrix
+    rw [if_neg (by omega), if_pos h]
+  rw [this]
+  have hdiag : (fun k l : Fin n =>
+      if k = l then (if (k : ℕ) + 1 = n then (1 - Complex.I : ℂ) else 1) else 0)
+      = Matrix.diagonal (fun k : Fin n => if (k : ℕ) + 1 = n then (1 - Complex.I : ℂ) else 1) := by
+    funext k l
+    rw [Matrix.diagonal_apply]
+  rw [hdiag]
+  exact det_diag_special (by omega : 0 < n) (1 - Complex.I)
+
+private lemma step_det_of_mid {n i : ℕ} (hn : 1 ≤ n) (h1 : ¬ i + 1 < n) (h2 : ¬ i + 1 = n) (h3 : i + 1 < 2 * n) :
+    (stepMatrix n i).det = 1 := by
+  have : stepMatrix n i = fun k l : Fin n => if (k : ℕ) = i - n ∧ (l : ℕ) + 1 = n then (1 : ℂ)
+      else if k = l then 1 else 0 := by
+    funext k l
+    unfold stepMatrix
+    rw [if_neg h1, if_neg h2, if_pos h3]
+  rw [this]
+  have heq : (fun k l : Fin n => if (k : ℕ) = i - n ∧ (l : ℕ) + 1 = n then (1 : ℂ)
+      else if k = l then 1 else 0)
+      = (1 : Matrix (Fin n) (Fin n) ℂ) + Matrix.single (⟨i - n, by omega⟩ : Fin n) (⟨n - 1, by omega⟩ : Fin n) (1) := by
+    ext k l
+    rw [Matrix.add_apply, Matrix.single, Matrix.of_apply, Matrix.one_apply]
+    by_cases hkl : (k : ℕ) = i - n ∧ (l : ℕ) + 1 = n
+    · rw [if_pos hkl]
+      have hkl' : (⟨i - n, by omega⟩ : Fin n) = k ∧ (⟨n - 1, by omega⟩ : Fin n) = l :=
+        ⟨Fin.ext hkl.1.symm, Fin.ext (by rw [Fin.val_mk]; omega)⟩
+      rw [if_pos hkl']
+      rw [show (if k = l then (1:ℂ) else 0) = 0 from if_neg (by
+        intro hh; have := congrArg Fin.val hh; simp only at this; omega)]
+      simp
+    · rw [if_neg hkl]
+      have hp : ¬ ((⟨i - n, by omega⟩ : Fin n) = k ∧ (⟨n - 1, by omega⟩ : Fin n) = l) := by
+        intro hh
+        exact hkl ⟨congrArg Fin.val hh.1 |>.symm, by
+          have := congrArg Fin.val hh.2; rw [Fin.val_mk] at this; omega⟩
+      rw [if_neg hp, add_zero]
+  rw [heq]
+  exact det_one_add_single _ _ (by intro hh; have := congrArg Fin.val hh; simp only at this; omega) (1)
+
+private lemma step_det_of_last {n i : ℕ} (hn : 1 ≤ n) (h1 : ¬ i + 1 < n) (h2 : ¬ i + 1 = n) (h3 : ¬ i + 1 < 2 * n) :
+    (stepMatrix n i).det = Complex.I := by
+  have : stepMatrix n i = fun k l : Fin n =>
+      if k = l then (if (k : ℕ) + 1 = n then (Complex.I : ℂ) else 1) else 0 := by
+    funext k l
+    unfold stepMatrix
+    rw [if_neg h1, if_neg h2, if_neg h3]
+  rw [this]
+  have hdiag : (fun k l : Fin n =>
+      if k = l then (if (k : ℕ) + 1 = n then (Complex.I : ℂ) else 1) else 0)
+      = Matrix.diagonal (fun k : Fin n => if (k : ℕ) + 1 = n then (Complex.I : ℂ) else 1) := by
+    funext k l
+    rw [Matrix.diagonal_apply]
+  rw [hdiag]
+  exact det_diag_special (n := n) (by omega : 0 < n) Complex.I
+
+private lemma step_det_ne_one {n i : ℕ} (hn : 1 ≤ n) (hi : i < 2 * n) (h1 : i ≠ n - 1) (h2 : i ≠ 2 * n - 1) :
+    (stepMatrix n i).det = 1 := by
+  by_cases hlt : i + 1 < n
+  · exact step_det_of_lt hlt
+  · by_cases heq : i + 1 = n
+    · exact absurd (by omega : i = n - 1) h1
+    · by_cases hlt2 : i + 1 < 2 * n
+      · exact step_det_of_mid hn hlt heq hlt2
+      · exact absurd (by omega : i = 2 * n - 1) h2
+
+private lemma step_det_at_n {n : ℕ} (hn : 1 ≤ n) : (stepMatrix n (n - 1)).det = 1 - Complex.I :=
+  step_det_of_eq hn (by omega)
+
+private lemma step_det_at_last {n : ℕ} (hn : 1 ≤ n) : (stepMatrix n (2 * n - 1)).det = Complex.I :=
+  step_det_of_last hn (by omega) (by omega) (by omega)
+
+private lemma prod_range_step (n : ℕ) (hn : 1 ≤ n) :
+    (∏ i ∈ Finset.range (2 * n), (stepMatrix n i).det) = (1 - Complex.I) * Complex.I := by
+  have hsingle : ∀ i ∈ Finset.range (2 * n), (stepMatrix n i).det =
+      if i = n - 1 then (1 - Complex.I) else if i = 2 * n - 1 then Complex.I else 1 := by
+    intro i hmem
+    by_cases h1 : i = n - 1
+    · rw [if_pos h1, h1]
+      exact step_det_at_n hn
+    · rw [if_neg h1]
+      by_cases h2 : i = 2 * n - 1
+      · rw [if_pos h2, h2]
+        exact step_det_at_last hn
+      · rw [if_neg h2]
+        exact step_det_ne_one hn (Finset.mem_range.mp hmem) h1 h2
+  have hmem1 : n - 1 ∈ Finset.range (2 * n) := Finset.mem_range.mpr (by omega)
+  have hmem2 : 2 * n - 1 ∈ Finset.range (2 * n) := Finset.mem_range.mpr (by omega)
+  have hne : n - 1 ≠ 2 * n - 1 := by omega
+  rw [Finset.prod_congr rfl hsingle]
+  rw [Finset.prod_eq_mul_prod_diff_singleton hmem1]
+  rw [Finset.prod_eq_mul_prod_diff_singleton
+    (Finset.mem_sdiff.mpr ⟨hmem2, by simp [Ne.symm hne]⟩)]
+  rw [if_pos rfl]
+  rw [show (if 2 * n - 1 = n - 1 then (1 - Complex.I) else if 2 * n - 1 = 2 * n - 1 then Complex.I else 1)
+      = Complex.I from by
+    rw [if_neg (Ne.symm hne), if_pos rfl]]
+  have hrest : ∏ x ∈ (Finset.range (2 * n) \ {n - 1}) \ {2 * n - 1},
+      (if x = n - 1 then (1 - Complex.I) else if x = 2 * n - 1 then Complex.I else 1) = 1 := by
+    apply Finset.prod_eq_one
+    intro x hx
+    rw [Finset.mem_sdiff, Finset.mem_sdiff, Finset.mem_singleton, Finset.mem_singleton] at hx
+    rw [if_neg hx.1.2, if_neg hx.2]
+  rw [hrest]
+  ring
+
+private lemma det_list_prod_C {n : ℕ} (L : List (Matrix (Fin n) (Fin n) ℂ)) :
+    L.prod.det = (L.map Matrix.det).prod := by
+  induction L with
+  | nil => simp
+  | cons x xs ih =>
+    rw [List.prod_cons, List.map_cons, List.prod_cons, Matrix.det_mul, ih]
+
+private lemma list_range_prod_eq {M : Type*} [CommMonoid M] (f : ℕ → M) (n : ℕ) :
+    ((List.range n).map f).prod = ∏ i ∈ Finset.range n, f i := by
+  induction n with
+  | zero => simp
+  | succ k ih =>
+    rw [List.range_succ, List.map_append, List.prod_append, ih]
+    rw [Finset.prod_range_succ]
+    simp
+
+private lemma contractMatrix_det (n : ℕ) (hn : 1 ≤ n) : (contractMatrix n).det = 1 + Complex.I := by
+  have hdet : ((List.range (2 * n)).map (stepMatrix n)).prod.det
+      = ((List.range (2 * n)).map (fun i => (stepMatrix n i).det)).prod := by
+    rw [det_list_prod_C]
+    rw [List.map_map]
+    rfl
+  rw [contractMatrix, hdet]
+  rw [list_range_prod_eq (fun i => (stepMatrix n i).det) (2 * n)]
+  rw [prod_range_step n hn]
+  have hI : Complex.I * Complex.I = -1 := Complex.I_mul_I
+  ring_nf
+  rw [pow_two, hI]
+  ring
+
+
+
+private def Lfun (n : ℕ) : Matrix (Fin n) (Fin n) ℂ :=
+  Matrix.of fun k l => if (k : ℕ) = (l : ℕ) + 1 then (1:ℂ) else 0
+
+private lemma mul_Lfun {n b : ℕ} :
+    (Matrix.of fun k l : Fin n => if (k : ℕ) = (l : ℕ) + b then (1:ℂ) else 0) * Lfun n
+    = Matrix.of fun k l : Fin n => if (k : ℕ) = (l : ℕ) + (b+1) then (1:ℂ) else 0 := by
+  have hL : (Lfun n) = Matrix.of (fun k l : Fin n => if (k:ℕ) = (l:ℕ) + 1 then (1:ℂ) else 0) := rfl
+  rw [hL]
+  ext k l
+  change (∑ j : Fin n, (if (k:ℕ) = (j:ℕ) + b then (1:ℂ) else 0) * (if (j:ℕ) = (l:ℕ) + 1 then (1:ℂ) else 0))
+      = (if (k:ℕ) = (l:ℕ) + (b+1) then (1:ℂ) else 0)
+  by_cases hl : (l:ℕ) + 1 < n
+  · rw [Finset.sum_eq_single (⟨(l : ℕ) + 1, hl⟩ : Fin n)]
+    · have harith : (↑l : ℕ) + 1 + b = (↑l : ℕ) + (b + 1) := by ring
+      by_cases hk : (k:ℕ) = (l:ℕ) + (b + 1)
+      · rw [if_pos (by rw [harith]; exact hk)]
+        simp only [Fin.val_mk]
+        rw [if_pos hk]
+        simp
+      · rw [if_neg (by rw [harith]; exact hk)]
+        simp only [Fin.val_mk]
+        rw [if_neg hk]
+        simp
+    · intro c _ hc
+      have hc' : ¬ ((c:ℕ) = (l:ℕ) + 1) := fun h => hc (Fin.ext h)
+      rw [if_neg hc']
+      simp
+    · intro hc
+      exact absurd (Finset.mem_univ _) hc
+  · rw [if_neg (by omega : ¬ (k:ℕ) = (l:ℕ) + (b+1))]
+    apply Finset.sum_eq_zero
+    intro c _
+    by_cases hc : (c:ℕ) = (l:ℕ) + 1
+    · rw [hc, if_neg (by omega : ¬ (k:ℕ) = (l:ℕ)+1+b)]
+      simp
+    · rw [if_neg hc, mul_zero]
+
+private lemma Lfun_shift (n a : ℕ) :
+    Lfun n ^ a = Matrix.of fun k l : Fin n => if (k : ℕ) = (l : ℕ) + a then (1:ℂ) else 0 := by
+  induction a with
+  | zero =>
+    rw [pow_zero]
+    ext k l
+    rw [show (Matrix.of fun k l : Fin n => if (k : ℕ) = (l : ℕ) + 0 then (1:ℂ) else 0) k l
+        = (if (k:ℕ) = (l:ℕ) + 0 then (1:ℂ) else 0) from rfl]
+    rw [Matrix.one_apply]
+    by_cases hkl : k = l
+    · subst hkl
+      rw [if_pos rfl]
+      simp
+    · rw [if_neg hkl]
+      have h' : ¬ (k:ℕ) = (l:ℕ) := fun h => hkl (Fin.ext h)
+      rw [show (if (k:ℕ) = (l:ℕ) + 0 then (1:ℂ) else 0) = 0 from if_neg (by simpa using h')]
+  | succ b ih =>
+    rw [pow_succ, ih]
+    exact mul_Lfun
+
+private lemma Lfun_pow_n (n : ℕ) : Lfun n ^ n = 0 := by
+  rw [Lfun_shift]
+  ext k l
+  rw [show (Matrix.of fun k l : Fin n => if (k : ℕ) = (l : ℕ) + n then (1:ℂ) else 0) k l
+      = (if (k:ℕ) = (l:ℕ) + n then (1:ℂ) else 0) from rfl]
+  rw [Matrix.zero_apply]
+  rw [if_neg]
+  intro h
+  have hk := k.isLt
+  omega
+
+private lemma sum_range_shift {M : Type*} [Ring M] (X : M) (n : ℕ) :
+    (∑ x ∈ Finset.range n, X ^ (x + 1)) = (∑ t ∈ Finset.range n, X ^ t) - X ^ 0 + X ^ n := by
+  induction n with
+  | zero => simp
+  | succ m ih =>
+    rw [Finset.sum_range_succ (fun x => X ^ (x + 1)), ih]
+    rw [Finset.sum_range_succ (fun t => X ^ t)]
+    abel
+
+private lemma geom_series (n : ℕ) :
+    (1 - Lfun n) * (∑ t ∈ Finset.range n, Lfun n ^ t) = 1 := by
+  rw [sub_mul, one_mul, Finset.mul_sum]
+  have htel : ∀ t ∈ Finset.range n, Lfun n * Lfun n ^ t = Lfun n ^ (t + 1) := by
+    intro t _
+    rw [pow_succ']
+  rw [Finset.sum_congr rfl htel]
+  rw [sum_range_shift (Lfun n) n]
+  rw [Lfun_pow_n, pow_zero]
+  abel
+
+private lemma geom_series' (n : ℕ) :
+    (∑ t ∈ Finset.range n, Lfun n ^ t) * (1 - Lfun n) = 1 := by
+  rw [mul_sub, mul_one, Finset.sum_mul]
+  have htel : ∀ t ∈ Finset.range n, Lfun n ^ t * Lfun n = Lfun n ^ (t + 1) := by
+    intro t _
+    rw [pow_succ]
+  rw [Finset.sum_congr rfl htel]
+  rw [sum_range_shift (Lfun n) n]
+  rw [Lfun_pow_n, pow_zero]
+  abel
+
+private lemma one_sub_Lfun_unit (n : ℕ) : IsUnit (1 - Lfun n) :=
+  ⟨⟨1 - Lfun n, ∑ t ∈ Finset.range n, Lfun n ^ t, geom_series n, geom_series' n⟩, rfl⟩
+
+private lemma single_eq_of_lambda {n : ℕ} (p q : Fin n) (s : ℂ) :
+    (Matrix.single p q s : Matrix (Fin n) (Fin n) ℂ)
+      = Matrix.of (fun k l => if k = p ∧ l = q then s else 0) := by
+  ext k l
+  rw [Matrix.single, Matrix.of_apply, Matrix.of_apply]
+  by_cases h : k = p ∧ l = q
+  · rw [if_pos h]
+    rw [if_pos ⟨h.1.symm, h.2.symm⟩]
+  · rw [if_neg h, if_neg (fun hh => h ⟨hh.1.symm, hh.2.symm⟩)]
+
+private lemma stepMatrix_lt (n i : ℕ) (h : i + 1 < n) :
+    stepMatrix n i = 1 - Matrix.of (fun k l : Fin n => if (k:ℕ) = i+1 ∧ (l:ℕ) = i then (1:ℂ) else 0) := by
+  ext k l
+  rw [show stepMatrix n i k l = (if (k:ℕ) = i + 1 ∧ (l:ℕ) = i then (-1:ℂ) else if k = l then 1 else 0) from by
+    rw [stepMatrix, if_pos h]]
+  rw [Matrix.sub_apply, Matrix.of_apply, Matrix.one_apply]
+  by_cases hkl : (k:ℕ) = i + 1 ∧ (l:ℕ) = i
+  · rw [if_pos hkl, if_pos hkl]
+    have hne : ¬ k = l := by intro hh; have := congrArg Fin.val hh; omega
+    rw [if_neg hne]
+    ring
+  · rw [if_neg hkl, if_neg hkl]
+    by_cases hkeq : k = l
+    · rw [if_pos hkeq]
+      simp
+    · rw [if_neg hkeq]
+      simp
+
+private def Xfun (n i : ℕ) : Matrix (Fin n) (Fin n) ℂ :=
+  Matrix.of (fun k l : Fin n => if (k:ℕ) = i+1 ∧ (l:ℕ) = i then (1:ℂ) else 0)
+
+private lemma Xfun_mul_zero {n : ℕ} {i j : ℕ} (hij : i < j) : Xfun n i * Xfun n j = 0 := by
+  ext k l
+  rw [Matrix.mul_apply, Matrix.zero_apply]
+  apply Finset.sum_eq_zero
+  intro t _
+  by_cases h1 : (k:ℕ) = i+1 ∧ (t:ℕ) = i
+  · rw [Xfun, Matrix.of_apply, if_pos h1]
+    have hz : Xfun n j t l = 0 := by
+      rw [Xfun, Matrix.of_apply, if_neg]
+      rintro ⟨h2, h3⟩
+      omega
+    rw [hz]
+    ring
+  · rw [Xfun, Matrix.of_apply, if_neg h1, zero_mul]
+
+private lemma list_prod_one_add {n k : ℕ} (Y : ℕ → Matrix (Fin n) (Fin n) ℂ)
+    (h : ∀ i j, i < j → j < k → Y i * Y j = 0) :
+    ((List.range k).map (fun i => 1 + Y i)).prod = 1 + ∑ i ∈ Finset.range k, Y i := by
+  induction k with
+  | zero => simp
+  | succ m ih =>
+    rw [List.range_succ, List.map_append, List.prod_append,
+      ih (fun i j hij hj => h i j hij (by omega))]
+    rw [show (List.map (fun i => 1 + Y i) [m]) = [1 + Y m] from rfl, List.prod_cons, List.prod_nil, mul_one]
+    rw [Finset.sum_range_succ]
+    rw [mul_add, mul_one, add_mul, one_mul]
+    have hzero : (∑ i ∈ Finset.range m, Y i) * Y m = 0 := by
+      rw [Finset.sum_mul]
+      apply Finset.sum_eq_zero
+      intro i hi
+      rw [Finset.mem_range] at hi
+      rw [h i m hi (by omega)]
+    rw [hzero, add_zero]
+    abel
+
+private def Yfun (n v : ℕ) : Matrix (Fin n) (Fin n) ℂ :=
+  Matrix.of (fun k l : Fin n => if (k:ℕ) = v ∧ (l:ℕ) = n-1 then (1:ℂ) else 0)
+
+private lemma Yfun_mul_zero {n : ℕ} {v w : ℕ} (hvw : v < w) (hw : w < n - 1) :
+    Yfun n v * Yfun n w = 0 := by
+  ext k l
+  rw [Matrix.mul_apply, Matrix.zero_apply]
+  apply Finset.sum_eq_zero
+  intro t _
+  by_cases h1 : (k:ℕ) = v ∧ (t:ℕ) = n-1
+  · rw [Yfun, Matrix.of_apply, if_pos h1]
+    have hz : Yfun n w t l = 0 := by
+      rw [Yfun, Matrix.of_apply, if_neg]
+      rintro ⟨h2, h3⟩
+      have ht : (t:ℕ) = n - 1 := h1.2
+      have ht2 : (t:ℕ) = w := h2
+      omega
+    rw [hz]
+    ring
+  · rw [show (Yfun n v k t) = 0 from by rw [Yfun, Matrix.of_apply, if_neg h1], zero_mul]
+
+private lemma Yfun_sum (n : ℕ) (hn : 1 ≤ n) :
+    ∑ v ∈ Finset.range (n-1), Yfun n v
+      = Matrix.of (fun k l : Fin n => if (k:ℕ) < n-1 ∧ (l:ℕ) = n-1 then (1:ℂ) else 0) := by
+  ext k l
+  rw [Matrix.sum_apply, Matrix.of_apply]
+  rw [show (∑ v ∈ Finset.range (n-1), Yfun n v k l)
+      = ∑ v ∈ Finset.range (n-1), (if (k:ℕ) = v ∧ (l:ℕ) = n-1 then (1:ℂ) else 0) from
+    Finset.sum_congr rfl (fun v _ => rfl)]
+  by_cases hl : (l:ℕ) = n-1
+  · by_cases hk : (k:ℕ) < n-1
+    · rw [show (if (k:ℕ) < n-1 ∧ (l:ℕ) = n-1 then (1:ℂ) else 0) = (if (k:ℕ) < n-1 then (1:ℂ) else 0) from by
+        rw [if_pos ⟨hk, hl⟩, if_pos hk]]
+      rw [if_pos hk]
+      rw [Finset.sum_eq_single (k:ℕ)]
+      · rw [if_pos ⟨rfl, hl⟩]
+      · intro v hv hvb
+        rw [if_neg]
+        rintro ⟨h1, h2⟩
+        exact hvb h1.symm
+      · intro hb
+        exact absurd (Finset.mem_range.mpr hk) hb
+    · rw [show (if (k:ℕ) < n-1 ∧ (l:ℕ) = n-1 then (1:ℂ) else 0) = (if (k:ℕ) < n-1 then (1:ℂ) else 0) from by
+        rw [if_neg (fun h => hk h.1), if_neg hk]]
+      rw [if_neg hk]
+      apply Finset.sum_eq_zero
+      intro v hv
+      rw [Finset.mem_range] at hv
+      rw [if_neg]
+      rintro ⟨h1, h2⟩
+      omega
+  · rw [show (if (k:ℕ) < n-1 ∧ (l:ℕ) = n-1 then (1:ℂ) else 0) = 0 from by
+      rw [if_neg]
+      intro h
+      exact hl h.2]
+    apply Finset.sum_eq_zero
+    intro v hv
+    rw [if_neg]
+    rintro ⟨h1, h2⟩
+    exact hl h2
+
+private lemma step_middle_block (n : ℕ) (hn : 2 ≤ n) :
+    ((List.range (n-1)).map (fun v => stepMatrix n (v + n))).prod
+      = 1 + Matrix.of (fun k l : Fin n => if (k:ℕ) < n-1 ∧ (l:ℕ) = n-1 then (1:ℂ) else 0) := by
+  have hX : ∀ v ∈ Finset.range (n-1), stepMatrix n (v + n) = 1 + Yfun n v := by
+    intro v hv
+    rw [Finset.mem_range] at hv
+    have h1 : ¬ v + n + 1 < n := by omega
+    have h2 : ¬ v + n + 1 = n := by omega
+    have h3 : v + n + 1 < 2 * n := by omega
+    have hstep : stepMatrix n (v + n) = (fun k l : Fin n =>
+        if (k:ℕ) = (v + n) - n ∧ (l:ℕ) + 1 = n then (1:ℂ) else if k = l then 1 else 0) := by
+      unfold stepMatrix
+      rw [if_neg h1, if_neg h2, if_pos h3]
+    rw [hstep]
+    ext k l
+    rw [show (1 + Yfun n v) k l = (1 : Matrix (Fin n) (Fin n) ℂ) k l + Yfun n v k l from rfl]
+    rw [Matrix.one_apply, Yfun, Matrix.of_apply]
+    by_cases hkl : (k:ℕ) = v ∧ (l:ℕ) = n-1
+    · have hcond : (k:ℕ) = v + n - n ∧ (l:ℕ) + 1 = n := by
+        have hv : (v + n - n) = v := by omega
+        constructor
+        · have hv' : (v + n - n) = v := by omega
+          omega
+        · omega
+      rw [if_pos hcond]
+      have hne : ¬ k = l := by
+        intro hh
+        have := congrArg Fin.val hh
+        omega
+      rw [if_neg hne]
+      rw [show (if (k:ℕ) = v ∧ (l:ℕ) = n-1 then (1:ℂ) else 0) = 1 from if_pos hkl]
+      ring
+    · have hcond : ¬ ((k:ℕ) = v + n - n ∧ (l:ℕ) + 1 = n) := by
+        rintro ⟨h1', h2'⟩
+        have hv : (v + n - n) = v := by omega
+        exact hkl ⟨by omega, by omega⟩
+      rw [if_neg hcond]
+      rw [show (if (k:ℕ) = v ∧ (l:ℕ) = n-1 then (1:ℂ) else 0) = 0 from if_neg hkl]
+      ring
+  rw [List.map_congr_left hX]
+  rw [list_prod_one_add (n := n) (k := n - 1) (Y := Yfun n)
+    (fun v w hvw _ => Yfun_mul_zero hvw (by omega))]
+  rw [Yfun_sum n (by omega)]
+private lemma step_first_block (n : ℕ) (hn : 2 ≤ n) :
+    ((List.range (n-1)).map (stepMatrix n)).prod = 1 - Lfun n := by
+  have hX : ∀ i ∈ Finset.range (n-1), stepMatrix n i = 1 + (- Xfun n i) := by
+    intro i hi
+    rw [Finset.mem_range] at hi
+    rw [stepMatrix_lt n i (by omega)]
+    rw [show Xfun n i = Matrix.of (fun k l : Fin n => if (k:ℕ) = i+1 ∧ (l:ℕ) = i then (1:ℂ) else 0) from rfl]
+    rw [← sub_eq_add_neg]
+  rw [List.map_congr_left hX]
+  rw [list_prod_one_add (n := n) (k := n - 1)
+    (Y := fun i => - Xfun n i) (fun i j hij _ => by
+    rw [neg_mul_neg]
+    exact Xfun_mul_zero hij)]
+  rw [Finset.sum_neg_distrib]
+  have hsum : ∑ i ∈ Finset.range (n-1), Xfun n i = Lfun n := by
+    ext k l
+    rw [Matrix.sum_apply]
+    rw [show (∑ i ∈ Finset.range (n-1), Xfun n i k l)
+        = (if (k:ℕ) = (l:ℕ)+1 ∧ (l:ℕ) < n-1 then (1:ℂ) else 0) from by
+      have hentry : ∀ i ∈ Finset.range (n-1), Xfun n i k l
+          = (if (k:ℕ) = i+1 ∧ (l:ℕ) = i then (1:ℂ) else 0) := fun i _ => rfl
+      rw [Finset.sum_congr rfl hentry]
+      rw [Finset.sum_eq_single (l:ℕ)]
+      · by_cases h : (k:ℕ) = (l:ℕ)+1
+        · rw [if_pos ⟨h, rfl⟩]
+          rw [if_pos ⟨h, by omega⟩]
+        · rw [if_neg (fun hh => h hh.1)]
+          rw [if_neg (fun hh => h hh.1)]
+      · intro i hi hib
+        rw [if_neg]
+        rintro ⟨h1, h2⟩
+        exact hib h2.symm
+      · intro hb
+        rw [if_neg]
+        rintro ⟨h1, h2⟩
+        exact hb (Finset.mem_range.mpr (by have := l.isLt; omega))
+    ]
+    rw [Lfun, Matrix.of_apply]
+    by_cases h : (k:ℕ) = (l:ℕ)+1
+    · rw [if_pos h]
+      rw [if_pos ⟨h, by omega⟩]
+    · rw [if_neg h, if_neg (fun hh => h hh.1)]
+  rw [hsum]
+  abel
+
+
+private lemma Lfun_eq_sum (n : ℕ) :
+    Lfun n = ∑ i : Fin (n-1), Matrix.single ⟨(i:ℕ)+1, by omega⟩ ⟨(i:ℕ), by omega⟩ (1) := by
+  ext a b
+  rw [Matrix.sum_apply]
+  by_cases hb : (b:ℕ) < n - 1
+  swap
+  · have hsum : ∑ i : Fin (n-1), Matrix.single (⟨(i:ℕ)+1, by omega⟩ : Fin n) ⟨(i:ℕ), by omega⟩ (1:ℂ) a b = 0 := by
+      apply Finset.sum_eq_zero
+      intro i _
+      rw [Matrix.single, Matrix.of_apply, if_neg]
+      rintro ⟨h1, h2⟩
+      have hb' : ((⟨(i:ℕ), by omega⟩ : Fin (n-1)) : ℕ) = (b:ℕ) := congrArg Fin.val h2
+      have hi : (i:ℕ) < n - 1 := i.isLt
+      have h5 : ((⟨(i:ℕ), by omega⟩ : Fin (n-1)) : ℕ) = (i:ℕ) := rfl
+      omega
+    rw [hsum]
+    rw [Lfun, Matrix.of_apply]
+    rw [if_neg]
+    intro h
+    have ha : (a:ℕ) < n := a.isLt
+    omega
+  rw [Finset.sum_eq_single (⟨(b:ℕ), hb⟩ : Fin (n-1))]
+  · rw [Lfun, Matrix.of_apply, Matrix.single, Matrix.of_apply]
+    by_cases h : (a:ℕ) = (b:ℕ) + 1
+    · rw [if_pos h]
+      have h1 : (⟨(b:ℕ)+1, by omega⟩ : Fin n) = a := Fin.ext h.symm
+      rw [if_pos ⟨h1, rfl⟩]
+    · rw [if_neg h]
+      rw [if_neg]
+      rintro ⟨h1, h2⟩
+      have hv : ((⟨(b:ℕ)+1, by omega⟩ : Fin n) : ℕ) = ((b:ℕ) : ℕ) + 1 := rfl
+      rw [h1] at hv
+      exact h hv
+  · intro i _ hib
+    rw [Matrix.single, Matrix.of_apply, if_neg]
+    rintro ⟨h1, h2⟩
+    exact hib (Fin.ext (by simpa using congrArg Fin.val h2))
+  · intro hb'
+    exact absurd (Finset.mem_univ _) hb'
+
+
 theorem hermitianMatrix_properties (n : ℕ) (hn : 2 ≤ n) :
     (hermitianMatrix n)ᵀ = hermitianMatrix n ∧ (contractMatrix n).det = 1 + Complex.I ∧
       (hermitianMatrix n).det ≠ 0 := by
@@ -1560,7 +2156,7 @@ theorem hermitianMatrix_properties (n : ℕ) (hn : 2 ≤ n) :
       · rw [if_pos hlt, if_neg (by omega : ¬ (l : ℕ) < (k : ℕ))]
       · rw [if_neg hlt, if_pos (by omega : (l : ℕ) < (k : ℕ))]
   · -- `det Q = ∏ᵢ det Pᵢ = 1^(n-1) * (1 - i) * 1^(n-1) * i = 1 + i`.
-    sorry
+    exact contractMatrix_det n (by omega)
   · -- `det A ≠ 0`, via `H = Qᵀ A Q` and diagonal dominance of `H`.
     sorry
 
@@ -1796,7 +2392,6 @@ private lemma Tmat_cons_det (m : ℕ) (a : ℕ → ℤ) :
       else A i j - A i ⟨0, by omega⟩ * A ⟨0, by omega⟩ j
   have hA00 : A ⟨0, by omega⟩ ⟨0, by omega⟩ = 1 := by
     show Tmat (m + 2) (fun k => if k = 0 then 0 else a (k - 1)) ⟨0, by omega⟩ ⟨0, by omega⟩ = 1
-    rw [Tmat_cons_row0 m a ⟨0, by omega⟩]
     rfl
   have hA0j : ∀ j : Fin (2 * (m + 2) - 1), A ⟨0, by omega⟩ j
       = if (j : ℕ) = 0 then 1 else if (j : ℕ) = m + 1 then ((m + 2 : ℕ) : ℤ) else 0 := by

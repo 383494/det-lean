@@ -574,6 +574,175 @@ inductive ReachableByMatchedAdditions (n : ℕ) :
       (p q : Fin n) (hpq : p ≠ q) (s : ℤ) :
       ReachableByMatchedAdditions n A (E n q p s * (B * E n p q s))
 
+/-- Reachability is transitive. -/
+lemma acf_reachable_trans {n : ℕ} {A B C : Matrix (Fin n) (Fin n) ℤ}
+    (h1 : ReachableByMatchedAdditions n A B) (h2 : ReachableByMatchedAdditions n B C) :
+    ReachableByMatchedAdditions n A C := by
+  induction h2 generalizing A with
+  | refl => exact h1
+  | step _ p q hpq s ih => exact ReachableByMatchedAdditions.step (ih h1) p q hpq s
+
+lemma acf_transpose_E {n : ℕ} (p q : Fin n) (s : ℤ) : (E n p q s)ᵀ = E n q p s := by
+  ext i j
+  simp only [Matrix.transpose_apply, E, eq_comm, and_comm]
+
+lemma acf_E_submatrix {n : ℕ} (σ : Equiv.Perm (Fin n)) (p q : Fin n) (s : ℤ) :
+    (E n p q s).submatrix σ σ = E n (σ.symm p) (σ.symm q) s := by
+  ext i j
+  simp only [Matrix.submatrix_apply, E]
+  by_cases h : σ i = p ∧ σ j = q
+  · rw [if_pos h, if_pos]
+    exact ⟨by rw [← h.1, Equiv.symm_apply_apply], by rw [← h.2, Equiv.symm_apply_apply]⟩
+  · have h2 : ¬ (i = σ.symm p ∧ j = σ.symm q) := by
+      rintro ⟨h1, h2⟩
+      exact h ⟨by rw [h1, Equiv.apply_symm_apply], by rw [h2, Equiv.apply_symm_apply]⟩
+    rw [if_neg h, if_neg h2]
+    by_cases hij : i = j
+    · rw [hij, if_pos rfl, if_pos rfl]
+    · rw [if_neg hij, if_neg (fun hh => hij (σ.injective hh))]
+
+lemma acf_step_submatrix {n : ℕ} (σ : Equiv.Perm (Fin n)) (B : Matrix (Fin n) (Fin n) ℤ)
+    (p q : Fin n) (s : ℤ) :
+    (E n q p s * (B * E n p q s)).submatrix σ σ =
+      E n (σ.symm q) (σ.symm p) s * (B.submatrix σ σ * E n (σ.symm p) (σ.symm q) s) := by
+  rw [Matrix.submatrix_mul (E n q p s) (B * E n p q s) (⇑σ) (⇑σ) (⇑σ) σ.bijective,
+    Matrix.submatrix_mul B (E n p q s) (⇑σ) (⇑σ) (⇑σ) σ.bijective,
+    acf_E_submatrix, acf_E_submatrix]
+
+/-- Permutation reindexing preserves reachability (with the permutation applied to
+both the matrix and the pivots of every step). -/
+lemma acf_reachable_perm {n : ℕ} {A B : Matrix (Fin n) (Fin n) ℤ}
+    (h : ReachableByMatchedAdditions n A B) (σ : Equiv.Perm (Fin n)) :
+    ReachableByMatchedAdditions n (A.submatrix σ σ) (B.submatrix σ σ) := by
+  induction h with
+  | refl => exact ReachableByMatchedAdditions.refl _
+  | step _ p q hpq s ih =>
+    have hpq' : σ.symm p ≠ σ.symm q := fun hh =>
+      hpq (by rw [← Equiv.apply_symm_apply σ p, ← Equiv.apply_symm_apply σ q, hh])
+    have hstep := ReachableByMatchedAdditions.step ih (σ.symm p) (σ.symm q) hpq' s
+    simpa only [acf_step_submatrix] using hstep
+/-- A reachability derivation yields a list of matched additions whose elementary
+factors conjugate `A` into `B`: `B = (∏ E)ᵀ * A * (∏ E)`. -/
+lemma acf_reachable_exists_list {n : ℕ} {A B : Matrix (Fin n) (Fin n) ℤ}
+    (h : ReachableByMatchedAdditions n A B) :
+    ∃ l : List (Fin n × Fin n × ℤ), (∀ t ∈ l, t.1 ≠ t.2.1) ∧
+      B = (l.map (fun t => E n t.1 t.2.1 t.2.2)).prodᵀ * A *
+        (l.map (fun t => E n t.1 t.2.1 t.2.2)).prod := by
+  induction h with
+  | refl =>
+    refine ⟨[], by simp, ?_⟩
+    simp
+  | step _ p q hpq s ih =>
+    obtain ⟨l, hl, hB⟩ := ih
+    refine ⟨l ++ [⟨p, q, s⟩], ?_, ?_⟩
+    · intro t ht
+      rw [List.mem_append] at ht
+      rcases ht with ht | ht
+      · exact hl t ht
+      · simp only [List.mem_singleton] at ht
+        rw [ht]
+        exact hpq
+    · rw [List.map_append, List.prod_append, List.map_cons, List.map_nil,
+        List.prod_cons, List.prod_nil, Matrix.mul_one]
+      rw [hB]
+      have hT : (List.prod (List.map (fun t => E n t.1 t.2.1 t.2.2) l) * E n p q s)ᵀ =
+          E n q p s * (List.prod (List.map (fun t => E n t.1 t.2.1 t.2.2) l))ᵀ := by
+        rw [Matrix.transpose_mul, acf_transpose_E]
+      rw [hT]
+      rw [Matrix.mul_assoc, Matrix.mul_assoc, Matrix.mul_assoc, Matrix.mul_assoc]
+
+/-- A list of `E`-factors with a product of length `w` gives the `Fin w →` data in
+the statement of item 18. -/
+lemma acf_list_to_ofFn {n : ℕ} (l : List (Fin n × Fin n × ℤ))
+    (hl : ∀ t ∈ l, t.1 ≠ t.2.1) :
+    ∃ (w : ℕ) (p q : Fin w → Fin n) (s : Fin w → ℤ), (∀ k, p k ≠ q k) ∧
+      List.ofFn (fun k : Fin w => E n (p k) (q k) (s k)) =
+        l.map (fun t => E n t.1 t.2.1 t.2.2) := by
+  refine ⟨l.length, fun k => (l.get k).1, fun k => (l.get k).2.1, fun k => (l.get k).2.2, ?_, ?_⟩
+  · intro k
+    exact hl (l.get k) (List.get_mem l k)
+  · have key : ∀ l : List (Fin n × Fin n × ℤ),
+        List.ofFn (fun k : Fin l.length => E n (l.get k).1 (l.get k).2.1 (l.get k).2.2) =
+          l.map (fun t => E n t.1 t.2.1 t.2.2) := by
+      intro l
+      induction l with
+      | nil => rfl
+      | cons a l ih =>
+        rw [List.map_cons, List.ofFn_succ]
+        show _ = _
+        have h : (List.ofFn fun i : Fin l.length => E n ((a :: l).get i.succ).1 ((a :: l).get i.succ).2.1 ((a :: l).get i.succ).2.2) =
+            List.ofFn (fun k : Fin l.length => E n (l.get k).1 (l.get k).2.1 (l.get k).2.2) := by
+          congr 1
+        rw [h, ih]
+        rfl
+    exact key l
+/-- The entry of `E n p q s` in column `q`. -/
+lemma acf_E_entry {n : ℕ} (p q : Fin n) (s : ℤ) (k : Fin n) :
+    E n p q s k q = if k = p then s else if k = q then 1 else 0 := by
+  unfold E
+  by_cases h : k = p
+  · rw [if_pos (show k = p ∧ q = q from ⟨h, rfl⟩), if_pos h]
+  · rw [if_neg (fun hh => h hh.1)]
+    by_cases h2 : k = q
+    · rw [if_pos h2, if_neg h]
+    · rw [if_neg h2, if_neg h]
+
+/-- Column `q` of `A * E n p q s`. -/
+lemma acf_mul_E_col {n : ℕ} (A : Matrix (Fin n) (Fin n) ℤ) (p q : Fin n) (hpq : p ≠ q)
+    (s : ℤ) (i : Fin n) : (A * E n p q s) i q = A i q + s * A i p := by
+  rw [mul_E_column n A p q hpq s]
+  simp
+
+/-- Row `q` of `E n q p s * A`. -/
+lemma acf_row_mul_E {n : ℕ} (A : Matrix (Fin n) (Fin n) ℤ) (p q : Fin n) (hpq : p ≠ q)
+    (s : ℤ) (i : Fin n) : (E n q p s * A) q i = A q i + s * A p i := by
+  rw [E_mul_row n A p q hpq s]
+  simp
+
+/-- Row `p` of `A * E n p q s`: only the `q`-entry changes. -/
+lemma acf_row_E (n : ℕ) (A : Matrix (Fin n) (Fin n) ℤ) (p q : Fin n) (hpq : p ≠ q)
+    (s : ℤ) (j : Fin n) : (A * E n p q s) p j = A p j + if j = q then s * A p p else 0 := by
+  have h : (A * E n p q s) p j = if j = q then A p q + s * A p p else A p j := by
+    rw [mul_E_column n A p q hpq s]
+  rw [h]
+  by_cases hj : j = q
+  · subst hj
+    rw [if_pos rfl, if_pos rfl]
+  · rw [if_neg hj, if_neg hj, add_zero]
+
+/-- A matched addition on the pair `{q,r}` changes the `(p,r)` entry by `s` times the
+entry `A p q`. -/
+lemma acf_step_pr (n : ℕ) (A : Matrix (Fin n) (Fin n) ℤ) (p q r : Fin n) (hqr : q ≠ r)
+    (hpr : p ≠ r) (s : ℤ) : (E n r q s * (A * E n q r s)) p r = A p r + s * A p q := by
+  have h1 : (E n r q s * (A * E n q r s)) p r =
+      if p = r then (A * E n q r s) r r + s * (A * E n q r s) q r else (A * E n q r s) p r := by
+    rw [E_mul_row n (A * E n q r s) q r hqr s]
+  have h2 : (A * E n q r s) p r = A p r + s * A p q := by
+    rw [mul_E_column n A q r hqr s]
+    simp
+  rw [h1, if_neg hpr, h2]
+/-- Row `p` of `A * E n p r s`: only the `r`-entry changes, by `s * A p p`. -/
+lemma acf_row_entry_formula (n : ℕ) (A : Matrix (Fin n) (Fin n) ℤ) (p r : Fin n) (hpr : p ≠ r)
+    (s : ℤ) (j : Fin n) : (A * E n p r s) p j = A p j + if j = r then s * A p p else 0 := by
+  have h : (A * E n p r s) p j = if j = r then A p r + s * A p p else A p j := by
+    rw [mul_E_column n A p r hpr s]
+  rw [h]
+  by_cases hj : j = r
+  · subst hj
+    rw [if_pos rfl, if_pos rfl]
+  · rw [if_neg hj, if_neg hj, add_zero]
+
+/-- A matched addition on the pair `(p,r)` changes the `(p,r)` entry by `s * A p p`. -/
+lemma acf_step_pr_formula (n : ℕ) (A : Matrix (Fin n) (Fin n) ℤ) (p q r : Fin n) (hqr : q ≠ r)
+    (hpr : p ≠ r) (s : ℤ) : (E n r q s * (A * E n q r s)) p r = A p r + s * A p q := by
+  have h1 : (E n r q s * (A * E n q r s)) p r =
+      if p = r then (A * E n q r s) r r + s * (A * E n q r s) q r else (A * E n q r s) p r := by
+    rw [E_mul_row n (A * E n q r s) q r hqr s]
+  have h2 : (A * E n q r s) p r = A p r + s * A p q := by
+    rw [mul_E_column n A q r hqr s]
+    simp
+  rw [h1, if_neg hpr, h2]
+
 /-- 17. Theorem: for an `n`-square antisymmetric `A`, simultaneous column and
 row additions (a column addition followed by the corresponding row addition)
 turn `A` into block form with `2 × 2` diagonal blocks `[[0, b_i], [-b_i, 0]]`
@@ -3039,6 +3208,90 @@ inductive ReachableByAdditions (m n : ℕ) :
   | col {A B : Matrix (Fin m) (Fin n) ℤ} (h : ReachableByAdditions m n A B)
       (p q : Fin n) (hpq : p ≠ q) (s : ℤ) :
       ReachableByAdditions m n A (ColAdd m n p q s B)
+/-- Composition of reachability: `ReachableByAdditions` is transitive. -/
+lemma ReachableByAdditions.trans {m n : ℕ} {A B C : Matrix (Fin m) (Fin n) ℤ}
+    (h1 : ReachableByAdditions m n A B) (h2 : ReachableByAdditions m n B C) :
+    ReachableByAdditions m n A C := by
+  induction h2 generalizing A with
+  | refl => exact h1
+  | row _ p q hpq s ih => exact ReachableByAdditions.row (ih h1) p q hpq s
+  | col _ p q hpq s ih => exact ReachableByAdditions.col (ih h1) p q hpq s
+
+/-- `E` on shifted indices restricts to `E` on the smaller index type. -/
+lemma E_succ_succ (m : ℕ) (p q : Fin m) (s : ℤ) (i j : Fin m) :
+    E (m+1) p.succ q.succ s i.succ j.succ = E m p q s i j := by
+  show (if i.succ = p.succ ∧ j.succ = q.succ then s else if i.succ = j.succ then (1:ℤ) else 0)
+      = (if i = p ∧ j = q then s else if i = j then 1 else 0)
+  by_cases h : i = p ∧ j = q
+  · rw [if_pos (show i.succ = p.succ ∧ j.succ = q.succ from ⟨by rw [h.1], by rw [h.2]⟩), if_pos h]
+  · rw [if_neg (fun h' => h ⟨Fin.succ_injective m h'.1, Fin.succ_injective m h'.2⟩)]
+    by_cases hij : i = j
+    · subst hij
+      rw [if_pos rfl, if_neg h, if_pos rfl]
+    · rw [if_neg (fun h' => hij (Fin.succ_injective m h')), if_neg h, if_neg hij]
+
+/-- The `(0,0)` entry of `E` on shifted indices is `1`. -/
+lemma E_succ_succ_zero_zero (m : ℕ) (p q : Fin m) (s : ℤ) :
+    E (m+1) p.succ q.succ s 0 0 = 1 := by
+  show (if (0:Fin (m+1)) = p.succ ∧ (0:Fin (m+1)) = q.succ then s
+      else if (0:Fin (m+1)) = 0 then (1:ℤ) else 0) = 1
+  rw [if_neg (fun h => Fin.succ_ne_zero p h.1.symm), if_pos rfl]
+
+/-- The `(0, j+1)` entry of `E` on shifted indices is `0`. -/
+lemma E_succ_succ_zero_succ (m : ℕ) (p q : Fin m) (s : ℤ) (j : Fin m) :
+    E (m+1) p.succ q.succ s 0 j.succ = 0 := by
+  show (if (0:Fin (m+1)) = p.succ ∧ j.succ = q.succ then s
+      else if (0:Fin (m+1)) = j.succ then (1:ℤ) else 0) = 0
+  rw [if_neg (fun h => Fin.succ_ne_zero p h.1.symm), if_neg (fun h => Fin.succ_ne_zero j h.symm)]
+
+/-- The `(i+1, 0)` entry of `E` on shifted indices is `0`. -/
+lemma E_succ_succ_succ_zero (m : ℕ) (p q : Fin m) (s : ℤ) (i : Fin m) :
+    E (m+1) p.succ q.succ s i.succ 0 = 0 := by
+  show (if i.succ = p.succ ∧ (0:Fin (m+1)) = q.succ then s
+      else if i.succ = (0:Fin (m+1)) then (1:ℤ) else 0) = 0
+  rw [if_neg (fun h => Fin.succ_ne_zero q h.2.symm), if_neg (fun h => Fin.succ_ne_zero i h)]
+
+/-- Restricting `E` on shifted indices gives `E`. -/
+lemma E_submatrix_succ_succ (k : ℕ) (p q : Fin k) (s : ℤ) :
+    (E (k+1) p.succ q.succ s).submatrix Fin.succ Fin.succ = E k p q s := by
+  ext i j
+  exact E_succ_succ k p q s i j
+
+/-- The remainder of an integer upon division stays smaller in absolute value. -/
+lemma natAbs_emod_lt (a b : ℤ) (hb : b ≠ 0) : (a % b).natAbs < b.natAbs := by
+  have h1 : 0 ≤ a % b := Int.emod_nonneg a hb
+  have h2 : a % b < |b| := Int.emod_lt_abs a hb
+  rw [Int.abs_eq_natAbs] at h2
+  have := Int.natAbs_lt_natAbs_of_nonneg_of_lt h1 h2
+  rwa [Int.natAbs_natCast] at this
+
+/-- The gcd of two nonzero naturals is strictly below their maximum unless they coincide. -/
+lemma gcd_lt_max (a b : ℕ) (ha : a ≠ 0) (hb : b ≠ 0) (hne : a ≠ b) : a.gcd b < max a b := by
+  rcases le_or_lt a b with h' | h'
+  · have hmax : max a b = b := max_eq_right h'
+    rw [hmax]
+    have hb' : 0 < b := Nat.pos_of_ne_zero hb
+    have hle : a.gcd b ≤ b := Nat.le_of_dvd hb' (Nat.gcd_dvd_right ..)
+    rcases lt_or_eq_of_le hle with hlt | heq
+    · exact hlt
+    · exfalso
+      have h2 : a.gcd b ∣ a := Nat.gcd_dvd_left ..
+      rw [heq] at h2
+      have ha' : 0 < a := Nat.pos_of_ne_zero ha
+      have hga : b ≤ a := Nat.le_of_dvd ha' h2
+      exact hne (le_antisymm hga h').symm
+  · have hmax : max a b = a := max_eq_left (le_of_lt h')
+    rw [hmax]
+    have ha' : 0 < a := Nat.pos_of_ne_zero ha
+    have hle : a.gcd b ≤ a := Nat.le_of_dvd ha' (Nat.gcd_dvd_left ..)
+    rcases lt_or_eq_of_le hle with hlt | heq
+    · exact hlt
+    · exfalso
+      have h2 : a.gcd b ∣ b := Nat.gcd_dvd_right ..
+      rw [heq] at h2
+      have hb' : 0 < b := Nat.pos_of_ne_zero hb
+      have hgb : a ≤ b := Nat.le_of_dvd hb' h2
+      exact hne (le_antisymm hgb (le_of_lt h'))
 
 /-- 36. Theorem: using finitely many column and row additions, any `m × n`
 matrix `A` can be turned into `B` with `[B]_{i,j} = 0` whenever `i ≠ j`.
