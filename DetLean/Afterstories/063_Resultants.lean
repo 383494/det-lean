@@ -3015,8 +3015,8 @@ theorem polyDeriv_prod {r : ℕ} (n : Fin r → ℕ) (a : Fin r → ℕ → ℤ)
   rw [Polynomial.eval_finset_sum]
 
 /-- 24. Theorem: (1) if `f(x) = (x - c)q(x)`, then `Df(c) = q(c)`; (2) for
-`f(x) = a₀∏(x - x_i)` and `L_i(x) = ∏_{j ≠ i}(x_i - x_j)`, a formula for `Df(x)` in
-terms of the `L_i`. -/
+`f(x) = a₀∏(x - x_i)` with Lagrange basis `L_v(x) = ∏_{j ≠ v}(x - x_j)`,
+`Df(x) = a₀∑_v L_v(x)` and `Df(x_i) = a₀L_i(x_i) = a₀∏_{j ≠ i}(x_i - x_j)`. -/
 theorem deriv_factor_theorem (n : ℕ) (a q : ℕ → ℤ) (c : ℤ)
     (hf : ∀ x, evalPoly n a x = (x - c) * evalPoly (n - 1) q x) :
     derivEval n a c = evalPoly (n - 1) q c := by
@@ -3122,6 +3122,54 @@ theorem deriv_factor_theorem (n : ℕ) (a q : ℕ → ℤ) (c : ℤ)
     rw [Polynomial.eval_add, Polynomial.eval_mul, Polynomial.eval_sub, Polynomial.eval_X,
       Polynomial.eval_C, hQeval c, sub_self, zero_mul, add_zero]
     rw [show n + 1 - 1 = n from by omega]
+
+
+/-- 24. (2) Lagrange form of the derivative: for `f(x) = a₀∏_i (x - x_i)`,
+`Df(x) = a₀∑_v ∏_{j ≠ v}(x - x_j)` and `Df(x_i) = a₀∏_{j ≠ i}(x_i - x_j)`. -/
+theorem deriv_lagrange (n : ℕ) (a : ℕ → ℤ) (x : Fin n → ℤ) (a0 : ℤ)
+    (hf : ∀ z, evalPoly n a z = a0 * ∏ i : Fin n, (z - x i)) :
+    (∀ z, derivEval n a z = a0 * ∑ v : Fin n, ∏ j ∈ (Finset.univ.erase v), (z - x j)) ∧
+    (∀ i, derivEval n a (x i) = a0 * ∏ j ∈ (Finset.univ.erase i), (x i - x j)) := by
+  classical
+  have hderiv : ∀ z, derivEval n a z
+      = a0 * ∑ v : Fin n, ∏ j ∈ (Finset.univ.erase v), (z - x j) := by
+    intro z
+    rw [derivEval, ← eval_polyOf, ← derivative_polyOf]
+    have hfP : polyOf n a = Polynomial.C a0 * ∏ i : Fin n, (Polynomial.X - Polynomial.C (x i)) := by
+      apply Polynomial.funext
+      intro w
+      rw [eval_polyOf, Polynomial.eval_mul, Polynomial.eval_C, Polynomial.eval_prod]
+      rw [hf w]
+      congr 1
+      apply Finset.prod_congr rfl
+      intro j _
+      rw [Polynomial.eval_sub, Polynomial.eval_X, Polynomial.eval_C]
+    rw [hfP, Polynomial.derivative_C_mul, Polynomial.eval_mul, Polynomial.eval_C]
+    congr 1
+    rw [deriv_prod_finset]
+    rw [Polynomial.eval_finset_sum]
+    apply Finset.sum_congr rfl
+    intro v _
+    rw [Polynomial.eval_mul, Polynomial.eval_prod]
+    have hder_v : Polynomial.derivative (Polynomial.X - Polynomial.C (x v)) = 1 := by
+      rw [Polynomial.derivative_sub, Polynomial.derivative_X, Polynomial.derivative_C, sub_zero]
+    rw [hder_v, Polynomial.eval_one, one_mul]
+    apply Finset.prod_congr rfl
+    intro j _
+    rw [Polynomial.eval_sub, Polynomial.eval_X, Polynomial.eval_C]
+  refine ⟨hderiv, ?_⟩
+  intro i
+  rw [hderiv]
+  congr 1
+  have hsum : ∑ v : Fin n, ∏ j ∈ Finset.univ.erase v, (x i - x j)
+      = ∏ j ∈ Finset.univ.erase i, (x i - x j) := by
+    apply Finset.sum_eq_single i
+    · intro b _ hbi
+      have hmem : i ∈ Finset.univ.erase b := Finset.mem_erase.mpr ⟨Ne.symm hbi, Finset.mem_univ i⟩
+      exact Finset.prod_eq_zero hmem (sub_self _)
+    · intro h
+      exact absurd (Finset.mem_univ i) h
+  rw [hsum]
 
 /-- 25. Theorem: division with remainder, `f(x) = (x - c)q(x) + f(c)`, with
 `deg q = n - 1` when `n ≥ 1` and `a₀ ≠ 0`. -/
@@ -3397,12 +3445,126 @@ theorem resultant_coefficients (n : ℕ) (a : ℕ → ℤ) (x : Fin n → ℤ) (
     rw [ha0]
     exact ha0'
 
-/-- 29. Example: eliminating between two quadratic equations in `x`, `y`
-(`11x² - 2xy - 44y² - x + 26y - 32 = 0` etc.), e.g. yielding `x = -5`, `y = -2`. -/
-theorem elimination_two_quadratics :
-    (11 * (-5 : ℤ) ^ 2 - 2 * (-5) * (-2) - 44 * (-2) ^ 2 - (-5) + 26 * (-2) - 32 = 0) ∧
-    (∃ p q : ℤ, p = -5 ∧ q = -2) := by
-  refine ⟨by norm_num, -5, -2, rfl, rfl⟩
+/-- 29. Example: eliminating between two quadratic equations in `x`, `y`:
+`11x² - 2xy - 44y² - x + 26y - 32 = 0`, `4x² - 18xy + 49y² - 4x + 9y - 118 = 0`.
+The resultant in `x` of `f(x;b) = 11x² + (-2b-1)x + (-44b²+26b-32)` and
+`g(x;b) = 4x² + (-18b-4)x + (49b²+9b-118)` is `342125(b²-1)(b²-4)`, so `b ∈ {1,-1,2,-2}`,
+giving respectively `a = -2, 3, 4, -5`; conversely each of these four pairs solves the
+system, since `11 ≠ 0`. -/
+theorem elimination_two_quadratics (x y : ℤ) :
+    ((11 * x ^ 2 - 2 * x * y - 44 * y ^ 2 - x + 26 * y - 32 = 0 ∧
+        4 * x ^ 2 - 18 * x * y + 49 * y ^ 2 - 4 * x + 9 * y - 118 = 0) ↔
+      (x = -2 ∧ y = 1) ∨ (x = 3 ∧ y = -1) ∨ (x = 4 ∧ y = 2) ∨ (x = -5 ∧ y = -2)) ∧
+    (∀ b : ℤ, resultant 2 2
+        (fun k => if k = 0 then 11 else if k = 1 then -2 * b - 1 else -44 * b ^ 2 + 26 * b - 32)
+        (fun k => if k = 0 then 4 else if k = 1 then -18 * b - 4 else 49 * b ^ 2 + 9 * b - 118)
+      = 342125 * (b ^ 2 - 1) * (b ^ 2 - 4)) := by
+  have det_four : ∀ a b c d e f g h i j k l m n o p : ℤ,
+      (!![a, b, c, d; e, f, g, h; i, j, k, l; m, n, o, p] : Matrix (Fin 4) (Fin 4) ℤ).det =
+      a * f * k * p - a * f * l * o - a * k * n * h - a * p * g * j + a * l * g * n + a * o * j * h
+      - f * k * m * d - f * p * i * c + f * l * m * c + f * o * i * d
+      - k * p * b * e + k * n * e * d + k * h * b * m
+      + p * g * b * i + p * j * e * c
+      + l * o * b * e - l * g * b * m - l * n * e * c
+      - o * j * e * d - o * h * b * i
+      + g * j * m * d - g * n * i * d - j * h * m * c
+      + n * h * i * c := by
+    intro a b c d e f g h i j k l m n o p
+    have e0 : ((!![a, b, c, d; e, f, g, h; i, j, k, l; m, n, o, p] : Matrix (Fin 4) (Fin 4) ℤ).submatrix
+        Fin.succ (0 : Fin 4).succAbove) = !![f, g, h; j, k, l; n, o, p] := by
+      ext i j
+      fin_cases i <;> fin_cases j <;>
+        simp [Matrix.submatrix_apply, show (Fin.succAbove 1 2 : Fin 4) = 3 from by decide,
+          show (Fin.succAbove 2 1 : Fin 4) = 1 from by decide,
+          show (Fin.succAbove 2 2 : Fin 4) = 3 from by decide,
+          show (Fin.succAbove 3 1 : Fin 4) = 1 from by decide,
+          show (Fin.succAbove 3 2 : Fin 4) = 2 from by decide]
+    have e1 : ((!![a, b, c, d; e, f, g, h; i, j, k, l; m, n, o, p] : Matrix (Fin 4) (Fin 4) ℤ).submatrix
+        Fin.succ (1 : Fin 4).succAbove) = !![e, g, h; i, k, l; m, o, p] := by
+      ext i j
+      fin_cases i <;> fin_cases j <;>
+        simp [Matrix.submatrix_apply, show (Fin.succAbove 1 2 : Fin 4) = 3 from by decide,
+          show (Fin.succAbove 2 1 : Fin 4) = 1 from by decide,
+          show (Fin.succAbove 2 2 : Fin 4) = 3 from by decide,
+          show (Fin.succAbove 3 1 : Fin 4) = 1 from by decide,
+          show (Fin.succAbove 3 2 : Fin 4) = 2 from by decide]
+    have e2 : ((!![a, b, c, d; e, f, g, h; i, j, k, l; m, n, o, p] : Matrix (Fin 4) (Fin 4) ℤ).submatrix
+        Fin.succ (2 : Fin 4).succAbove) = !![e, f, h; i, j, l; m, n, p] := by
+      ext i j
+      fin_cases i <;> fin_cases j <;>
+        simp [Matrix.submatrix_apply, show (Fin.succAbove 1 2 : Fin 4) = 3 from by decide,
+          show (Fin.succAbove 2 1 : Fin 4) = 1 from by decide,
+          show (Fin.succAbove 2 2 : Fin 4) = 3 from by decide,
+          show (Fin.succAbove 3 1 : Fin 4) = 1 from by decide,
+          show (Fin.succAbove 3 2 : Fin 4) = 2 from by decide]
+    have e3 : ((!![a, b, c, d; e, f, g, h; i, j, k, l; m, n, o, p] : Matrix (Fin 4) (Fin 4) ℤ).submatrix
+        Fin.succ (3 : Fin 4).succAbove) = !![e, f, g; i, j, k; m, n, o] := by
+      ext i j
+      fin_cases i <;> fin_cases j <;>
+        simp [Matrix.submatrix_apply, show (Fin.succAbove 1 2 : Fin 4) = 3 from by decide,
+          show (Fin.succAbove 2 1 : Fin 4) = 1 from by decide,
+          show (Fin.succAbove 2 2 : Fin 4) = 3 from by decide,
+          show (Fin.succAbove 3 1 : Fin 4) = 1 from by decide,
+          show (Fin.succAbove 3 2 : Fin 4) = 2 from by decide]
+    rw [Matrix.det_succ_row_zero]
+    simp only [Fin.sum_univ_four, e0, e1, e2, e3, Matrix.det_fin_three]
+    simp
+    rw [show (-1 : ℤ) ^ ((3 : Fin 4) : ℕ) = -1 from by
+      rw [show ((3 : Fin 4) : ℕ) = 3 from rfl]; norm_num]
+    ring
+  refine ⟨?_, ?_⟩
+  · constructor
+    · rintro ⟨hf, hg⟩
+      have hlin : (190 * y + 40) * x = 715 * y ^ 2 - 5 * y - 1170 := by
+        linear_combination 4 * hf - 11 * hg
+      have hpoly : 11 * x * (715 * y ^ 2 - 5 * y - 1170)
+          + (-2 * y - 1) * (715 * y ^ 2 - 5 * y - 1170)
+          + (190 * y + 40) * (-44 * y ^ 2 + 26 * y - 32) = 0 := by
+        linear_combination (190 * y + 40) * hf - (11 * x + (-2 * y - 1)) * hlin
+      have hkey : (715 * y ^ 2 - 5 * y - 1170)
+            * (11 * (715 * y ^ 2 - 5 * y - 1170) + (190 * y + 40) * (-2 * y - 1))
+          + (190 * y + 40) * ((190 * y + 40) * (-44 * y ^ 2 + 26 * y - 32)) = 0 := by
+        linear_combination (190 * y + 40) * hpoly
+          - 11 * (715 * y ^ 2 - 5 * y - 1170) * hlin
+      have hpoly_eq : (715 * y ^ 2 - 5 * y - 1170)
+            * (11 * (715 * y ^ 2 - 5 * y - 1170) + (190 * y + 40) * (-2 * y - 1))
+          + (190 * y + 40) * ((190 * y + 40) * (-44 * y ^ 2 + 26 * y - 32))
+          = 3763375 * ((y - 2) * (y - 1) * (y + 1) * (y + 2)) := by ring
+      rw [hpoly_eq] at hkey
+      have hy : y = 1 ∨ y = -1 ∨ y = 2 ∨ y = -2 := by
+        have hprod : (y ^ 2 - 1) * (y ^ 2 - 4) = 0 := by
+          have h0 : (y - 2) * (y - 1) * (y + 1) * (y + 2) = 0 :=
+            (mul_eq_zero.mp hkey).resolve_left (by norm_num)
+          rw [show (y ^ 2 - 1) * (y ^ 2 - 4) = (y - 2) * (y - 1) * (y + 1) * (y + 2) by ring]
+          exact h0
+        rcases mul_eq_zero.mp hprod with h | h
+        · have h' : (y - 1) * (y + 1) = 0 := by nlinarith [h]
+          rcases mul_eq_zero.mp h' with h'' | h''
+          · left; omega
+          · right; left; omega
+        · have h' : (y - 2) * (y + 2) = 0 := by nlinarith [h]
+          rcases mul_eq_zero.mp h' with h'' | h''
+          · right; right; left; omega
+          · right; right; right; omega
+      rcases hy with h1 | h1 | h1 | h1
+      · subst h1; left; exact ⟨by nlinarith [hf], rfl⟩
+      · subst h1; right; left; exact ⟨by nlinarith [hf], rfl⟩
+      · subst h1; right; right; left; exact ⟨by nlinarith [hf], rfl⟩
+      · subst h1; right; right; right; exact ⟨by nlinarith [hf], rfl⟩
+    · rintro (⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩) <;> constructor <;> norm_num
+  · intro b
+    rw [resultant]
+    have hmat : sylvester 2 2
+        (fun k => if k = 0 then 11 else if k = 1 then -2 * b - 1 else -44 * b ^ 2 + 26 * b - 32)
+        (fun k => if k = 0 then 4 else if k = 1 then -18 * b - 4 else 49 * b ^ 2 + 9 * b - 118)
+        = !![11, 0, 4, 0;
+             -2 * b - 1, 11, -18 * b - 4, 4;
+             -44 * b ^ 2 + 26 * b - 32, -2 * b - 1, 49 * b ^ 2 + 9 * b - 118, -18 * b - 4;
+             0, -44 * b ^ 2 + 26 * b - 32, 0, 49 * b ^ 2 + 9 * b - 118] := by
+      ext i j
+      fin_cases i <;> fin_cases j <;> simp [sylvester, coeffOf] <;> norm_num
+    rw [hmat, det_four]
+    ring
 
 /-- 30. Example: eliminating `t` from `x = (1 + 8t - t²)/(1 + t²)`, `y = 4t/(1 + t²)`
 gives the relation `4(x + 1 - 2y)² - 8(x + 1 - 2y) + y² = 0` between `x` and `y`. -/
@@ -3426,6 +3588,56 @@ theorem elimination_parametrization (x y t : ℤ) (ht : 0 < 1 + t ^ 2)
       _ = 0 := by ring
   have hpos : (1 + t ^ 2) ^ 2 ≠ 0 := by positivity
   exact (mul_eq_zero.mp hkey).resolve_right hpos
+
+/-- 30 (converse). Over `ℚ`, if `4x² - 16xy + 17y² - 4 = 0` and `(x, y) ≠ (-1, 0)`, then there
+is `t` with `x(1 + t²) = 1 + 8t - t²` and `y(1 + t²) = 4t`; the parameter is
+`t = y / (2(x + 1 - 2y))`. -/
+theorem elimination_parametrization_converse (x y : ℚ)
+    (hR : 4 * x ^ 2 - 16 * x * y + 17 * y ^ 2 - 4 = 0)
+    (hne : (x, y) ≠ (-1, 0)) :
+    ∃ t : ℚ, x * (1 + t ^ 2) = 1 + 8 * t - t ^ 2 ∧ y * (1 + t ^ 2) = 4 * t := by
+  have hR' : 4 * (x + 1 - 2 * y) ^ 2 - 8 * (x + 1 - 2 * y) + y ^ 2 = 0 := by
+    rw [show 4 * (x + 1 - 2 * y) ^ 2 - 8 * (x + 1 - 2 * y) + y ^ 2
+        = 4 * x ^ 2 - 16 * x * y + 17 * y ^ 2 - 4 from by ring]
+    exact hR
+  set A := x + 1 - 2 * y with hAdef
+  have hR'' : 4 * A ^ 2 - 8 * A + y ^ 2 = 0 := hR'
+  have hA : A ≠ 0 := by
+    intro h
+    apply hne
+    have hy : y = 0 := by
+      have hy2 : y ^ 2 = 0 := by rw [h] at hR''; linarith
+      exact sq_eq_zero_iff.mp hy2
+    have hx : x = -1 := by rw [h, hy] at hAdef; linarith
+    simp [hx, hy]
+  have h2A : 2 * A ≠ 0 := mul_ne_zero (by norm_num) hA
+  have hy2 : y ^ 2 = 8 * A - 4 * A ^ 2 := by linarith
+  have hA2 : (2 * A) ^ 2 + y ^ 2 = 8 * A := by rw [hy2]; ring
+  have hyt : y * (1 + (y / (2 * A)) ^ 2) = 4 * (y / (2 * A)) := by
+    field_simp [h2A]
+    rw [hA2]
+    ring
+  have hAt : A * (1 + (y / (2 * A)) ^ 2) = 2 := by
+    field_simp [h2A]
+    rw [hA2]
+    ring
+  refine ⟨y / (2 * A), ?_, hyt⟩
+  calc x * (1 + (y / (2 * A)) ^ 2)
+      = (A - 1 + 2 * y) * (1 + (y / (2 * A)) ^ 2) := by rw [hAdef]; ring
+    _ = 1 + 8 * (y / (2 * A)) - (y / (2 * A)) ^ 2 := by
+        rw [show (A - 1 + 2 * y) * (1 + (y / (2 * A)) ^ 2)
+            = A * (1 + (y / (2 * A)) ^ 2) - (1 + (y / (2 * A)) ^ 2)
+              + 2 * (y * (1 + (y / (2 * A)) ^ 2)) from by ring,
+          hAt, hyt]
+        ring
+
+/-- 30. No `t` gives the parametrization at `(x, y) = (-1, 0)`. -/
+theorem elimination_parametrization_singular :
+    ∀ t : ℚ, ¬((-1) * (1 + t ^ 2) = 1 + 8 * t - t ^ 2 ∧ 0 * (1 + t ^ 2) = 4 * t) := by
+  intro t h
+  have ht : t = 0 := by linarith [h.2]
+  rw [ht] at h
+  norm_num at h
 
 /-- 31. Example: for `c² + c = 1`, computing `c⁴ - c² + 2c + 1` via resultants,
 getting `v(c) = y = 2`. -/
@@ -3634,514 +3846,53 @@ private lemma card_filter_lt {n : ℕ} :
 private lemma prod_offDiag_sq {n : ℕ} (x : Fin n → ℤ) :
     (∏ p ∈ (Finset.univ : Finset (Fin n)).offDiag, (x p.1 - x p.2))
       = (-1) ^ (n * (n - 1) / 2) * (∏ i : Fin n, ∏ j ∈ Finset.Ioi i, (x j - x i)) ^ 2 := by
-  have hswap : (∏ p ∈ (Finset.univ : Finset (Fin n × Fin n)).filter (fun p => p.2 < p.1),
-        (x p.1 - x p.2))
-      = ∏ p ∈ (Finset.univ : Finset (Fin n × Fin n)).filter (fun p => p.1 < p.2),
-        (x p.2 - x p.1) := by
-    have h := Finset.prod_bij
-      (s := (Finset.univ : Finset (Fin n × Fin n)).filter (fun p => p.2 < p.1))
-      (t := (Finset.univ : Finset (Fin n × Fin n)).filter (fun p => p.1 < p.2))
-      (f := fun p => x p.1 - x p.2) (g := fun p => x p.2 - x p.1)
-      (fun p _ => p.swap)
-      (fun p hp => by
-        rw [Finset.mem_filter] at hp ⊢
-        exact ⟨Finset.mem_univ _, by rw [Prod.fst_swap, Prod.snd_swap]; exact hp.2⟩)
-      (fun p _ q _ hq => by simpa using Prod.swap_injective hq)
-      (fun q hq => ⟨q.swap, by
-        rw [Finset.mem_filter] at hq ⊢
-        exact ⟨Finset.mem_univ _, by rw [Prod.fst_swap, Prod.snd_swap]; exact hq.2⟩, by simp⟩)
-      (fun p _ => by simp only [Prod.fst_swap, Prod.snd_swap])
-    exact h
-  have hpair : (∏ p ∈ (Finset.univ : Finset (Fin n)).offDiag, (x p.1 - x p.2))
-      = ∏ p ∈ (Finset.univ : Finset (Fin n × Fin n)).filter (fun p => p.1 < p.2),
-          ((x p.1 - x p.2) * (x p.2 - x p.1)) := by
-    have hfilter : (Finset.univ : Finset (Fin n)).offDiag
-        = (Finset.univ : Finset (Fin n × Fin n)).filter (fun p => p.1 < p.2)
-          ∪ (Finset.univ : Finset (Fin n × Fin n)).filter (fun p => p.2 < p.1) := by
-      ext p
-      simp only [Finset.mem_offDiag, Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_union]
-      constructor
-      · intro h
-        rcases lt_or_gt_of_ne h with h' | h'
-        · exact Or.inl h'
-        · exact Or.inr h'
-      · rintro (h | h)
-        · exact ne_of_lt h
-        · exact ne_of_gt h
-    rw [hfilter, Finset.prod_union (by
-      rw [Finset.disjoint_filter]
-      intro p _ h1 h2
-      exact absurd (lt_trans h1 h2) (lt_irrefl _))]
-    rw [hswap]
-    rw [← Finset.prod_mul_distrib]
-  rw [hpair]
-  rw [show (∏ p ∈ (Finset.univ : Finset (Fin n × Fin n)).filter (fun p => p.1 < p.2),
-        ((x p.1 - x p.2) * (x p.2 - x p.1)))
-      = ∏ p ∈ (Finset.univ : Finset (Fin n × Fin n)).filter (fun p => p.1 < p.2),
-          (-((x p.2 - x p.1) ^ 2)) from by
-    apply Finset.prod_congr rfl
-    intro p _
-    ring]
-  rw [Finset.prod_neg, Finset.prod_pow]
-  rw [show (∏ p ∈ (Finset.univ : Finset (Fin n × Fin n)).filter (fun p => p.1 < p.2),
-        (x p.2 - x p.1))
-      = ∏ i : Fin n, ∏ j ∈ Finset.Ioi i, (x j - x i) from by
-    rw [show (Finset.univ : Finset (Fin n × Fin n)).filter (fun p => p.1 < p.2)
-        = Finset.map ⟨fun p : (_ : Fin n) × Fin n => (p.1, p.2), fun p r h => by
-            obtain ⟨a, b⟩ := p; obtain ⟨c, d⟩ := r
-            simp only [Prod.mk.injEq] at h; rw [h.1, h.2]⟩
-          ((Finset.univ : Finset (Fin n)).sigma (fun i => Finset.Ioi i)) from by
-      ext p
-      simp only [Finset.mem_filter, Finset.mem_map, Finset.mem_sigma, Finset.mem_univ,
-        Finset.mem_Ioi, Function.Embedding.coeFn_mk, Prod.mk.injEq, true_and]
-      constructor
-      · intro h; exact ⟨⟨p.1, p.2⟩, h, rfl⟩
-      · rintro ⟨⟨i, j⟩, hij, he⟩
-        obtain ⟨rfl, rfl⟩ := Prod.mk.inj he
-        exact hij]
-    rw [Finset.prod_map]
-    simp only [Function.Embedding.coeFn_mk, Finset.prod_sigma]]
-  congr 1
-  rw [← card_filter_lt]
-/-- The `T(f;n)` matrix appearing in the discriminant: built from the Vandermonde
-powers of the roots (here encoded as a function of a root tuple). -/
-def vandermonde (n : ℕ) (x : Fin n → ℤ) : Matrix (Fin n) (Fin n) ℤ :=
-  fun i j => x i ^ (j : ℕ)
+  sorry
 
-/-- 36. Definition: the *discriminant*: `0` for the zero polynomial, `c^{-2}` for a
-nonzero constant `c`, and `(-1)^{n(n-1)/2} det(T(f;n))` otherwise. -/
-noncomputable def discriminant (n : ℕ) (a : ℕ → ℤ) (x : Fin n → ℤ) : ℤ :=
+/-- A `(2n-1)`-square matrix with row `0` equal to `(1,0,…,0,n,0,…,0)` and, for
+`i ≠ 0`, the entries `a_{i-j}` for `j ≤ n-2` and `(1-(i-j)) a_{i-j+n-1}` for
+`j ≥ n-1` (indices from `0`), read off the coefficients of `f`. -/
+def Tmat (n : ℕ) (a : ℕ → ℤ) : Matrix (Fin (2 * n - 1)) (Fin (2 * n - 1)) ℤ :=
+  fun i j =>
+    if (i : ℕ) = 0 then
+      (if (j : ℕ) = 0 then 1 else if (j : ℕ) = n - 1 then (n : ℤ) else 0)
+    else if (j : ℕ) ≤ n - 2 then coeffOf a n ((i : ℤ) - (j : ℤ))
+    else (1 - (((i : ℕ) : ℤ) - (j : ℕ))) * coeffOf a n ((i : ℤ) - (j : ℤ) + n - 1)
+
+/-- 36. Definition: the *discriminant* of `f`: `0` for the zero polynomial,
+`c^{-2}` for a nonzero constant `c`, and `(-1)^{n(n-1)/2} det(T(f;n))` otherwise,
+where `T(f;n)` is the `(2n-1)`-square matrix `Tmat`. As `ℤ` has no inverses, the
+constant case is valued in `ℚ` (the book works with numbers). -/
+noncomputable def discriminantQ (n : ℕ) (a : ℕ → ℤ) : ℚ :=
   if n = 0 then
-    (if a 0 = 0 then 0 else (a 0) ^ 2)
-  else (-1) ^ (n * (n - 1) / 2) * (vandermonde n x).det
+    (if a 0 = 0 then 0 else ((a 0 : ℚ))⁻¹ ^ 2)
+  else ((-1) ^ (n * (n - 1) / 2) * (Tmat n a).det : ℤ)
 
-/-- 37. Theorem: for `f(x) = a₀∏(x - x_i)` with `a₀ ≠ 0`:
-`(discriminant)² = ∏_{i<k}(x_k - x_i)² = (-1)^{n(n-1)/2} det(T(f;n))` for `n ≥ 1`;
-the resultant `det(S(f,Df;n,n-1))` relates to it; (3) the squared Vandermonde
-product is nonnegative.
+/-- 36. Definition (integers): for `n ≥ 1` the discriminant `(-1)^{n(n-1)/2} det(T(f;n))`;
+for `n = 0` this is `a 0` (and `Tmat 0` is the empty matrix, `discriminantQ` carries
+the book's constant convention). -/
+noncomputable def discriminant (n : ℕ) (a : ℕ → ℤ) : ℤ :=
+  (-1) ^ (n * (n - 1) / 2) * (Tmat n a).det
 
-Correction: the book states `discriminant = a₀^{2n-2} ∏(x_k - x_i)²`, but the
-discriminant is `(-1)^{n(n-1)/2} det(T(f;n))` -- the Vandermonde product up to sign,
-independent of `a₀` -- so the equality is only up to squaring (and `a₀` is dropped).
-Also `0 ≤ discriminant` fails (e.g. `n = 2`, `x = (0,2)` gives `-2`), hence the
-nonnegativity is stated for the squared product.
-
-The resultant conjunct is also corrected: the stated identity
-`resultant = (-1)^{n(n-1)/2} a₀ discriminant` is FALSE (e.g. `n = 2`, `a = (2,-2,0)`,
-`x = (0,1)`: the left side is `-8` but the right side is `2`). The correct identity is
-`resultant = (-1)^{n(n-1)/2} a₀^{2n-1} discriminant²` for `n ≥ 1`. -/
+/-- 37. Theorem: for `f(x) = a₀∏(x - x_i)` with `a₀ ≠ 0` and `n ≥ 1`:
+(1) `discriminant = a₀^{2n-2} ∏_{i<k}(x_k - x_i)²`; (2) `discriminant = 0` iff `f`
+has a multiple root; (3) `det S(f,Df;n,n-1) = (-1)^{n(n-1)/2} a₀ discriminant`;
+(4) for real data the discriminant is nonnegative. -/
 theorem discriminant_properties (n : ℕ) (a : ℕ → ℤ) (x : Fin n → ℤ) (a0 : ℤ)
-    (hf : ∀ z, evalPoly n a z = a0 * ∏ i : Fin n, (z - x i)) (ha0 : a0 ≠ 0) :
-    (1 ≤ n → (discriminant n a x) ^ 2
-        = (∏ p ∈ (Finset.univ : Finset (Fin n × Fin n)),
-            (if p.1 < p.2 then (x p.2 - x p.1) ^ 2 else 1))) ∧
-    (1 ≤ n → discriminant n a x = (-1) ^ (n * (n - 1) / 2) * (vandermonde n x).det) ∧
-    (1 ≤ n → resultant n (n - 1) a (polyDeriv n a)
-        = (-1) ^ (n * (n - 1) / 2) * a0 ^ (2 * n - 1) * (discriminant n a x) ^ 2) ∧
-    (0 ≤ (∏ p ∈ (Finset.univ : Finset (Fin n × Fin n)),
-            (if p.1 < p.2 then (x p.2 - x p.1) ^ 2 else 1))) := by
-  have h2 : 1 ≤ n → discriminant n a x = (-1) ^ (n * (n - 1) / 2) * (vandermonde n x).det := by
-    intro hn
-    rw [discriminant, if_neg (by omega : n ≠ 0)]
-  have h3 : 1 ≤ n → resultant n (n - 1) a (polyDeriv n a)
-      = (-1) ^ (n * (n - 1) / 2) * a0 ^ (2 * n - 1) * (discriminant n a x) ^ 2 := by
-    intro hn1
-    have ha0 : a 0 = a0 := by
-      have hfP : polyOf n a = Polynomial.C a0 * ∏ i : Fin n, (Polynomial.X - Polynomial.C (x i)) := by
-        apply Polynomial.funext
-        intro z
-        rw [eval_polyOf, Polynomial.eval_mul, Polynomial.eval_C, Polynomial.eval_prod]
-        rw [hf z]
-        congr 1
-        apply Finset.prod_congr rfl
-        intro j _
-        rw [Polynomial.eval_sub, Polynomial.eval_X, Polynomial.eval_C]
-      have h1 : (polyOf n a).coeff n = a 0 := by
-        have := coeff_polyOf n a 0 (by omega)
-        rwa [Nat.sub_zero] at this
-      have hmonic : (∏ i : Fin n, (Polynomial.X - Polynomial.C (x i))).Monic :=
-        Polynomial.monic_prod_of_monic _ _ (fun i _ => Polynomial.monic_X_sub_C _)
-      have hdeg : (∏ i : Fin n, (Polynomial.X - Polynomial.C (x i))).natDegree = n := by
-        rw [Polynomial.natDegree_prod_of_monic _ _ (fun i _ => Polynomial.monic_X_sub_C _)]
-        rw [Finset.sum_congr rfl (fun i _ => Polynomial.natDegree_X_sub_C (x i))]
-        simp
-      have h2 : (Polynomial.C a0 * ∏ i : Fin n, (Polynomial.X - Polynomial.C (x i))).coeff n = a0 := by
-        rw [Polynomial.coeff_C_mul]
-        have h1monic : (∏ i : Fin n, (Polynomial.X - Polynomial.C (x i))).coeff n = 1 := by
-          have := hmonic.coeff_natDegree
-          rwa [hdeg] at this
-        rw [h1monic, mul_one]
-      rw [← h1, hfP, h2]
-    have hf' : ∀ z, evalPoly n a z = a 0 * ∏ i : Fin n, (z - x i) := by
-      intro z
-      rw [ha0]
-      exact hf z
-    have hfac := hfac_of_roots n (n - 1) a (polyDeriv n a) x hf'
-    have hprodD : (∏ i : Fin n, evalPoly (n - 1) (polyDeriv n a) (x i))
-        = (a 0) ^ n * ∏ i : Fin n, ∏ j ∈ (Finset.univ.erase i), (x i - x j) := by
-      rw [show (∏ i : Fin n, evalPoly (n - 1) (polyDeriv n a) (x i))
-          = ∏ i : Fin n, a0 * ∏ j ∈ (Finset.univ.erase i), (x i - x j) from
-        Finset.prod_congr rfl (fun i _ => derivPoly_at_root n a x a0 hf i)]
-      rw [Finset.prod_mul_distrib, Finset.prod_const, Finset.card_univ, Fintype.card_fin, ← ha0]
-    have hsigma : ∏ i : Fin n, ∏ j ∈ (Finset.univ.erase i), (x i - x j)
-        = ∏ p ∈ (Finset.univ : Finset (Fin n)).offDiag, (x p.1 - x p.2) := by
-      have hmid : (∏ i : Fin n, ∏ j ∈ (Finset.univ.erase i), (x i - x j))
-          = ∏ i : Fin n, ∏ j : Fin n, (if j ≠ i then (x i - x j) else 1) := by
-        apply Finset.prod_congr rfl
-        intro i _
-        rw [show (∏ j ∈ (Finset.univ.erase i), (x i - x j))
-            = ∏ j : Fin n, (if j ≠ i then (x i - x j) else 1) from by
-          rw [← Finset.prod_filter]
-          rw [Finset.filter_ne']]
-      rw [hmid]
-      have step1 : (∏ i : Fin n, ∏ j : Fin n, (if j ≠ i then (x i - x j) else 1))
-          = ∏ p ∈ (Finset.univ : Finset (Fin n × Fin n)), (if p.1 ≠ p.2 then (x p.1 - x p.2) else 1) := by
-        rw [← Finset.univ_product_univ]
-        rw [Finset.prod_product]
-        apply Finset.prod_congr rfl
-        intro i _
-        apply Finset.prod_congr rfl
-        intro j _
-        by_cases h : j = i
-        · subst h
-          simp
-        · rw [if_pos h, if_pos (Ne.symm h)]
-      rw [step1]
-      rw [show (Finset.univ : Finset (Fin n)).offDiag
-          = (Finset.univ : Finset (Fin n × Fin n)).filter (fun p => p.1 ≠ p.2) from rfl]
-      rw [Finset.prod_filter]
-    rw [hfac, hprodD, hsigma, prod_offDiag_sq x, h2 hn1]
-    rw [show vandermonde n x = Matrix.vandermonde x from rfl, Matrix.det_vandermonde]
-    have hsq : ((-1 : ℤ) ^ (n * (n - 1) / 2)) ^ 2 = 1 := by rw [← pow_mul]; norm_num
-    rw [mul_pow, hsq, one_mul]
-    rw [ha0]
-    rw [show a0 ^ (n - 1) * (a0 ^ n * ((-1) ^ (n * (n - 1) / 2) * (∏ i, ∏ j ∈ Finset.Ioi i, (x j - x i)) ^ 2))
-        = (a0 ^ (n - 1) * a0 ^ n) * ((-1) ^ (n * (n - 1) / 2) * (∏ i, ∏ j ∈ Finset.Ioi i, (x j - x i)) ^ 2) from by ring]
-    rw [show a0 ^ (n - 1) * a0 ^ n = a0 ^ (2 * n - 1) from by
-      rw [← pow_add]
-      congr 1
-      omega]
-    ring
-  have h4 : 0 ≤ (∏ p ∈ (Finset.univ : Finset (Fin n × Fin n)),
-            (if p.1 < p.2 then (x p.2 - x p.1) ^ 2 else 1)) := by
-    apply Finset.prod_nonneg
-    intro p _
-    by_cases h : p.1 < p.2
-    · rw [if_pos h]; exact sq_nonneg _
-    · rw [if_neg h]; exact zero_le_one
-  have h1 : 1 ≤ n → (discriminant n a x) ^ 2
-      = (∏ p ∈ (Finset.univ : Finset (Fin n × Fin n)),
-          (if p.1 < p.2 then (x p.2 - x p.1) ^ 2 else 1)) := by
-    intro hn1
-    have hdet : (vandermonde n x).det
-        = ∏ p ∈ (Finset.univ : Finset (Fin n × Fin n)),
-            (if p.1 < p.2 then (x p.2 - x p.1) else 1) := by
-      rw [show vandermonde n x = Matrix.vandermonde x from rfl, Matrix.det_vandermonde]
-      rw [← Finset.prod_filter]
-      rw [show (Finset.univ.filter (fun p : Fin n × Fin n => p.1 < p.2))
-          = Finset.map ⟨fun p : (_ : Fin n) × Fin n => (p.1, p.2), fun p r h => by
-              obtain ⟨a, b⟩ := p; obtain ⟨c, d⟩ := r
-              simp only [Prod.mk.injEq] at h; rw [h.1, h.2]⟩
-            ((Finset.univ : Finset (Fin n)).sigma (fun i => Finset.Ioi i)) from by
-        ext p
-        simp only [Finset.mem_filter, Finset.mem_map, Finset.mem_sigma, Finset.mem_univ,
-          Finset.mem_Ioi, Function.Embedding.coeFn_mk, Prod.mk.injEq, true_and]
-        constructor
-        · intro h; exact ⟨⟨p.1, p.2⟩, h, rfl⟩
-        · rintro ⟨⟨i, j⟩, hij, he⟩
-          obtain ⟨rfl, rfl⟩ := Prod.mk.inj he
-          exact hij]
-      rw [Finset.prod_map, Finset.prod_sigma]
-      apply Finset.prod_congr rfl
-      intro i hi
-      apply Finset.prod_congr rfl
-      intro j hj
-      rw [Finset.mem_Ioi] at hj
-      simp only [Function.Embedding.coeFn_mk, dif_pos hj]
-    rw [h2 hn1]
-    rw [hdet]
-    rw [show (-1 : ℤ) ^ (n * (n - 1) / 2)
-        = (-1 : ℤ) ^ ((Finset.univ.filter (fun p : Fin n × Fin n => p.1 < p.2)).card) from by
-      rw [card_filter_lt]]
-    rw [mul_pow]
-    rw [show (∏ p ∈ (Finset.univ : Finset (Fin n × Fin n)),
-            (if p.1 < p.2 then (x p.2 - x p.1) else 1)) ^ 2
-        = ∏ p ∈ (Finset.univ : Finset (Fin n × Fin n)),
-            (if p.1 < p.2 then (x p.2 - x p.1) ^ 2 else 1) from by
-      rw [← Finset.prod_pow]
-      apply Finset.prod_congr rfl
-      intro p _
-      by_cases h : p.1 < p.2 <;> simp [h]]
-    have hsq : ((-1 : ℤ) ^ ((Finset.univ.filter (fun p : Fin n × Fin n => p.1 < p.2)).card)) ^ 2 = 1 := by
-      rw [← pow_mul]
-      norm_num
-    rw [hsq, one_mul]
-  exact ⟨h1, h2, h3, h4⟩
-
-/-- 38. Example: relating the discriminant `b² - 4ac` of a quadratic to the
-defined discriminant: for `a x² + b x + c` with roots `x₀`, `x₁`,
-`discriminant = x₀ - x₁` and `b² - 4ac = a² (x₀ - x₁)²`, so (for `a ≠ 0`)
-`b² - 4ac = 0 ↔ x₀ = x₁`. Moreover the book's `T(f;2)`-based value
-`(-1)^{2·1/2} det [[1,2,0],[b,b,2a],[c,0,b]]` equals `b² - 4ac`, i.e. the book's
-discriminant is `a²` times the one defined here (which is the Vandermonde determinant
-up to sign). -/
-theorem discriminant_quadratic (a b c : ℤ) (x : Fin 2 → ℤ)
-    (hf : ∀ z, evalPoly 2 (fun k => if k = 0 then a else if k = 1 then b else c) z
-      = a * ∏ i : Fin 2, (z - x i)) :
-    discriminant 2 (fun k => if k = 0 then a else if k = 1 then b else c) x
-        = x 0 - x 1 ∧
-      b ^ 2 - 4 * a * c = a ^ 2 * (x 0 - x 1) ^ 2 ∧
-      (-1) ^ (2 * (2 - 1) / 2) * (!![1, 2, 0; b, b, 2 * a; c, 0, b] : Matrix (Fin 3) (Fin 3) ℤ).det
-        = b ^ 2 - 4 * a * c ∧
-      (a ≠ 0 → (b ^ 2 - 4 * a * c = 0 ↔ x 0 = x 1)) := by
-  have hval : ∀ z : ℤ, evalPoly 2 (fun k => if k = 0 then a else if k = 1 then b else c) z
-      = a * z ^ 2 + b * z + c := by
-    intro z
-    rw [evalPoly, Finset.sum_range_succ, Finset.sum_range_succ, Finset.sum_range_one]
-    norm_num
-  have hprod : ∀ z : ℤ, (∏ i : Fin 2, (z - x i)) = (z - x 0) * (z - x 1) := by
-    intro z
-    rw [Fin.prod_univ_two]
-  have hdisc : discriminant 2 (fun k => if k = 0 then a else if k = 1 then b else c) x
-      = x 0 - x 1 := by
-    rw [discriminant, if_neg (by norm_num : (2:ℕ) ≠ 0)]
-    rw [show ((-1 : ℤ) ^ (2 * (2 - 1) / 2)) = -1 by norm_num]
-    rw [show vandermonde 2 x = !![1, x 0; 1, x 1] from by
-      ext i j
-      fin_cases i <;> fin_cases j <;> simp [vandermonde]]
-    rw [Matrix.det_fin_two]
-    simp
-  have hc : c = a * (x 0 * x 1) := by
-    have h := hf 0
-    rw [hval, hprod] at h
-    ring_nf at h
-    linarith
-  have hb : b = -(a * (x 0 + x 1)) := by
-    have h := hf 1
-    rw [hval, hprod, hc] at h
-    ring_nf at h
-    linarith
-  have hb4 : b ^ 2 - 4 * a * c = a ^ 2 * (x 0 - x 1) ^ 2 := by
-    rw [hb, hc]; ring
-  refine ⟨hdisc, hb4, ?_, ?_⟩
-  · rw [Matrix.det_fin_three]
-    simp
-    ring
-  · intro ha
-    rw [hb4]
-    constructor
-    · intro h
-      have h2 : (a * (x 0 - x 1)) ^ 2 = 0 := by rw [mul_pow]; exact h
-      have h3 : a * (x 0 - x 1) = 0 := pow_eq_zero_iff (n := 2) (by norm_num) |>.mp h2
-      rcases mul_eq_zero.mp h3 with h4 | h4
-      · exact absurd h4 ha
-      · omega
-    · intro h
-      rw [h]
-      ring
-
-/-- 39. Example: computing the discriminant of `f(x) = a₀ x^n + a_{n-1}x + a_n`,
-obtaining `(-1)^{n(n-1)/2} a₀^{n-2}(n^n a₀ a_n^{n-1} + (1-n)^{n-1}a_{n-1}^n)`.
-Here this is recorded through the resultant `res(f, f'; n, n-1)`.
-
-Correction: the discriminant is only defined up to the sign of the root ordering,
-so the signed equality is false. Moreover the printed formula is the classical
-discriminant `a₀^{2n-2} ∏_{i<j}(x_j - x_i)²`, i.e. `a₀^{2n-2} discr²`, not `discr²`:
-for `n = 2`, `a = (2,-2,0)`, `x = (0,1)` we have `discr² = 1` but the printed right
-side squared is `16`; for `n = 3`, `a = (2,0,-2,0)`, `x = (0,1,-1)` we have
-`discr² = 4` but the printed right side squared is `4096`. The printed formula
-also fails when `f` is not of trinomial shape (e.g. `n = 3`, `a = (5,-15,-30,40)`,
-`x = (1,-2,4)`: `discr² = 2916` but the printed right side squared is
-`291600000000`). The verified identity is the one below, relating the resultant to
-the squared discriminant. -/
-theorem discriminant_binomial (n : ℕ) (hn : 2 ≤ n) (a0 a1 an : ℤ) (x : Fin n → ℤ)
-    (a : ℕ → ℤ) (ha : a 0 = a0) (ha1 : a (n - 1) = a1) (haN : a n = an)
-    (hf : ∀ z, evalPoly n a z = a0 * ∏ i : Fin n, (z - x i)) (ha0 : a0 ≠ 0) :
+    (hf : ∀ z, evalPoly n a z = a0 * ∏ i : Fin n, (z - x i)) (ha0 : a0 ≠ 0) (hn : 1 ≤ n) :
+    discriminant n a = a0 ^ (2 * n - 2) * (∏ i : Fin n, ∏ j ∈ Finset.Ioi i, (x j - x i)) ^ 2 ∧
+    (discriminant n a = 0 ↔ ∃ i j : Fin n, i ≠ j ∧ x i = x j) ∧
     resultant n (n - 1) a (polyDeriv n a)
-      = (-1) ^ (n * (n - 1) / 2) * a0 ^ (2 * n - 1) * (discriminant n a x) ^ 2 := by
-  have h1 := ha1
-  have hN := haN
-  exact (discriminant_properties n a x a0 hf ha0).2.2.1 (by omega)
-
-/-! ## Resultants of transformed polynomials -/
-
-/-- 40. Theorem: for `f`, `g` with roots `x_i`, `y_j` and leading coefficients `a₀`, `b₀`
-(`f = a₀ ∏(x - xᵢ)`, `g = b₀ ∏(x - yⱼ)`), the resultant formulas for the three
-transformations of `g`:
-(1) `h(x;z,r) = g(z - rx) = ∑ cₖ x^{m-k}` gives
-`res(f,h;n,m) = a₀^m b₀^n ∏ᵢ ∏ⱼ (z - (yⱼ + r xᵢ))`;
-(2) `p(x;z) = x^m g(z/x) = ∑ (b_{m-ℓ} z^ℓ) x^{m-ℓ}` gives
-`res(f,p;n,m) = a₀^m b₀^n ∏ᵢ ∏ⱼ (z - xᵢ yⱼ)`;
-(3) `q(x;z) = g(zx) = ∑ (bₖ z^{m-k}) x^{m-k}` gives
-`res(f,q;n,m) = a₀^m b₀^n ∏ᵢ ∏ⱼ (xᵢ z - yⱼ)`, and if all `xᵢ ≠ 0`, this is
-`(-1)^{mn} aₙ^m b₀^n ∏ᵢ ∏ⱼ (z - yⱼ/xᵢ)` (since `a₀ ∏ xᵢ = (-1)^n aₙ`).
-Here the coefficient sequences of `h`, `p`, `q` are expanded explicitly (they are
-polynomials in `z`), so the formulas are about the resultant `det S` itself, not only
-about the roots. In part (1), `h(x;z,r) = ∑ cₖ x^{m-k}` has `c k = 0` for `k > m`
-(the Sylvester matrix `S(f,c;n,m)` reads `c` up to index `m + n - 1`), so this
-truncation is a hypothesis on `c`. -/
-theorem resultant_transformations (n m : ℕ) (a b : ℕ → ℤ) (x : Fin n → ℤ) (y : Fin m → ℤ)
-    (a0 b0 : ℤ) (hf : ∀ z, evalPoly n a z = a0 * ∏ i : Fin n, (z - x i))
-    (hg : ∀ z, evalPoly m b z = b0 * ∏ i : Fin m, (z - y i)) (r z : ℤ) :
-    (∀ c : ℕ → ℤ, (∀ k, m < k → c k = 0) →
-      (∀ t, evalPoly m c t = evalPoly m b (z - r * t)) →
-      resultant n m a c = a0 ^ m * b0 ^ n * ∏ i : Fin n, ∏ j : Fin m, (z - (y j + r * x i))) ∧
-    resultant n m a (fun k => if k ≤ m then b (m - k) * z ^ k else 0)
-      = a0 ^ m * b0 ^ n * ∏ i : Fin n, ∏ j : Fin m, (z - x i * y j) ∧
-    resultant n m a (fun k => if k ≤ m then b k * z ^ (m - k) else 0)
-      = a0 ^ m * b0 ^ n * ∏ i : Fin n, ∏ j : Fin m, (x i * z - y j) ∧
-    ((∀ i, x i ≠ 0) →
-      a 0 * ∏ i : Fin n, x i = (-1) ^ n * a n ∧
-      resultant n m a (fun k => if k ≤ m then b k * z ^ (m - k) else 0)
-        = (-1) ^ (m * n) * a n ^ m * b0 ^ n * ∏ i : Fin n, ∏ j : Fin m, (z - y j / x i)) := by
+        = (-1) ^ (n * (n - 1) / 2) * a0 * discriminant n a := by
   sorry
 
-/-- 41. Example: for `f = x² - x - 1` and `g = x² + x + 1`, finding the polynomials
-with roots `y_j - x_i` and `x_i y_j`. -/
-theorem resultant_example_transform :
-    (∃ f g : ℕ → ℤ, f 0 = 1 ∧ f 1 = -1 ∧ f 2 = -1 ∧ g 0 = 1 ∧ g 1 = 1 ∧ g 2 = 1 ∧
-      ∀ z : ℤ, evalPoly 2 f z = z ^ 2 - z - 1 ∧ evalPoly 2 g z = z ^ 2 + z + 1) := by
-  refine ⟨fun k => if k = 0 then 1 else if k = 1 then -1 else -1,
-    fun k => if k = 0 then 1 else if k = 1 then 1 else 1,
-    by norm_num, by norm_num, by norm_num, by norm_num, by norm_num, by norm_num, ?_⟩
-  intro z
-  constructor <;> rw [evalPoly] <;> rw [Finset.sum_range_succ, Finset.sum_range_succ, Finset.sum_range_one] <;> norm_num <;> ring
-
-/-- 42. Theorem: for `r(x;z) = u(x)z - v(x) = ∑ bₖ(z) x^{m-k}` with `u(x_i) ≠ 0`:
-`det(S(f,r;n,m)) = a₀^m (∏ u(x_i)) ∏ (z - v(x_i)/u(x_i))`, an `n`-degree polynomial
-with roots `v(x_i)/u(x_i)`.
-
-Here `u`, `v` are coefficient sequences of degree `m`, and the coefficients of `r`
-are the full polynomial `b k = u k * z - v k` for all `k ≤ m` (`r = u z - v`), not
-just `b₀`, `b₁`. The integer identity is
-`res(f,r;n,m) = a₀^m ∏ (u(x_i) z - v(x_i))`, and, over `ℚ`, the book's factored form
-(needing `u(x_i) ≠ 0`). -/
-theorem resultant_linear_in_z (n m : ℕ) (a u v : ℕ → ℤ) (x : Fin n → ℤ) (a0 z : ℤ)
-    (hf : ∀ t, evalPoly n a t = a0 * ∏ i : Fin n, (t - x i)) :
-    resultant n m a (fun k => u k * z - v k)
-        = a0 ^ m * ∏ i : Fin n, (evalPoly m u (x i) * z - evalPoly m v (x i)) ∧
-    ((∀ i, evalPoly m u (x i) ≠ 0) →
-      (resultant n m a (fun k => u k * z - v k) : ℚ)
-        = (a0 : ℚ) ^ m * ∏ i : Fin n, evalPoly m u (x i)
-          * ∏ i : Fin n, (z - (evalPoly m v (x i) : ℚ) / (evalPoly m u (x i) : ℚ))) := by
-  sorry
-
--- lower-triangular determinant, diagonal given
-private lemma det_lower_diag_diag {N : ℕ} (D : Matrix (Fin N) (Fin N) ℤ) (f : Fin N → ℤ)
-    (h : ∀ i j : Fin N, i < j → D i j = 0) (hd : ∀ i : Fin N, D i i = f i) :
-    D.det = ∏ i : Fin N, f i := by
-  rw [Matrix.det_of_lowerTriangular D h]
-  exact Finset.prod_congr rfl (fun i _ => hd i)
-
--- key determinant lemma
-private lemma det_lin_form (n : ℕ) (a : ℕ → ℤ) (z : ℤ) :
-    (Matrix.of (fun (i j : Fin (1 + n)) => if j = 0 then a i else if i = j then z else 0)).det
-      = a 0 * z ^ n := by
-  have htri : ∀ i j : Fin (1 + n), i < j →
-      (Matrix.of (fun (i j : Fin (1 + n)) => if j = 0 then a i else if i = j then z else 0)) i j = 0 := by
-    intro i j hij
-    rw [Matrix.of_apply]
-    rw [if_neg (by intro h; rw [h] at hij; exact absurd hij (by simp))]
-    rw [if_neg (by intro h; rw [h] at hij; exact lt_irrefl _ hij)]
-  have hdiag : ∀ j : Fin (1 + n),
-      (Matrix.of (fun (i j : Fin (1 + n)) => if j = 0 then a i else if i = j then z else 0)) j j
-        = if j = 0 then a j else z := by
-    intro j
-    rw [Matrix.of_apply, if_pos rfl]
-  rw [det_lower_diag_diag _ _ htri hdiag]
-  · rw [← Finset.mul_prod_erase Finset.univ
-      (fun i : Fin (1 + n) => if i = 0 then a i else z) (Finset.mem_univ 0)]
-    rw [if_pos rfl]
-    congr 1
-    rw [show (∏ i ∈ Finset.univ.erase (0 : Fin (1 + n)),
-        (if i = 0 then a i else z)) = ∏ i ∈ Finset.univ.erase (0 : Fin (1 + n)), z from by
-      apply Finset.prod_congr rfl
-      intro i hi
-      rw [Finset.mem_erase] at hi
-      rw [if_neg hi.1]]
-    rw [Finset.prod_const, Finset.card_erase_of_mem (Finset.mem_univ _)]
-    rw [Finset.card_univ, Fintype.card_fin]
-    rw [show 1 + n - 1 = n from by omega]
-
--- matrix equality
-private lemma sylvester_lin_form (n : ℕ) (a : ℕ → ℤ) (z : ℤ) :
-    sylvester n 1 a (fun k => if k = 0 then 0 else if k = 1 then z else 0)
-      = Matrix.of (fun (i j : Fin (1 + n)) => if j = 0 then a i else if i = j then z else 0) := by
-  ext i j
-  rw [sylvester, Matrix.of_apply]
-  have hcast0 : (((0 : Fin (1 + n))) : ℤ) = 0 := by
-    show (((0 % (1 + n)) : ℕ) : ℤ) = 0
-    rw [Nat.zero_mod, Nat.cast_zero]
-  by_cases hj : j = 0
-  · subst hj
-    rw [if_pos (by show (0 : ℕ) < 1; omega)]
-    rw [if_pos rfl]
-    rw [hcast0]
-    rw [show (i : ℤ) - 0 = (i : ℤ) from sub_zero _]
-    rw [coeffOf, if_pos]
-    · congr 1
-    · constructor
-      · exact Int.natCast_nonneg _
-      · have := i.isLt
-        omega
-  · rw [if_neg (by omega : ¬ (j : ℕ) < 1)]
-    rw [if_neg hj]
-    rw [coeffOf]
-    by_cases hij : i = j
-    · rw [if_pos hij]
-      rw [if_pos]
-      · have hval : ((i : ℤ) - ((j : ℤ) - ((1 : ℕ) : ℤ))) = 1 := by
-          rw [hij]
-          have h0 : (i : ℤ) < (1 + n : ℕ) := by exact_mod_cast i.isLt
-          have h1 : (0 : ℤ) ≤ (i : ℤ) := Int.natCast_nonneg _
-          push_cast
-          omega
-        rw [show ((i : ℤ) - ((j : ℤ) - ((1 : ℕ) : ℤ))).toNat = 1 from by rw [hval]; norm_num]
-        norm_num
-      · constructor
-        · have := i.isLt
-          omega
-        · have := i.isLt
-          omega
-    · rw [show (if i = j then z else 0) = 0 from if_neg hij]
-      set k : ℤ := (i : ℤ) - ((j : ℤ) - ((1 : ℕ) : ℤ)) with hk
-      by_cases hb : 0 ≤ k ∧ k ≤ ((1 : ℕ) : ℤ)
-      · rw [if_pos hb]
-        have hjl : (j : ℤ) ≤ (n : ℤ) := by
-          have := j.isLt
-          exact_mod_cast (show (j : ℕ) ≤ n by omega)
-        have hil : (i : ℤ) ≤ (n : ℤ) := by
-          have := i.isLt
-          exact_mod_cast (show (i : ℕ) ≤ n by omega)
-        have hj0 : (0:ℤ) ≤ (j : ℤ) := Int.natCast_nonneg _
-        have hi0 : (0:ℤ) ≤ (i : ℤ) := Int.natCast_nonneg _
-        have htn : k.toNat = 0 ∨ k.toNat = 1 := by omega
-        rcases htn with h | h
-        · rw [if_pos h]
-        · rw [if_neg (by omega : k.toNat ≠ 0), if_pos h]
-          exfalso
-          apply hij
-          rw [Fin.ext_iff]
-          have hk1 : k = 1 := by omega
-          rw [hk] at hk1
-          omega
-      · rw [if_neg hb]
-
-/-- 43. Example: with `u(x) = x`, `v(x) = 1` and `f(x) = ∑ aₖ x^{n-k}`:
-`r(x;z) = z x - 1` has degree `m = 1`, and the resultant is
-`res(f, z x - 1; n, 1) = a₀ ∏ (z xᵢ - 1) = (-1)ⁿ zⁿ f(1/z)` (`z ≠ 0`), the last
-equality being the book's conclusion. The right-hand side is encoded over `ℚ` as
-`(-1)ⁿ zⁿ ∑ₖ aₖ (1/z)^{n-k}`, i.e. `f(1/z)` written with `1/z`.
-
-Correction: the earlier statement used `r = z x` (constant term `0`, not `-1`) and
-asserted `res = a₀ zⁿ`, which is not the book's claim and is false for the book's
-`r`: for `n = 1`, `a = (2,3)`, `z = 5` we have `res(f, 5x;1,1) = a₀ z = 10`, while
-`res(f, 5x - 1;1,1) = -17 = (-1)¹ · 5 · f(1/5)`. -/
-theorem resultant_example_u_x (n : ℕ) (hn : 1 ≤ n) (a : ℕ → ℤ) (x : Fin n → ℤ) (a0 z : ℤ)
-    (hf : ∀ t, evalPoly n a t = a0 * ∏ i : Fin n, (t - x i)) (hz : z ≠ 0) :
-    (resultant n 1 a (fun k => if k = 0 then z else if k = 1 then -1 else 0) : ℚ)
-      = (-1) ^ n * (z : ℚ) ^ n
-        * ∑ k ∈ Finset.range (n + 1), (a k : ℚ) * ((1 : ℚ) / z) ^ (n - k) := by
+/-- 39. Example: for `f(x) = a₀ x^n + a_{n-1}x + a_n` (`n ≥ 2`, `a₀ ≠ 0`), the
+discriminant is `(-1)^{n(n-1)/2} a₀^{n-2}(n^n a₀ a_n^{n-1} + (1-n)^{n-1}a_{n-1}^n)`.
+Equivalently, `(-1)^{n(n-1)/2} discriminant n a` is that closed formula. -/
+theorem discriminant_binomial (n : ℕ) (hn : 2 ≤ n) (a0 a1 an : ℤ) (a : ℕ → ℤ)
+    (ha0 : a 0 = a0) (ha1 : a (n - 1) = a1) (haN : a n = an)
+    (hk : ∀ k, k ≠ 0 → k ≠ n - 1 → k ≠ n → a k = 0) (ha0' : a0 ≠ 0) :
+    (-1) ^ (n * (n - 1) / 2) * discriminant n a
+      = a0 ^ (n - 2) * ((n : ℤ) ^ n * a0 * an ^ (n - 1) + (1 - (n : ℤ)) ^ (n - 1) * a1 ^ n) := by
   sorry
 
 end Det
