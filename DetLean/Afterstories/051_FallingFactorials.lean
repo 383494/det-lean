@@ -988,8 +988,17 @@ theorem binom_properties (x : ℚ) (m n : ℤ) :
     obtain ⟨M, rfl⟩ : ∃ M : ℕ, m = M := ⟨m.toNat, by rw [Int.toNat_of_nonneg hm]⟩
     exact hsymm M n
 
-/-- 16. Theorem: the binomial-type convolution for commuting matrices:
-`fa (x + y) m h = ∑ binom m i * fa x (m - i) h * fa y i h`. -/
+/-- Special case `x = 0` of item 15(4): for `n ≥ 1`,
+`binom m n = ∑_{0 ≤ i < m} binom i (n - 1)`. -/
+theorem binom_hockey_stick_x0 (m : ℕ) (n : ℤ) (hn : 1 ≤ n) :
+    binom (m : ℚ) n = ∑ i ∈ Finset.range m, binom (i : ℚ) (n - 1) := by
+  have h := (binom_properties 0 (m : ℤ) n).2.2.2.1 (by positivity)
+  have hz : binom (0 : ℚ) n = 0 :=
+    (binom_properties (0 : ℚ) (0 : ℤ) n).2.2.2.2.2.2.2.2.2.1 (by norm_num) (by omega)
+  rw [zero_add, hz, sub_zero] at h
+  simpa using h
+
+/- Auxiliary lemmas for the binomial convolution of commuting matrices. -/
 private lemma afa_zero {A : Type*} [Ring A] (x h : A) : fa x 0 h = 1 := by
   rw [fa, if_pos (by norm_num : (0:ℤ) ≤ 0), show (0:ℤ).toNat = 0 from rfl, Nat.rec_zero]
 
@@ -1000,6 +1009,8 @@ private lemma afa_succ {A : Type*} [Ring A] (x h : A) (k : ℕ) :
   rw [if_pos (by positivity : (0:ℤ) ≤ ((k+1:ℕ):ℤ)), if_pos (by positivity : (0:ℤ) ≤ (k:ℤ))]
   rw [show (((k+1:ℕ):ℤ)).toNat = k+1 by omega, show (k:ℤ).toNat = k by omega]
 
+/-- 16. Theorem: the binomial-type convolution for commuting matrices:
+`fa (x + y) m h = ∑ binom m i * fa x (m - i) h * fa y i h`. -/
 theorem fa_add_convolution {R : Type*} [CommRing R] (s : ℕ) (x y h : Matrix (Fin s) (Fin s) R)
     (hxh : x * h = h * x) (hyh : y * h = h * y) (hxy : x * y = y * x) (m : ℕ) :
     fa (x + y) (m : ℤ) h
@@ -1154,8 +1165,7 @@ theorem fa_add_convolution {R : Type*} [CommRing R] (s : ℕ) (x y h : Matrix (F
     rw [htarget, hV]
     abel
 
-/-- 17. Theorem (Zhū--Vandermonde identity): for numbers `x`, `y` and nonnegative `m`,
-`binom (x + y) m = ∑ binom x (m - i) * binom y i`. -/
+/- Auxiliary lemmas for the binomial (Zhū--Vandermonde) convolution. -/
 private lemma lfa_zero (x : ℚ) : fa x (0:ℤ) 1 = 1 := by
   rw [fa, if_pos (by norm_num : (0:ℤ) ≤ 0),
     show (0:ℤ).toNat = 0 from rfl, Nat.rec_zero]
@@ -1333,6 +1343,8 @@ private lemma lchoose_fact (m i : ℕ) (him : i ≤ m) :
   field_simp at hcast ⊢
   linarith [hcast]
 
+/-- 17. Theorem (Zhū--Vandermonde identity): for numbers `x`, `y` and nonnegative `m`,
+`binom (x + y) m = ∑ binom x (m - i) * binom y i`. -/
 theorem binom_add (x y : ℚ) (m : ℕ) :
     binom (x + y) (m : ℤ)
       = ∑ i ∈ Finset.range (m + 1), binom x ((m : ℤ) - i) * binom y i := by
@@ -1395,6 +1407,16 @@ theorem matPow_add_two {R : Type*} [CommRing R] (s : ℕ) (A B : Matrix (Fin s) 
   norm_num [Nat.choose, pow_two, pow_one, pow_zero]
   rw [Matrix.add_mul, Matrix.mul_add, Matrix.mul_add, two_smul]
   abel
+
+/-- Iff form of item 19: expanding `(A + B)^2` by the binomial formula (i.e. `(A + B)^2`
+equals the three-term expansion) holds if and only if `A * B = B * A`. -/
+theorem matPow_add_two_iff_commute {R : Type*} [CommRing R] (s : ℕ)
+    (A B : Matrix (Fin s) (Fin s) R) :
+    matPowFalling (A + B) 2 = ((Nat.choose 2 0 : R) • (matPowFalling A 2 * matPowFalling B 0)
+      + (Nat.choose 2 1 : R) • (matPowFalling A 1 * matPowFalling B 1)
+      + (Nat.choose 2 2 : R) • (matPowFalling A 0 * matPowFalling B 2)) ↔ A * B = B * A := by
+  rw [← sub_eq_zero, matPow_add_two, sub_eq_zero]
+  exact eq_comm
 
 /-- 20. Theorem: in each column of the triangle, entries are nondecreasing. -/
 theorem binom_mono_col (m n : ℕ) : binom (m : ℚ) (n : ℤ) ≤ binom (m + 1 : ℚ) (n : ℤ) := by
@@ -1466,8 +1488,10 @@ theorem binom_row_sum (m : ℕ) :
     rw [binom_nat_eq_choose]
 
 /-- 23. Theorem: the alternating-sum identity
-`∑_{i < k} (-1)^i binom x i = (-1)^(k-1) binom (x-1) (k-1)`, and hence the alternating
-row sums of the triangle. -/
+`∑_{i < k} (-1)^i binom x i = (-1)^(k-1) binom (x-1) (k-1)` (first clause), and hence
+the alternating row sums of the triangle. Its second clause specializes `x = k`; the
+general row-`m` formula `∑_{i < k} (-1)^i binom m i = (-1)^(k-1) binom (m-1) (k-1)` is
+`binom_alternating_row`. -/
 theorem binom_alternating_sum (x : ℚ) (k : ℕ) :
     ∑ i ∈ Finset.range k, ((-1 : ℚ) ^ i) * binom x i
       = ((-1 : ℚ) ^ (k - 1)) * binom (x - 1) ((k : ℤ) - 1) ∧
@@ -1528,6 +1552,15 @@ theorem binom_alternating_sum (x : ℚ) (k : ℕ) :
         Nat.choose_eq_zero_of_lt (by omega)]
       norm_num
     rw [hz, mul_zero]
+
+/-- General row-`m` form of the second clause of item 23 (replacing `x = k` by an
+arbitrary nonnegative row index `m`): `∑_{0 ≤ i < k} (-1)^i binom m i =
+(-1)^(k-1) binom (m-1) (k-1)`. -/
+theorem binom_alternating_row (m k : ℕ) :
+    ∑ i ∈ Finset.range k, ((-1 : ℚ) ^ i) * binom (m : ℚ) i
+      = (-1 : ℚ) ^ (k - 1) * binom ((m : ℚ) - 1) ((k : ℤ) - 1) :=
+  (binom_alternating_sum (m : ℚ) k).1
+
 /-- 24. Example: the convolution identity
 `∑_{i ≤ n} binom (x+i) i * binom (y+n-i) (n-i) = binom (x+y+n+1) n`. -/
 theorem binom_convolution_example (x y : ℚ) (n : ℕ) :
@@ -1981,12 +2014,13 @@ theorem binom_hockey_stick (n k : ℕ) :
         Nat.choose_succ_succ]
       ring
 
-/-- 33. Theorem: the diagonal sum `∑_{j < k} binom (m+j) j = binom (m+k) (k-1)`. -/
+/- Auxiliary lemmas for the diagonal sum. -/
 private lemma binom_zero (x : ℚ) : binom x 0 = 1 := by rw [binom, if_pos rfl]
 
 private lemma binom_neg_one (x : ℚ) : binom x (-1) = 0 := by
   rw [binom, if_neg (by norm_num : (-1:ℤ) ≠ 0), if_neg (by norm_num : ¬ (0:ℤ) < -1)]
 
+/-- 33. Theorem: the diagonal sum `∑_{j < k} binom (m+j) j = binom (m+k) (k-1)`. -/
 theorem binom_diagonal_sum (m k : ℕ) :
     ∑ j ∈ Finset.range k, binom ((m + j : ℕ) : ℚ) j = binom ((m + k : ℕ) : ℚ) ((k : ℤ) - 1) := by
   induction k with
@@ -2171,8 +2205,8 @@ theorem binom_mul_binom (x : ℚ) (k n : ℤ) :
         rw [hfs]
         rw [show (((kt - nt : ℕ)) : ℤ) = (kt : ℤ) - (nt : ℤ) by omega]
         ring
-/-- 36. Theorem: the weighted descending diagonal sum
-`∑_{1 ≤ i ≤ m} m/i * binom i (m-i) = ((1+√5)/2)^m + ((1-√5)/2)^m`. -/
+
+/- Auxiliary Fibonacci and weighted diagonal sum lemmas. -/
 private lemma binom_diag_fib_range (N : ℕ) :
     (∑ i ∈ Finset.range (N + 1), binom (i : ℚ) ((N : ℤ) - i)) = (Nat.fib (N+1) : ℚ) := by
   have hterm : ∀ i ∈ Finset.range (N + 1), binom (i : ℚ) ((N : ℤ) - i) = (i.choose (N - i) : ℚ) := by
@@ -2243,6 +2277,8 @@ private lemma weighted_term_eq (m k : ℕ) (hk : 1 ≤ k) (hkm : k ≤ m) :
   ring
 
 
+/-- 36. Theorem: the weighted descending diagonal sum
+`∑_{1 ≤ i ≤ m} m/i * binom i (m-i) = ((1+√5)/2)^m + ((1-√5)/2)^m`. -/
 theorem fib_weighted_diagonal (m : ℕ) (hm : 0 < m) :
     ((∑ i ∈ Finset.Icc 1 m, (m : ℚ) / (i : ℚ) * binom (i : ℚ) ((m : ℤ) - i) : ℚ) : ℝ)
       = ((1 + Real.sqrt 5) / 2 : ℝ) ^ m + ((1 - Real.sqrt 5) / 2 : ℝ) ^ m := by
@@ -2306,9 +2342,7 @@ theorem fib_weighted_diagonal (m : ℕ) (hm : 0 < m) :
   rw [show ((∑ i ∈ Finset.Icc 1 m, (m : ℚ) / (i : ℚ) * binom (i : ℚ) ((m : ℤ) - i) : ℚ) : ℝ)
       = ((2 * (Nat.fib (m+1) : ℚ) - (Nat.fib m : ℚ) : ℚ) : ℝ) from by rw [hsum]]
   exact hreal
-/-- 37. Theorem: the convolution
-`∑_{k ≤ m} binom m k * fa x (m-k) h * binom k n * fa y (k-n) h
-  = binom m n * fa (x+y) (m-n) h`. -/
+/- Auxiliary lemmas for the falling-factorial convolution. -/
 private lemma fa_conv_gen (x y h : ℚ) (m : ℕ) :
     fa (x + y) (m : ℤ) h
       = ∑ i ∈ Finset.range (m + 1),
@@ -2482,6 +2516,9 @@ private lemma fa_convolution_aux (x y h : ℚ) (m n : ℕ) :
     rw [show fa (x + y) ((m : ℤ) - (n : ℤ)) h = 0 from by
       rw [fa, if_neg (by omega)]] 
 
+/-- 37. Theorem: the convolution
+`∑_{k ≤ m} binom m k * fa x (m-k) h * binom k n * fa y (k-n) h
+  = binom m n * fa (x+y) (m-n) h`. -/
 theorem fa_convolution (x y h : ℚ) (m n : ℕ) :
     ∑ k ∈ Finset.range (m + 1),
         binom (m : ℚ) k * fa x ((m : ℤ) - k) h * binom (k : ℚ) n * fa y ((k : ℤ) - n) h
@@ -2598,8 +2635,7 @@ theorem TmatFalling_properties (h x y : ℚ) (s : ℕ) (hs : 0 < s) :
         ring
   exact ⟨htri, hdet, hmul, hone⟩
 
-/-- 39. Theorem: for `P`, `Q` and `D` as above, `P Q = Q P = 1`, `det P = det Q = 1`,
-`D D = 1` and `Q = D P D`. -/
+/- Auxiliary alternating binomial sum lemmas for `P Q = Q P = 1`. -/
 private lemma alt_choose_sum (i j : ℕ) :
     (∑ k ∈ Finset.range (i + 1),
         ((-1 : ℚ) ^ ((k : ℤ) - (j : ℤ))) * binom (i : ℚ) (k : ℤ) * binom (k : ℚ) (j : ℤ))
@@ -2791,6 +2827,8 @@ private theorem pmat_qmat_dmat_aux (s : ℕ) (hs : 0 < s) :
     ring
   exact ⟨hPQ, Matrix.mul_eq_one_comm.mp hPQ, hdP, hdQ, hDD, hQD⟩
 
+/-- 39. Theorem: for `P`, `Q` and `D` as above, `P Q = Q P = 1`, `det P = det Q = 1`,
+`D D = 1` and `Q = D P D`. -/
 theorem Pmat_Qmat_Dmat (s : ℕ) (hs : 0 < s) :
     PmatFalling s * QmatFalling s = 1 ∧ QmatFalling s * PmatFalling s = 1 ∧
     (PmatFalling s).det = 1 ∧ (QmatFalling s).det = 1 ∧
@@ -3243,6 +3281,40 @@ lemma choosePoly_eval_any (x0 : ℚ) (k : ℕ) (x : ℚ) :
     rw [h1, show (((k:ℕ):ℤ) : ℚ) = (k:ℚ) by push_cast; ring, lfa_self]
     rw [div_eq_mul_inv]
 
+/-- Second part of item 43 with uniqueness tested at the `n + 1` nodes `t₀ + i`
+(`i = 0, …, n`) instead of at all rational `x`: if `b` and `c` have equal Newton sums
+at these nodes, then their coefficients `b i` and `c i` agree for `i ≤ n`. -/
+theorem newton_expansion_unique_at_nodes (x0 t0 : ℚ) (n : ℕ) (b c : ℕ → ℚ)
+    (h : ∀ i, i ≤ n →
+      (∑ j ∈ Finset.range (n + 1), C (b j) * choosePoly x0 j).eval (t0 + (i : ℚ))
+        = (∑ j ∈ Finset.range (n + 1), C (c j) * choosePoly x0 j).eval (t0 + (i : ℚ))) :
+    ∀ i ≤ n, b i = c i := by
+  classical
+  have huv : Pst (n + 1) (t0 - x0) *ᵥ (fun i : Fin (n + 1) => b (i : ℕ) - c (i : ℕ)) = 0 := by
+    ext r
+    have hr := h (r : ℕ) (by omega)
+    simp only [eval_finset_sum, eval_mul, eval_C, choosePoly_eval_any] at hr
+    have hsum : (Pst (n + 1) (t0 - x0) *ᵥ (fun i : Fin (n + 1) => b (i : ℕ) - c (i : ℕ))) r
+        = ∑ j ∈ Finset.range (n + 1),
+            (b j * binom (t0 + ((r : ℕ) : ℚ) - x0) (j : ℤ)
+              - c j * binom (t0 + ((r : ℕ) : ℚ) - x0) (j : ℤ)) := by
+      rw [Matrix.mulVec, dotProduct]
+      rw [← Fin.sum_univ_eq_sum_range (fun j : ℕ =>
+        b j * binom (t0 + ((r : ℕ) : ℚ) - x0) (j : ℤ)
+          - c j * binom (t0 + ((r : ℕ) : ℚ) - x0) (j : ℤ)) (n + 1)]
+      apply Finset.sum_congr rfl
+      intro j _
+      simp only [Pst]
+      have harg : ((r : ℕ) : ℚ) + (t0 - x0) = t0 + ((r : ℕ) : ℚ) - x0 := by ring
+      rw [harg]
+      ring
+    rw [Pi.zero_apply] at *
+    rw [hsum, Finset.sum_sub_distrib, sub_eq_zero]
+    exact hr
+  have hzero := (Pst_linear_system n (t0 - x0) _ _ huv).1 (fun i => rfl)
+  intro i hi
+  exact sub_eq_zero.mp (hzero ⟨i, by omega⟩)
+
 lemma binom_intCast (t : ℤ) (k : ℕ) : ∃ z : ℤ, binom (t : ℚ) (k : ℤ) = (z : ℚ) := by
   rcases lt_or_ge t 0 with ht | ht
   · have h := (binom_properties (-(t:ℚ)) 0 (k:ℤ)).2.2.2.2.2.1
@@ -3272,6 +3344,10 @@ private lemma exists_int_sum {ι : Type*} (s : Finset ι) (g : ι → ℚ)
     obtain ⟨zs, hzs⟩ := ih (fun i hi => h i (Finset.mem_insert_of_mem hi))
     exact ⟨za + zs, by rw [hza, hzs]; push_cast; ring⟩
 
+/-- 44. Theorem: if `f(x) = ∑ bᵢ binom (x - x0) i` has degree `≤ n` and `f(x0 + i0 + i)`
+is an integer for `i = 0, …, n`, then `f(x0 + m)` is an integer for every integer `m`;
+when `x0` is an integer, `f(ℓ)` is an integer for every integer `ℓ`
+(`newton_integer_valued_of_x0_int`). -/
 theorem newton_integer_valued (x0 : ℚ) (i0 : ℤ) (n : ℕ) (b : ℕ → ℚ) (f : ℚ[X])
     (hf : f = ∑ i ∈ Finset.range (n + 1), C (b i) * choosePoly x0 i)
     (hdeg : f.natDegree ≤ n)
@@ -3373,8 +3449,86 @@ theorem newton_integer_valued (x0 : ℚ) (i0 : ℤ) (n : ℕ) (b : ℕ → ℚ) 
   push_cast
   ring
 
+/-- Second clause of item 44: if additionally `x₀` is an integer, then `f(ℓ)` is an
+integer for every integer `ℓ`. -/
+theorem newton_integer_valued_of_x0_int (x0 : ℚ) (i0 : ℤ) (n : ℕ) (b : ℕ → ℚ) (f : ℚ[X])
+    (hf : f = ∑ i ∈ Finset.range (n + 1), C (b i) * choosePoly x0 i)
+    (hdeg : f.natDegree ≤ n)
+    (hint : ∀ i ≤ n, ∃ z : ℤ, f.eval (x0 + (i0 : ℚ) + (i : ℚ)) = z)
+    (hx0 : ∃ z0 : ℤ, x0 = z0) (ℓ : ℤ) :
+    ∃ z : ℤ, f.eval (ℓ : ℚ) = z := by
+  obtain ⟨z0, rfl⟩ := hx0
+  obtain ⟨z, hz⟩ := newton_integer_valued (z0 : ℚ) i0 n b f hf hdeg hint (ℓ - z0)
+  have harg : (z0 : ℚ) + ((ℓ - z0 : ℤ) : ℚ) = ((ℓ : ℤ) : ℚ) := by push_cast; ring
+  rw [harg] at hz
+  exact ⟨z, hz⟩
 
+/-- 45. Theorem: summation of Newton series: for `g = ∑ bᵢ binom (x - x0) (i+1)`,
+`g(x+1) - g(x) = f(x)` and `∑_{i < m} f(i) = g(m) - g(0)`. -/
+theorem newton_series_sum (x0 : ℚ) (n : ℕ) (b : ℕ → ℚ) :
+    (let f : ℚ[X] := ∑ i ∈ Finset.range (n + 1), C (b i) * choosePoly x0 i
+     let g : ℚ[X] := ∑ i ∈ Finset.range (n + 1), C (b i) * choosePoly x0 (i + 1)
+     g.comp (X + 1) - g = f ∧
+     ∀ m : ℕ, (∑ i ∈ Finset.range m, f.eval (i : ℚ)) = g.eval (m : ℚ) - g.eval 0) := by
+  dsimp only
+  have hdiff : ∀ k : ℕ,
+      (choosePoly x0 (k + 1)).comp (X + 1) - choosePoly x0 (k + 1) = choosePoly x0 k := by
+    intro k
+    apply Polynomial.funext
+    intro y
+    simp only [eval_sub, eval_comp, eval_add, eval_X, eval_one, choosePoly_eval_any]
+    have h := (binom_properties (y - x0) 0 ((k : ℤ) + 1)).2.2.1
+    rw [show (y - x0) + 1 = (y + 1 - x0) by ring, show ((k : ℤ) + 1) - 1 = (k : ℤ) by ring] at h
+    rw [show ((k + 1 : ℕ) : ℤ) = (k : ℤ) + 1 by push_cast; ring]
+    linarith [h]
+  have hfg : (∑ i ∈ Finset.range (n + 1), C (b i) * choosePoly x0 (i + 1)).comp (X + 1)
+      - (∑ i ∈ Finset.range (n + 1), C (b i) * choosePoly x0 (i + 1))
+      = ∑ i ∈ Finset.range (n + 1), C (b i) * choosePoly x0 i := by
+    have hsum : ∀ s : Finset ℕ,
+        (∑ i ∈ s, C (b i) * choosePoly x0 (i + 1)).comp (X + 1)
+        = ∑ i ∈ s, (C (b i) * choosePoly x0 (i + 1)).comp (X + 1) := by
+      intro s
+      induction s using Finset.induction with
+      | empty => simp
+      | insert a s ha ih =>
+        rw [Finset.sum_insert ha, Finset.sum_insert ha, add_comp, ih]
+    rw [hsum, ← Finset.sum_sub_distrib]
+    apply Finset.sum_congr rfl
+    intro i hi
+    rw [mul_comp, C_comp, ← mul_sub, hdiff i]
+  refine ⟨hfg, ?_⟩
+  intro m
+  induction m with
+  | zero => simp
+  | succ m ih =>
+    rw [Finset.sum_range_succ, ih]
+    have hfm : (∑ i ∈ Finset.range (n + 1), C (b i) * choosePoly x0 i).eval (m : ℚ)
+        = (∑ i ∈ Finset.range (n + 1), C (b i) * choosePoly x0 (i + 1)).eval ((m : ℚ) + 1)
+          - (∑ i ∈ Finset.range (n + 1), C (b i) * choosePoly x0 (i + 1)).eval (m : ℚ) := by
+      have h := congrArg (fun p : ℚ[X] => p.eval (m : ℚ)) hfg
+      simp only [eval_sub, eval_comp, eval_add, eval_X, eval_one] at h
+      exact h.symm
+    rw [hfm]
+    push_cast
+    ring
 
+/-- Special case `x₀ = 0` of item 45: `∑_{0 ≤ i < m} f(i) = g(m)`. -/
+theorem newton_series_sum_zero (n : ℕ) (b : ℕ → ℚ) (m : ℕ) :
+    (∑ i ∈ Finset.range m,
+      (∑ j ∈ Finset.range (n + 1), C (b j) * choosePoly 0 j).eval (i : ℚ))
+      = (∑ i ∈ Finset.range (n + 1), C (b i) * choosePoly 0 (i + 1)).eval (m : ℚ) := by
+  have hg0 : (∑ i ∈ Finset.range (n + 1), C (b i) * choosePoly 0 (i + 1)).eval 0 = 0 := by
+    rw [eval_finset_sum]
+    apply Finset.sum_eq_zero
+    intro i hi
+    rw [eval_mul, eval_C, choosePoly_eval_any, sub_self]
+    have hzb : binom (0 : ℚ) ((i + 1 : ℕ) : ℤ) = 0 :=
+      (binom_properties (0 : ℚ) (0 : ℤ) ((i + 1 : ℕ) : ℤ)).2.2.2.2.2.2.2.2.2.1
+        (by norm_num) (by positivity)
+    rw [hzb, mul_zero]
+  have h := (newton_series_sum 0 n b).2 m
+  rw [hg0, sub_zero] at h
+  exact h
 
 /-- 46. Definition: the difference `Δf(x) = f(x+1) - f(x)` and the `k`-th difference
 `Δ^k f` (`Δ^0 f = f`, `Δ^k f = Δ(Δ^{k-1} f)`). -/
@@ -3426,9 +3580,11 @@ theorem diffK_cube :
   | succ t ih =>
     rw [Function.iterate_succ_apply', ih]
     simp
+/-- The `0`-th difference of `X ^ 3` is `X ^ 3` itself (item 47, zeroth clause). -/
+theorem diffK_zero_cube : diffK 0 (X ^ 3) = X ^ 3 := rfl
 
-/-- 48. Example: differences of binomial coefficients: `Δ binom x n = binom x (n-1)`, and
-generally `Δ^k binom x n = binom x (n-k)`. -/
+
+/- Auxiliary identities for differences of binomial polynomials. -/
 private lemma prod_comp_shift (j : ℕ) :
     (∏ i ∈ Finset.range (j+1), ((X : ℚ[X]) - C (i : ℚ))).comp (X + 1)
       = (X + 1) * ∏ i ∈ Finset.range j, (X - C (i : ℚ)) := by
@@ -3491,6 +3647,9 @@ private lemma choosePoly_diff (m : ℕ) :
   rw [← map_mul, hc]
   rw [mul_comm]
 
+/-- 48. Example: differences of binomial coefficients: `Δ binom x n = binom x (n-1)`, and
+generally `Δ^k binom x n = binom x (n-k)` (stated for the binomial polynomial
+`choosePoly 0 n`, which evaluates to `binom x n`). -/
 theorem diffK_choosePoly (n k : ℕ) :
     diffK k (choosePoly 0 n) = if k ≤ n then choosePoly 0 (n - k) else 0 := by
   induction k generalizing n with
@@ -4043,82 +4202,9 @@ private lemma binom_alternating_sq_alt (x : ℚ) (m : ℕ) :
 
 
 
-/-- 45. Theorem: summation of Newton series: for `g = ∑ bᵢ binom (x - x0) (i+1)`,
-`g(x+1) - g(x) = f(x)` and `∑_{i < m} f(i) = g(m) - g(0)`. -/
-theorem newton_series_sum (x0 : ℚ) (n : ℕ) (b : ℕ → ℚ) :
-    (let f : ℚ[X] := ∑ i ∈ Finset.range (n + 1), C (b i) * choosePoly x0 i
-     let g : ℚ[X] := ∑ i ∈ Finset.range (n + 1), C (b i) * choosePoly x0 (i + 1)
-     g.comp (X + 1) - g = f ∧
-     ∀ m : ℕ, (∑ i ∈ Finset.range m, f.eval (i : ℚ)) = g.eval (m : ℚ) - g.eval 0) := by
-  dsimp only
-  have hcomp : ∀ k : ℕ, choosePoly x0 k = (choosePoly 0 k).comp (X - C x0) := by
-    intro k
-    have hprod : (∏ i ∈ Finset.range k, ((X : ℚ[X]) - C (x0 + (i : ℚ))))
-        = (∏ i ∈ Finset.range k, ((X : ℚ[X]) - C (i : ℚ))).comp (X - C x0) := by
-      rw [Polynomial.prod_comp]
-      apply Finset.prod_congr rfl
-      intro i hi
-      rw [sub_comp, X_comp, C_comp]
-      rw [map_add]
-      ring
-    have hpoly : (∏ i ∈ Finset.range k, ((X : ℚ[X]) - C (i : ℚ))) = ∏ i ∈ Finset.range k,
-        ((X : ℚ[X]) - C (0 + (i : ℚ))) := by
-      apply Finset.prod_congr rfl
-      intro i hi
-      rw [zero_add]
-    have hmain := hprod
-    rw [hpoly] at hmain
-    rw [choosePoly, choosePoly, hmain, div_C, div_C, mul_comp, C_comp]
-  have hdiff : ∀ k : ℕ,
-      (choosePoly x0 (k + 1)).comp (X + 1) - choosePoly x0 (k + 1) = choosePoly x0 k := by
-    intro k
-    rw [hcomp (k + 1), hcomp k]
-    have hY1 : (X - C x0 : ℚ[X]).comp (X + 1) = (X + 1).comp (X - C x0) := by
-      rw [sub_comp, X_comp, C_comp, add_comp, X_comp, one_comp]
-      ring
-    calc ((choosePoly 0 (k + 1)).comp (X - C x0)).comp (X + 1)
-          - (choosePoly 0 (k + 1)).comp (X - C x0)
-        = (choosePoly 0 (k + 1)).comp ((X - C x0).comp (X + 1))
-          - (choosePoly 0 (k + 1)).comp (X - C x0) := by rw [comp_assoc]
-      _ = (choosePoly 0 (k + 1)).comp ((X + 1).comp (X - C x0))
-          - (choosePoly 0 (k + 1)).comp (X - C x0) := by rw [hY1]
-      _ = ((choosePoly 0 (k + 1)).comp (X + 1)).comp (X - C x0)
-          - (choosePoly 0 (k + 1)).comp (X - C x0) := by rw [← comp_assoc]
-      _ = ((choosePoly 0 (k + 1)).comp (X + 1) - choosePoly 0 (k + 1)).comp (X - C x0) := by
-            rw [← sub_comp]
-      _ = (choosePoly 0 k).comp (X - C x0) :=
-            congrArg (fun p => p.comp (X - C x0)) (choosePoly_diff k)
-  have hfg : (∑ i ∈ Finset.range (n + 1), C (b i) * choosePoly x0 (i + 1)).comp (X + 1)
-      - (∑ i ∈ Finset.range (n + 1), C (b i) * choosePoly x0 (i + 1))
-      = ∑ i ∈ Finset.range (n + 1), C (b i) * choosePoly x0 i := by
-    have hsum : ∀ s : Finset ℕ,
-        (∑ i ∈ s, C (b i) * choosePoly x0 (i + 1)).comp (X + 1)
-        = ∑ i ∈ s, (C (b i) * choosePoly x0 (i + 1)).comp (X + 1) := by
-      intro s
-      induction s using Finset.induction with
-      | empty => simp
-      | insert a s ha ih =>
-        rw [Finset.sum_insert ha, Finset.sum_insert ha, add_comp, ih]
-    rw [hsum, ← Finset.sum_sub_distrib]
-    apply Finset.sum_congr rfl
-    intro i hi
-    rw [mul_comp, C_comp, ← mul_sub, hdiff i]
-  refine ⟨hfg, ?_⟩
-  intro m
-  induction m with
-  | zero => simp
-  | succ m ih =>
-    rw [Finset.sum_range_succ, ih]
-    have hfm : (∑ i ∈ Finset.range (n + 1), C (b i) * choosePoly x0 i).eval (m : ℚ)
-        = (∑ i ∈ Finset.range (n + 1), C (b i) * choosePoly x0 (i + 1)).eval ((m : ℚ) + 1)
-          - (∑ i ∈ Finset.range (n + 1), C (b i) * choosePoly x0 (i + 1)).eval (m : ℚ) := by
-      have h := congrArg (fun p : ℚ[X] => p.eval (m : ℚ)) hfg
-      simp only [eval_sub, eval_comp, eval_add, eval_X, eval_one] at h
-      exact h.symm
-    rw [hfm]
-    push_cast
-    ring
-
+/-- 55. Theorem: `∑_{0 ≤ i ≤ m} (-1)^i binom x i * binom x (m-i)` equals
+`(-1)^(m/2) binom x (m/2)` for even `m` and `0` for odd `m`; the special case `x = m`
+gives the alternating sum of squares `binom_alternating_sq_self`. -/
 theorem binom_alternating_sq (x : ℚ) (m : ℕ) :
     (Even m → (∑ i ∈ Finset.range (m + 1), ((-1 : ℚ) ^ i) * binom x i * binom x ((m : ℤ) - i))
       = ((-1 : ℚ) ^ (m / 2)) * binom x (m / 2)) ∧
@@ -4133,4 +4219,230 @@ theorem binom_alternating_sq (x : ℚ) (m : ℕ) :
     rw [if_neg (Nat.not_even_iff_odd.mpr hm)] at h
     exact h
 
+/-- Special case `x = m` of item 55: the alternating sum of squares of binomial coefficients
+`∑_{0 ≤ i ≤ m} (-1)^i (binom m i)^2` equals `(-1)^(m/2) binom m (m/2)` for even `m` and `0`
+for odd `m`. -/
+theorem binom_alternating_sq_self (m : ℕ) :
+    ∑ i ∈ Finset.range (m + 1), (-1 : ℚ) ^ i * (binom (m : ℚ) i) ^ 2
+      = if Even m then (-1 : ℚ) ^ (m / 2) * binom (m : ℚ) (m / 2) else 0 := by
+  have h := binom_alternating_sq (m : ℚ) m
+  have hsum : (∑ i ∈ Finset.range (m + 1), (-1 : ℚ) ^ i * (binom (m : ℚ) i) ^ 2)
+      = ∑ i ∈ Finset.range (m + 1),
+          (-1 : ℚ) ^ i * binom (m : ℚ) i * binom (m : ℚ) ((m : ℤ) - i) := by
+    apply Finset.sum_congr rfl
+    intro i hi
+    have hs := (binom_properties (m : ℚ) (m : ℤ) (i : ℤ)).2.2.2.2.2.2.2.2.2.2
+      (by positivity : (0 : ℤ) ≤ (m : ℤ))
+    have hbin : binom (m : ℚ) ((m : ℤ) - (i : ℤ)) = binom (m : ℚ) (i : ℤ) := by
+      simpa using hs.symm
+    rw [hbin]
+    ring
+  rw [hsum]
+  by_cases hm : Even m
+  · rw [if_pos hm]
+    exact h.1 hm
+  · rw [if_neg hm]
+    exact h.2 (Nat.not_even_iff_odd.mp hm)
+
+private lemma binom_nat_lt_zero_aux (i j : ℕ) (hij : i < j) : binom (i : ℚ) (j : ℤ) = 0 :=
+  (binom_properties 0 (i : ℤ) (j : ℤ)).2.2.2.2.2.2.2.2.2.1 (by positivity) (by omega)
+
+private lemma neg_one_pow_eq_of_even_add_aux {p q : ℕ} (h : Even (p + q)) :
+    (-1 : ℚ) ^ p = (-1 : ℚ) ^ q := by
+  have h1 : (-1 : ℚ) ^ (p + q) = 1 := h.neg_one_pow
+  have h2 : (-1 : ℚ) ^ (p + p) = 1 := (show Even (p + p) from ⟨p, by omega⟩).neg_one_pow
+  rw [pow_add] at h1 h2
+  exact mul_left_cancel₀ (pow_ne_zero p (by norm_num : (-1 : ℚ) ≠ 0)) (h2.trans h1.symm)
+
+private lemma sum_fin_range_eq_aux (s k : ℕ) (hks : k < s) (f : ℕ → ℚ)
+    (hf : ∀ j, k < j → j < s → f j = 0) :
+    (∑ j : Fin s, f j) = ∑ j ∈ Finset.range (k + 1), f j := by
+  rw [Fin.sum_univ_eq_sum_range f s]
+  exact (Finset.sum_subset (Finset.range_subset.mpr (by omega))
+    (fun j hjs hjk => hf j (by simp only [Finset.mem_range] at hjk; omega)
+      (by simp only [Finset.mem_range] at hjs; omega))).symm
+
+/-- The matrix `S_k` with `[S_k]_{i,j} = (-1)^j binom i j` (zero-based indices). -/
+noncomputable def SmatFalling (s : ℕ) : Matrix (Fin s) (Fin s) ℚ :=
+  fun i j => (-1 : ℚ) ^ (j : ℕ) * binom (i : ℚ) (j : ℤ)
+
+private lemma SmatFalling_mul_self (s : ℕ) : SmatFalling s * SmatFalling s = 1 := by
+  classical
+  by_cases hs : s = 0
+  · subst hs
+    exact Subsingleton.elim _ _
+  have hs' : 0 < s := Nat.pos_of_ne_zero hs
+  have hPQ := (Pmat_Qmat_Dmat s hs').1
+  have hD : Dmat s = Matrix.diagonal (fun j : Fin s => (-1 : ℚ) ^ (j : ℕ)) := by
+    ext i j
+    rw [Dmat, Matrix.diagonal_apply]
+    by_cases h : i = j
+    · subst h; rw [if_pos rfl]
+    · rw [if_neg h, if_neg h]
+  have hSP : SmatFalling s = PmatFalling s * Dmat s := by
+    ext i j
+    rw [hD, Matrix.mul_diagonal]
+    simp [SmatFalling, PmatFalling, mul_comm]
+  have hQD := (Pmat_Qmat_Dmat s hs').2.2.2.2.2
+  rw [hSP]
+  calc (PmatFalling s * Dmat s) * (PmatFalling s * Dmat s)
+      = PmatFalling s * (Dmat s * PmatFalling s * Dmat s) := by
+        simp only [Matrix.mul_assoc]
+    _ = PmatFalling s * QmatFalling s := by rw [← hQD]
+    _ = 1 := hPQ
+
+/-- 56. Theorem: for nonnegative integers `m`, `n`,
+`∑_{0 ≤ u ≤ m} (-1)^(m-u) binom m u binom u n = δ_{m,n}`. -/
+theorem binom_upper_inv (m n : ℕ) :
+    ∑ u ∈ Finset.range (m + 1), (-1 : ℚ) ^ (m - u) * binom (m : ℚ) (u : ℤ)
+      * binom (u : ℚ) (n : ℤ) = if m = n then 1 else 0 := by
+  classical
+  rcases le_or_gt n m with hnm | hmn
+  · have hQ := (Pmat_Qmat_Dmat (m + 1) (by omega)).2.1
+    have hentry := congrArg (fun M : Matrix (Fin (m + 1)) (Fin (m + 1)) ℚ =>
+      M ⟨m, by omega⟩ ⟨n, by omega⟩) hQ
+    dsimp only at hentry
+    rw [Matrix.mul_apply, Matrix.one_apply] at hentry
+    rw [Finset.sum_fin_eq_sum_range] at hentry
+    have hterm : ∀ u ∈ Finset.range (m + 1),
+        (if h : u < m + 1 then
+          QmatFalling (m + 1) ⟨m, by omega⟩ ⟨u, h⟩
+            * PmatFalling (m + 1) ⟨u, h⟩ ⟨n, by omega⟩
+          else 0)
+        = (-1 : ℚ) ^ (m - u) * binom (m : ℚ) (u : ℤ) * binom (u : ℚ) (n : ℤ) := by
+      intro u hu
+      have hu' : u ≤ m := by simp only [Finset.mem_range] at hu; omega
+      rw [dif_pos (by omega : u < m + 1)]
+      simp only [QmatFalling, PmatFalling, Fin.val_mk]
+      have hexp : ((m : ℤ) - (u : ℤ)) = ((m - u : ℕ) : ℤ) := by omega
+      rw [hexp, zpow_natCast]
+    rw [Finset.sum_congr rfl hterm] at hentry
+    rw [hentry]
+    by_cases hmn' : m = n
+    · subst hmn'
+      simp
+    · have hne : (⟨m, by omega⟩ : Fin (m + 1)) ≠ ⟨n, by omega⟩ := by
+        intro h
+        exact hmn' (congrArg Fin.val h)
+      simp [hmn', hne]
+  · rw [if_neg (by omega : ¬ m = n)]
+    apply Finset.sum_eq_zero
+    intro u hu
+    rw [Finset.mem_range] at hu
+    rw [binom_nat_lt_zero_aux u n (by omega), mul_zero]
+
+/-- 57. Theorem: if `b k = ∑_{0 ≤ i ≤ k} (-1)^i binom k i a i` for all `k ≤ m`, then
+`a l = ∑_{0 ≤ j ≤ l} (-1)^j binom l j b j` for all `l ≤ m`. -/
+theorem binom_inversion_signed (m : ℕ) (a b : ℕ → ℚ)
+    (h : ∀ k, k ≤ m → b k = ∑ i ∈ Finset.range (k + 1),
+      (-1 : ℚ) ^ i * binom (k : ℚ) (i : ℤ) * a i) :
+    ∀ l, l ≤ m → a l = ∑ j ∈ Finset.range (l + 1),
+      (-1 : ℚ) ^ j * binom (l : ℚ) (j : ℤ) * b j := by
+  classical
+  intro l hl
+  let S : Matrix (Fin (m + 1)) (Fin (m + 1)) ℚ := SmatFalling (m + 1)
+  have hS_mul : S * S = 1 := SmatFalling_mul_self (m + 1)
+  have hv : (fun k : Fin (m + 1) => b k) = S *ᵥ (fun i : Fin (m + 1) => a i) := by
+    ext k
+    simp only [Matrix.mulVec, dotProduct, S, SmatFalling]
+    rw [sum_fin_range_eq_aux (m + 1) k k.isLt
+      (fun j : ℕ => (-1 : ℚ) ^ j * binom ((k : ℕ) : ℚ) (j : ℤ) * a j) ?_]
+    · exact h k (by omega)
+    · intro j hkj hjs
+      dsimp only
+      simp [binom_nat_lt_zero_aux ((k : ℕ)) j hkj]
+  have hinv : S *ᵥ (fun k : Fin (m + 1) => b k) = (fun i : Fin (m + 1) => a i) := by
+    rw [hv, Matrix.mulVec_mulVec, hS_mul, Matrix.one_mulVec]
+  have hl' := congrFun hinv ⟨l, by omega⟩
+  simp only at hl'
+  rw [← hl']
+  simp only [Matrix.mulVec, dotProduct, S, SmatFalling]
+  rw [sum_fin_range_eq_aux (m + 1) l (by omega)
+    (fun j : ℕ => (-1 : ℚ) ^ j * binom (l : ℚ) (j : ℤ) * b j) ?_]
+  intro j hlj hjs
+  dsimp only
+  simp [binom_nat_lt_zero_aux l j hlj]
+
+/-- 58. Theorem: for `a b : ℕ → ℚ` and `m : ℕ`, the binomial transform
+`b k = ∑_{0 ≤ i ≤ k} binom k i a i` for all `k ≤ m` holds if and only if the inverse
+formula `a l = ∑_{0 ≤ j ≤ l} (-1)^(l+j) binom l j b j` holds for all `l ≤ m`. -/
+theorem binom_inversion_pascal (m : ℕ) (a b : ℕ → ℚ) :
+    (∀ k, k ≤ m → b k = ∑ i ∈ Finset.range (k + 1), binom (k : ℚ) (i : ℤ) * a i) ↔
+    (∀ l, l ≤ m → a l = ∑ j ∈ Finset.range (l + 1),
+      (-1 : ℚ) ^ (l + j) * binom (l : ℚ) (j : ℤ) * b j) := by
+  classical
+  have hq : ∀ (l j : ℕ), j ≤ l →
+      (-1 : ℚ) ^ ((l : ℤ) - (j : ℤ)) = (-1 : ℚ) ^ (l + j) := by
+    intro l j hlj
+    have hexp : ((l : ℤ) - (j : ℤ)) = ((l - j : ℕ) : ℤ) := by omega
+    rw [hexp, zpow_natCast]
+    exact neg_one_pow_eq_of_even_add_aux
+      (show Even ((l - j) + (l + j)) from ⟨l, by omega⟩)
+  constructor
+  · intro h l hl
+    have hv : (fun k : Fin (m + 1) => b k) =
+        PmatFalling (m + 1) *ᵥ (fun i : Fin (m + 1) => a i) := by
+      ext k
+      simp only [Matrix.mulVec, dotProduct, PmatFalling]
+      rw [sum_fin_range_eq_aux (m + 1) k k.isLt
+        (fun j : ℕ => binom ((k : ℕ) : ℚ) (j : ℤ) * a j) ?_]
+      · exact h k (by omega)
+      · intro j hkj hjs
+        dsimp only
+        simp [binom_nat_lt_zero_aux ((k : ℕ)) j hkj]
+    have hinv : QmatFalling (m + 1) *ᵥ (fun k : Fin (m + 1) => b k) =
+        (fun i : Fin (m + 1) => a i) := by
+      rw [hv, Matrix.mulVec_mulVec, (Pmat_Qmat_Dmat (m + 1) (by omega)).2.1,
+        Matrix.one_mulVec]
+    have hl' := congrFun hinv ⟨l, by omega⟩
+    simp only at hl'
+    rw [← hl']
+    simp only [Matrix.mulVec, dotProduct, QmatFalling]
+    rw [sum_fin_range_eq_aux (m + 1) l (by omega)
+      (fun j : ℕ => (-1 : ℚ) ^ ((l : ℤ) - (j : ℤ)) * binom (l : ℚ) (j : ℤ) * b j) ?_]
+    · apply Finset.sum_congr rfl
+      intro j hj
+      rw [hq l j (by simp only [Finset.mem_range] at hj; omega)]
+    · intro j hlj hjs
+      dsimp only
+      simp [binom_nat_lt_zero_aux l j hlj]
+  · intro h k hk
+    have hv : QmatFalling (m + 1) *ᵥ (fun l : Fin (m + 1) => b l) =
+        (fun l : Fin (m + 1) => a l) := by
+      ext l
+      simp only [Matrix.mulVec, dotProduct, QmatFalling]
+      rw [sum_fin_range_eq_aux (m + 1) l l.isLt
+        (fun j : ℕ => (-1 : ℚ) ^ ((l : ℤ) - (j : ℤ)) * binom (l : ℚ) (j : ℤ) * b j) ?_]
+      · rw [h l (by omega)]
+        apply Finset.sum_congr rfl
+        intro j hj
+        rw [hq l j (by simp only [Finset.mem_range] at hj; omega)]
+      · intro j hlj hjs
+        dsimp only
+        simp [binom_nat_lt_zero_aux ((l : ℕ)) j hlj]
+    have hinv : PmatFalling (m + 1) *ᵥ (fun l : Fin (m + 1) => a l) =
+        (fun k : Fin (m + 1) => b k) := by
+      rw [← hv, Matrix.mulVec_mulVec, (Pmat_Qmat_Dmat (m + 1) (by omega)).1,
+        Matrix.one_mulVec]
+    have hk' := congrFun hinv ⟨k, by omega⟩
+    simp only at hk'
+    rw [← hk']
+    simp only [Matrix.mulVec, dotProduct, PmatFalling]
+    rw [sum_fin_range_eq_aux (m + 1) k (by omega)
+      (fun j : ℕ => binom (k : ℚ) (j : ℤ) * a j) ?_]
+    intro j hkj hjs
+    dsimp only
+    simp [binom_nat_lt_zero_aux k j hkj]
+
+/-- 59. Theorem: with `R_k = QmatFalling k` (its entry is `(-1)^(i-j) binom i j =
+(-1)^(i+j) binom i j` on nonzero entries), `T_k = PmatFalling k` and
+`S_k = SmatFalling k`, we have `R_k T_k = T_k R_k = I` and `S_k S_k = I`. -/
+theorem Pmat_Qmat_Smat_mul_one (s : ℕ) :
+    QmatFalling s * PmatFalling s = 1 ∧ PmatFalling s * QmatFalling s = 1 ∧
+      SmatFalling s * SmatFalling s = 1 := by
+  by_cases hs : s = 0
+  · subst hs
+    exact ⟨Subsingleton.elim _ _, Subsingleton.elim _ _, Subsingleton.elim _ _⟩
+  have hs' : 0 < s := Nat.pos_of_ne_zero hs
+  exact ⟨(Pmat_Qmat_Dmat s hs').2.1, (Pmat_Qmat_Dmat s hs').1, SmatFalling_mul_self s⟩
 end Det

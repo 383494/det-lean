@@ -51,11 +51,22 @@ example :
   · rw [cplxExt_add]; norm_num
   · rw [cplxExt_mul]; norm_num
 
-/-- 4. Example: `i · i = (0 + i)(0 + i) = -1`. -/
+/-- 4. Example: for real `a`, `c`, `a + i·0 = c + i·0 ↔ a = c`,
+`(a + i·0) + (c + i·0) = (a + c) + i·0`, and `(a + i·0)(c + i·0) = a·c + i·0`. -/
+example (a c : ℝ) :
+    (cplxExt a 0 = cplxExt c 0 ↔ a = c) ∧
+      cplxExt a 0 + cplxExt c 0 = cplxExt (a + c) 0 ∧
+      cplxExt a 0 * cplxExt c 0 = cplxExt (a * c) 0 := by
+  refine ⟨?_, ?_, ?_⟩
+  · simp [cplxExt_eq_iff]
+  · rw [cplxExt_add]; norm_num
+  · rw [cplxExt_mul]; norm_num
+
+/-- 5. Example: `i · i = (0 + i)(0 + i) = -1`. -/
 example : cplxExt 0 1 * cplxExt 0 1 = cplxExt (-1) 0 := by
   rw [cplxExt_mul]; norm_num
 
-/-- 5. Theorem: complex addition and multiplication satisfy closure,
+/-- 6. Theorem: complex addition and multiplication satisfy closure,
 associativity, commutativity, the identities `0` and `1`, additive inverses,
 multiplicative inverses of nonzero numbers, and distributivity. -/
 theorem complex_field_properties (x y z : ℂ) :
@@ -74,7 +85,7 @@ theorem complex_field_properties (x y z : ℂ) :
   intro hx
   exact ⟨inv_mul_cancel₀ hx, mul_inv_cancel₀ hx⟩
 
-/-- 6. Definition: the opposite `-y = -c + i(-d)` and, for `y ≠ 0`, the reciprocal
+/-- 7. Definition: the opposite `-y = -c + i(-d)` and, for `y ≠ 0`, the reciprocal
 `rec(y) = c/(c²+d²) + i(-d/(c²+d²))` of `y = c + i d`. -/
 def opp (y : ℂ) : ℂ := -y
 
@@ -90,13 +101,13 @@ theorem rec_apply {c d : ℝ} (h : cplxExt c d ≠ 0) :
   refine Complex.ext ?_ ?_ <;>
     simp [rec, cplxExt, Complex.inv_re, Complex.inv_im, Complex.normSq_apply] <;> ring_nf
 
-/-- 7. Definition: the difference `x - y = x + (-y)` and, for `y ≠ 0`, the
+/-- 8. Definition: the difference `x - y = x + (-y)` and, for `y ≠ 0`, the
 quotient `x / y = x · rec(y)`. -/
 def diff (x y : ℂ) : ℂ := x + opp y
 
 def quot (x y : ℂ) : ℂ := x * rec y
 
-/-- 8. Example: `(2 + 5i) - (3 + 7i) = -1 - 2i` and
+/-- 9. Example: `(2 + 5i) - (3 + 7i) = -1 - 2i` and
 `(2 + 5i)/(3 + 7i) = 41/58 + i/58`. -/
 example :
     diff (cplxExt 2 5) (cplxExt 3 7) = cplxExt (-1) (-2) ∧
@@ -109,7 +120,7 @@ example :
         norm_num at h'), cplxExt_mul]
     norm_num
 
-/-- 9. Definition: the `m`-th power `x^m = 1` for `m = 0` and `x^{m-1} x` for `m ≥ 1`. -/
+/-- 10. Definition: the `m`-th power `x^m = 1` for `m = 0` and `x^{m-1} x` for `m ≥ 1`. -/
 def cpow (x : ℂ) (m : ℕ) : ℂ := x ^ m
 
 theorem cpow_zero (x : ℂ) : cpow x 0 = 1 := by
@@ -118,7 +129,7 @@ theorem cpow_zero (x : ℂ) : cpow x 0 = 1 := by
 theorem cpow_succ (x : ℂ) (m : ℕ) : cpow x (m + 1) = cpow x m * x := by
   simp [cpow, pow_succ]
 
-/-- 10. Definition: for `x ≠ 0` and an integer `m`, `x^m` is the usual power when
+/-- 11. Definition: for `x ≠ 0` and an integer `m`, `x^m` is the usual power when
 `m ≥ 0`, and `x^m = (rec x)^(-m)` when `m < 0`. -/
 def cpowInt (x : ℂ) (m : ℤ) : ℂ := x ^ m
 
@@ -133,7 +144,7 @@ theorem cpowInt_of_neg {x : ℂ} {m : ℤ} (h : m < 0) :
   rw [← zpow_natCast, Int.toNat_of_nonneg (by omega : (0 : ℤ) ≤ -m), inv_zpow, zpow_neg]
   simp
 
-/-- 11. Theorem: cancellation laws for complex addition and multiplication. -/
+/-- 12. Theorem: cancellation laws for complex addition and multiplication. -/
 theorem complex_cancel (x y z : ℂ) :
     (x + y = x + z → y = z) ∧
     (y + x = z + x → y = z) ∧
@@ -142,15 +153,15 @@ theorem complex_cancel (x y z : ℂ) :
   exact ⟨add_left_cancel, add_right_cancel, fun hx => mul_left_cancel₀ hx,
     fun hx => mul_right_cancel₀ hx⟩
 
-/-- 12. Theorem: `0x = 0 = x0` for every complex `x`. -/
+/-- 13. Theorem: `0x = 0 = x0` for every complex `x`. -/
 theorem complex_zero_mul (x : ℂ) : 0 * x = 0 ∧ x * 0 = 0 := by
   exact ⟨zero_mul x, mul_zero x⟩
 
-/-- 13. Theorem: `(-x)(-y) = xy` for complex `x`, `y`. -/
+/-- 14. Theorem: `(-x)(-y) = xy` for complex `x`, `y`. -/
 theorem complex_neg_mul_neg (x y : ℂ) : (-x) * (-y) = x * y := by
   rw [neg_mul_neg]
 
-/-- 14. Theorem: no order relation on the complex numbers can be compatible
+/-- 15. Theorem: no order relation on the complex numbers can be compatible
 with their multiplication. -/
 theorem no_compatible_order :
     ¬ ∃ (lt : ℂ → ℂ → Prop),
@@ -187,11 +198,11 @@ theorem no_compatible_order :
     rw [neg_mul_neg, Complex.I_mul_I] at this
     exact hnotm1 this
 
-/-- 15. Theorem: every complex number has a complex square root. -/
+/-- 16. Theorem: every complex number has a complex square root. -/
 theorem complex_exists_sq_root (z : ℂ) : ∃ w : ℂ, w ^ 2 = z := by
   exact IsAlgClosed.exists_pow_nat_eq z (n := 2) (by norm_num)
 
-/-- 16. Example: square roots of `5 + 12i` are `±(3 + 2i)`. -/
+/-- 17. Example: square roots of `5 + 12i` are `±(3 + 2i)`. -/
 example :
     (∃ a b : ℝ,
       cplxExt a b ^ 2 = cplxExt 5 12 ∧
@@ -203,7 +214,41 @@ example :
   have h2 : cplxExt (-3) (-2) ^ 2 = cplxExt 5 12 := by rw [pow_two, cplxExt_mul]; norm_num
   exact ⟨⟨3, 2, h1, by norm_num, by norm_num, by norm_num⟩, h1, h2⟩
 
-/-- 17. Theorem: a quadratic equation with nonzero leading coefficient has a
+/-- Exhaustiveness for the `5 + 12i` example: every root `w = a + i b` (`a, b` real)
+of `w^2 = 5 + 12i` has `(a, b) = (3, 2)` or `(a, b) = (-3, -2)`. -/
+theorem sqrt_five_add_twelve_i_roots_exhaustive (a b : ℝ)
+    (h : cplxExt a b ^ 2 = cplxExt 5 12) :
+    (a = 3 ∧ b = 2) ∨ (a = -3 ∧ b = -2) := by
+  rw [pow_two, cplxExt_mul] at h
+  obtain ⟨hre, him⟩ := cplxExt_eq_iff.mp h
+  have h1 : a ^ 2 - b ^ 2 = 5 := by nlinarith [hre]
+  have h2 : a * b = 6 := by linarith [him]
+  have hsq : (a ^ 2 + b ^ 2) ^ 2 = 13 ^ 2 := by
+    calc (a ^ 2 + b ^ 2) ^ 2 = (a ^ 2 - b ^ 2) ^ 2 + 4 * (a * b) ^ 2 := by ring
+      _ = 5 ^ 2 + 4 * 6 ^ 2 := by rw [h1, h2]
+      _ = 13 ^ 2 := by norm_num
+  have hs : a ^ 2 + b ^ 2 = 13 := by
+    have hnn : 0 ≤ a ^ 2 + b ^ 2 := by positivity
+    nlinarith [hsq, hnn]
+  have ha2 : a ^ 2 = 9 := by linarith [h1, hs]
+  have hb2 : b ^ 2 = 4 := by linarith [h1, hs]
+  have ha : a = 3 ∨ a = -3 := by
+    have hfac : (a - 3) * (a + 3) = 0 := by nlinarith [ha2]
+    rcases mul_eq_zero.mp hfac with h' | h'
+    · left; linarith
+    · right; linarith
+  have hb : b = 2 ∨ b = -2 := by
+    have hfac : (b - 2) * (b + 2) = 0 := by nlinarith [hb2]
+    rcases mul_eq_zero.mp hfac with h' | h'
+    · left; linarith
+    · right; linarith
+  rcases ha with rfl | rfl <;> rcases hb with rfl | rfl
+  · left; exact ⟨rfl, rfl⟩
+  · norm_num at h2
+  · norm_num at h2
+  · right; exact ⟨rfl, rfl⟩
+
+/-- 18. Theorem: a quadratic equation with nonzero leading coefficient has a
 complex solution. -/
 theorem complex_quadratic_root (a0 a1 a2 : ℂ) (h : a0 ≠ 0) :
     ∃ z : ℂ, a0 * z ^ 2 + a1 * z + a2 = 0 := by
@@ -300,34 +345,43 @@ private theorem factors_helper (n : ℕ) (hn : 1 ≤ n) (a : ℕ → ℂ) (_h : 
     rw [this, List.prod_ofFn]
   rw [← heval z, hprod, eval_mul, eval_C, hprod2]
 
+/-- 19. Theorem: a polynomial of degree `n` (`1 ≤ n ≤ 2`) with complex coefficients
+factors into linear factors over `ℂ`. -/
+theorem complex_factors_of_degree_le_two (n : ℕ) (hn : 1 ≤ n) (_hn2 : n ≤ 2)
+    (a : ℕ → ℂ) (h : a 0 ≠ 0) :
+    ∃ x : Fin n → ℂ,
+      ∀ z : ℂ, (∑ i ∈ Finset.range (n + 1), a i * z ^ (n - i)) =
+        a 0 * ∏ i : Fin n, (z - x i) := by
+  exact factors_helper n hn a h _ rfl (factors_degree n a h)
+
 /-! ## Preliminaries -/
 
-/-- 19. Definition: the determinant of a `3 × 3` matrix `(aᵢⱼ)`. -/
+/-- 20. Definition: the determinant of a `3 × 3` matrix `(aᵢⱼ)`. -/
 def det3 (a : Fin 3 → Fin 3 → ℂ) : ℂ :=
   a 0 0 * a 1 1 * a 2 2 + a 0 1 * a 1 2 * a 2 0 + a 0 2 * a 1 0 * a 2 1 -
   a 0 0 * a 1 2 * a 2 1 - a 0 1 * a 1 0 * a 2 2 - a 0 2 * a 1 1 * a 2 0
 
-/-- 20. Example: the circulant determinant equals `a³ + b³ + c³ - 3abc`. -/
+/-- 21. Example: the circulant determinant equals `a³ + b³ + c³ - 3abc`. -/
 example (a b c : ℂ) :
     det3 (fun i j => !![a, b, c; c, a, b; b, c, a] i j) =
       a ^ 3 + b ^ 3 + c ^ 3 - 3 * a * b * c := by
   simp [det3]
   ring
 
-/-- 21. Theorem: `ax² + 2bx = ((ax+b)² - b²)/a` for `a ≠ 0`, in particular
+/-- 22. Theorem: `ax² + 2bx = ((ax+b)² - b²)/a` for `a ≠ 0`, in particular
 `x² + 2bx = (x+b)² - b²`. -/
 theorem complete_square (a b x : ℂ) (h : a ≠ 0) :
     a * x ^ 2 + 2 * b * x = ((a * x + b) ^ 2 - b ^ 2) / a := by
   field_simp
   ring
 
-/-- 22. Theorem: `a³ ± b³ = (a ± b)(a² ∓ ab + b²)`. -/
+/-- 23. Theorem: `a³ ± b³ = (a ± b)(a² ∓ ab + b²)`. -/
 theorem cube_plus_minus (a b : ℂ) :
     a ^ 3 + b ^ 3 = (a + b) * (a ^ 2 - a * b + b ^ 2) ∧
     a ^ 3 - b ^ 3 = (a - b) * (a ^ 2 + a * b + b ^ 2) := by
   constructor <;> ring
 
-/-- 23. Theorem: for `ω = (-1 + i√3)/2`, `ω² + ω = -1` and `ω³ = 1`. -/
+/-- 24. Theorem: for `ω = (-1 + i√3)/2`, `ω² + ω = -1` and `ω³ = 1`. -/
 theorem omega_sq_add_omega :
     let ω : ℂ := (-1 + Complex.I * (Real.sqrt 3 : ℂ)) / 2
     ω ^ 2 + ω = -1 ∧ ω ^ 3 = 1 := by
@@ -341,13 +395,13 @@ theorem omega_sq_add_omega :
   · simp only [ω]; field_simp; ring_nf
     rw [show (Real.sqrt 3 : ℂ) ^ 3 = 3 * Real.sqrt 3 by rw [pow_succ, h3], h3, hI, hI3]; ring
 
-/-- 24. Theorem: `a³ ± 3a²b + 3ab² ± b³ = (a ± b)³`. -/
+/-- 25. Theorem: `a³ ± 3a²b + 3ab² ± b³ = (a ± b)³`. -/
 theorem cube_binomial (a b : ℂ) :
     a ^ 3 + 3 * a ^ 2 * b + 3 * a * b ^ 2 + b ^ 3 = (a + b) ^ 3 ∧
     a ^ 3 - 3 * a ^ 2 * b + 3 * a * b ^ 2 - b ^ 3 = (a - b) ^ 3 := by
   constructor <;> ring
 
-/-- 25. Theorem: `a³ + b³ + c³ - 3abc = (a+b+c)(a²+b²+c²-ab-bc-ca)
+/-- 26. Theorem: `a³ + b³ + c³ - 3abc = (a+b+c)(a²+b²+c²-ab-bc-ca)
 = (a+b+c)(a+ωb+ω²c)(a+ω²b+ωc)`. -/
 theorem cube_sum_three (a b c : ℂ) :
     let ω : ℂ := (-1 + Complex.I * (Real.sqrt 3 : ℂ)) / 2
@@ -372,7 +426,7 @@ theorem cube_sum_three (a b c : ℂ) :
       _ = (a + b + c) * ((a + ω * b + ω ^ 2 * c) * (a + ω ^ 2 * b + ω * c)) := by rw [hprod]
       _ = (a + b + c) * (a + ω * b + ω ^ 2 * c) * (a + ω ^ 2 * b + ω * c) := by ring
 
-/-- 26. Theorem: `x³ - 3bcx - (b³ + c³) = (x-(b+c))(x-(ωb+ω²c))(x-(ω²b+ωc))`. -/
+/-- 27. Theorem: `x³ - 3bcx - (b³ + c³) = (x-(b+c))(x-(ωb+ω²c))(x-(ω²b+ωc))`. -/
 theorem cubic_depressed_factor (x b c : ℂ) :
     let ω : ℂ := (-1 + Complex.I * (Real.sqrt 3 : ℂ)) / 2
     x ^ 3 - 3 * b * c * x - (b ^ 3 + c ^ 3) =
@@ -392,11 +446,11 @@ theorem cubic_depressed_factor (x b c : ℂ) :
     _ = (x - (b + c)) * ((x - (ω * b + ω ^ 2 * c)) * (x - (ω ^ 2 * b + ω * c))) := by rw [hprod]
     _ = (x - (b + c)) * (x - (ω * b + ω ^ 2 * c)) * (x - (ω ^ 2 * b + ω * c)) := by ring
 
-/-- 27. Theorem: every complex number has a complex cube root. -/
+/-- 28. Theorem: every complex number has a complex cube root. -/
 theorem complex_exists_cube_root (z : ℂ) : ∃ w : ℂ, w ^ 3 = z := by
   exact IsAlgClosed.exists_pow_nat_eq z (n := 3) (by norm_num)
 
-/-- 28. Theorem: a polynomial of degree `n ≤ 3` with complex coefficients
+/-- 29. Theorem: a polynomial of degree `n ≤ 3` with complex coefficients
 factors into linear factors. -/
 theorem complex_factors_of_degree_le_three (n : ℕ) (hn : 1 ≤ n) (hn3 : n ≤ 3)
     (a : ℕ → ℂ) (h : a 0 ≠ 0) :
@@ -447,7 +501,7 @@ private lemma key_factor {A B C D E F p q s : ℂ} (hp : p ^ 2 = B ^ 2 - A * C)
   field_simp
   ring
 
-/-- 29. Theorem: the form vanishes identically iff all six coefficients vanish. -/
+/-- 30. Theorem: the form vanishes identically iff all six coefficients vanish. -/
 theorem quadForm_eq_zero_iff (A B C D E F : ℂ) :
     (∀ z w : ℂ, quadForm A B C D E F z w = 0) ↔
       A = 0 ∧ B = 0 ∧ C = 0 ∧ D = 0 ∧ E = 0 ∧ F = 0 := by
@@ -456,7 +510,7 @@ theorem quadForm_eq_zero_iff (A B C D E F : ℂ) :
   · rintro ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ z w
     simp [quadForm]
 
-/-- 30. Theorem: two such forms are equal as functions iff all corresponding
+/-- 31. Theorem: two such forms are equal as functions iff all corresponding
 coefficients coincide. -/
 theorem quadForm_funext_iff (A₁ A₂ B₁ B₂ C₁ C₂ D₁ D₂ E₁ E₂ F₁ F₂ : ℂ) :
     (∀ z w : ℂ, quadForm A₁ B₁ C₁ D₁ E₁ F₁ z w = quadForm A₂ B₂ C₂ D₂ E₂ F₂ z w) ↔
@@ -475,7 +529,7 @@ theorem quadForm_funext_iff (A₁ A₂ B₁ B₂ C₁ C₂ D₁ D₂ E₁ E₂ F
   · rintro ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ z w
     rfl
 
-/-- 31. Definition: the discriminantQuad of `Ax² + 2Bxy + Cy² + 2Dx + 2Ey + F` is
+/-- 32. Definition: the discriminantQuad of `Ax² + 2Bxy + Cy² + 2Dx + 2Ey + F` is
 `det [A B D; B C E; D E F] = ACF + 2BED - (AE² + CD² + FB²)`. -/
 def discriminantQuad (A B C D E F : ℂ) : ℂ :=
   det3 (fun i j => !![A, B, D; B, C, E; D, E, F] i j)
@@ -486,14 +540,14 @@ theorem discriminant_expand (A B C D E F : ℂ) :
   simp [discriminantQuad, det3]
   ring
 
-/-- 32. Theorem: a product of two linear forms has discriminantQuad `0`. -/
+/-- 33. Theorem: a product of two linear forms has discriminantQuad `0`. -/
 theorem discriminant_of_product (a1 a2 a3 a4 a5 a6 : ℂ) :
     discriminantQuad (a1 * a4) ((a1 * a5 + a2 * a4) / 2) (a2 * a5)
       ((a1 * a6 + a3 * a4) / 2) ((a2 * a6 + a3 * a5) / 2) (a3 * a6) = 0 := by
   simp [discriminantQuad, det3]
   ring
 
-/-- 33. Theorem: if the discriminantQuad is `0`, the form is a product of two
+/-- 34. Theorem: if the discriminantQuad is `0`, the form is a product of two
 linear forms. -/
 theorem exists_product_of_discriminant_eq_zero (A B C D E F : ℂ)
     (h : discriminantQuad A B C D E F = 0) :
@@ -565,7 +619,7 @@ theorem exists_product_of_discriminant_eq_zero (A B C D E F : ℂ)
     rw [hprod, ← key_factor hp' hq hpq hs hA]
     simp only [quadForm]
 
-/-- 34. Theorem: the discriminantQuad is `0` iff the form is a product of two
+/-- 35. Theorem: the discriminantQuad is `0` iff the form is a product of two
 polynomials in two variables of degree `≤ 1`. -/
 theorem discriminant_eq_zero_iff_exists_product (A B C D E F : ℂ) :
     discriminantQuad A B C D E F = 0 ↔
@@ -588,7 +642,7 @@ theorem discriminant_eq_zero_iff_exists_product (A B C D E F : ℂ) :
     rw [← hA, ← hB, ← hC, ← hD, ← hE, ← hF] at hd
     exact hd
 
-/-- 35. Example: for `b(x,y) = 2x² + 2xy + y² + 2x + 2y + 2` the discriminantQuad
+/-- 36. Example: for `b(x,y) = 2x² + 2xy + y² + 2x + 2y + 2` the discriminantQuad
 is `1`, so `b` is not a product of two `≤ 1`-degree factors. -/
 example :
     discriminantQuad 2 1 1 1 1 2 = 1 ∧
@@ -612,7 +666,7 @@ example :
     simp [discriminantQuad, det3] at hd
     norm_num at hd
 
-/-- 36. Example: for `f(x,y) = x² + y²` the discriminantQuad is `0`, so it factors
+/-- 37. Example: for `f(x,y) = x² + y²` the discriminantQuad is `0`, so it factors
 into two `≤ 1`-degree factors, but the coefficients cannot all be real. -/
 example :
     discriminantQuad 1 0 1 0 0 0 = 0 ∧
@@ -721,7 +775,7 @@ example :
 
 /-! ## Systems of two quadratic equations -/
 
-/-- 37. Example: the system `x² - y² - 4x + 4 = 0`, `x² + y² - 2x = 0` has
+/-- 38. Example: the system `x² - y² - 4x + 4 = 0`, `x² + y² - 2x = 0` has
 solutions `(1,1)`, `(1,-1)`, `(2,0)`. -/
 example :
     (∀ z w : ℂ,
@@ -759,7 +813,7 @@ example :
   · simp [discriminantQuad, det3]; norm_num
   · simp [discriminantQuad, det3]
 
-/-- 38. Example: for the system `x² + 3y² + 2x - 11 = 0`,
+/-- 39. Example: for the system `x² + 3y² + 2x - 11 = 0`,
 `3x² - y² - 4x - 3 = 0`, the discriminants are `Δ₁ = -36` and `Δ₂ = 13`, so
 direct factorization fails. -/
 example :
@@ -767,7 +821,7 @@ example :
       discriminantQuad 3 0 (-1) (-2) 0 (-3) = 13 := by
   constructor <;> (simp [discriminantQuad, det3]; norm_num)
 
-/-- 39. Theorem: for any complex `k`, the system `f₁ = f₂ = 0` has the same
+/-- 40. Theorem: for any complex `k`, the system `f₁ = f₂ = 0` has the same
 solutions as `f₁ + k f₂ = 0`, `f₂ = 0`. -/
 theorem system_tuned_iff (f₁ f₂ : ℂ → ℂ → ℂ) (k : ℂ) :
     (∀ z w : ℂ, (f₁ z w = 0 ∧ f₂ z w = 0) ↔ (f₁ z w + k * f₂ z w = 0 ∧ f₂ z w = 0)) := by
@@ -779,7 +833,7 @@ theorem system_tuned_iff (f₁ f₂ : ℂ → ℂ → ℂ) (k : ℂ) :
     have : f₁ z w + k * f₂ z w - k * f₂ z w = 0 - k * 0 := by rw [h1, h2]
     simpa using this
 
-/-- 40. Example: solving the previous system by choosing `k`: for
+/-- 41. Example: solving the previous system by choosing `k`: for
 `f₃ = f₁ + k f₂` the discriminantQuad is `(k-3)(13k² + 32k + 12)`, and `k = 3`
 gives `f₃ = 10(x-2)(x+1)`, hence the solutions `(2,±1)`, `(-1,±2)`. -/
 example :
@@ -827,7 +881,7 @@ example :
         obtain ⟨rfl, rfl⟩ := h
         norm_num
 
-/-- 41. Example: solving the quartic `x⁴ - 2x³ - 10x² + 44x - 48 = 0` via the
+/-- 42. Example: solving the quartic `x⁴ - 2x³ - 10x² + 44x - 48 = 0` via the
 system `-2xy + y² + 44x - 10y - 48 = 0`, `x² - y = 0`, tuning `k` using the
 discriminantQuad `Δ₃ = -¼(k+8)(k² + 12k + 108)`. -/
 example :
@@ -892,7 +946,7 @@ example :
         rw [show (Real.sqrt 2 : ℂ) ^ 3 = 2 * Real.sqrt 2 by rw [pow_succ, h2]]
         ring
 
-/-- 42. Theorem: a polynomial of degree `n ≤ 4` with complex coefficients
+/-- 43. Theorem: a polynomial of degree `n ≤ 4` with complex coefficients
 factors into linear factors. -/
 theorem complex_factors_of_degree_le_four (n : ℕ) (hn : 1 ≤ n) (hn4 : n ≤ 4)
     (a : ℕ → ℂ) (h : a 0 ≠ 0) :
@@ -901,7 +955,7 @@ theorem complex_factors_of_degree_le_four (n : ℕ) (hn : 1 ≤ n) (hn4 : n ≤ 
         a 0 * ∏ i : Fin n, (z - x i) := by
   exact factors_helper n hn a h _ rfl (factors_degree n a h)
 
-/-- 43. Theorem [Fundamental theorem of algebra]: every nonconstant polynomial
+/-- 44. Theorem [Fundamental theorem of algebra]: every nonconstant polynomial
 with complex coefficients factors into linear factors. -/
 theorem complex_factors_fta (n : ℕ) (hn : 1 ≤ n) (a : ℕ → ℂ) (h : a 0 ≠ 0) :
     ∃ x : Fin n → ℂ,

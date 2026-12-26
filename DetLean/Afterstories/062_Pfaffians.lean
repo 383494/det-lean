@@ -743,6 +743,396 @@ lemma acf_step_pr_formula (n : ℕ) (A : Matrix (Fin n) (Fin n) ℤ) (p q r : Fi
     simp
   rw [h1, if_neg hpr, h2]
 
+private lemma acf_canon_hform {K : ℕ} (M : Matrix (Fin K) (Fin K) ℤ) (p q : Fin K) (hpq : p ≠ q)
+    (s : ℤ) (i j : Fin K) :
+    (E K q p s * (M * E K p q s)) i j =
+      (if i = q then
+        (if j = q then (M q q + s * M q p) + s * (M p q + s * M p p) else M q j + s * M p j)
+       else (if j = q then M i q + s * M i p else M i j)) := by
+  rw [E_mul_row K (M * E K p q s) p q hpq s, mul_E_column K M p q hpq s]
+  by_cases hi : i = q <;> by_cases hj : j = q <;> simp [hi, hj]
+
+private lemma acf_canon_hcol {K : ℕ} (M : Matrix (Fin K) (Fin K) ℤ) (p q : Fin K) (hpq : p ≠ q)
+    (s : ℤ) (i j : Fin K) (hi : i ≠ q) :
+    (E K q p s * (M * E K p q s)) i j = (if j = q then M i q + s * M i p else M i j) := by
+  rw [acf_canon_hform M p q hpq s i j, if_neg hi]
+
+private lemma acf_canon_reach_antisym {K : ℕ} (A : Matrix (Fin K) (Fin K) ℤ) (hA : IsAntisymmetric K A)
+    {M : Matrix (Fin K) (Fin K) ℤ} (hM : ReachableByMatchedAdditions K A M) : IsAntisymmetric K M := by
+  induction hM with
+  | refl => exact hA
+  | step _ p q hpq s ih => exact (antisymmetric_row_column_ops K _ ih p q hpq s).1
+
+private lemma acf_canon_lift_tail {N m : ℕ} (f : Fin m → Fin N) (hf_inj : Function.Injective f)
+    (M : Matrix (Fin N) (Fin N) ℤ) (hMa : IsAntisymmetric N M)
+    (hM0 : ∀ (i : Fin N) (j : Fin m), (∀ a : Fin m, f a ≠ i) → M i (f j) = 0)
+    (C D : Matrix (Fin m) (Fin m) ℤ)
+    (hCD : ReachableByMatchedAdditions m C D)
+    (hMf : ∀ i j : Fin m, M (f i) (f j) = C i j) :
+    ∃ M' : Matrix (Fin N) (Fin N) ℤ,
+      ReachableByMatchedAdditions N M M' ∧
+      IsAntisymmetric N M' ∧
+      (∀ i j : Fin m, M' (f i) (f j) = D i j) ∧
+      (∀ i j : Fin N, (∀ a, f a ≠ i) ∨ (∀ a, f a ≠ j) → M' i j = M i j) := by
+  induction hCD generalizing M with
+  | refl =>
+    exact ⟨M, ReachableByMatchedAdditions.refl M, hMa, hMf, fun i j _ => rfl⟩
+  | step hprev p q hpq s ih =>
+    obtain ⟨M₁, hM₁reach, hM₁a, hM₁f, hM₁out⟩ := ih M hMa hM0 hMf
+    have hpq' : f p ≠ f q := fun hh => hpq (hf_inj hh)
+    set M₂ := E N (f q) (f p) s * (M₁ * E N (f p) (f q) s) with hM₂def
+    have hM₂reach : ReachableByMatchedAdditions N M M₂ :=
+      ReachableByMatchedAdditions.step hM₁reach (f p) (f q) hpq' s
+    have hM₂a : IsAntisymmetric N M₂ :=
+      (antisymmetric_row_column_ops N M₁ hM₁a (f p) (f q) hpq' s).1
+    refine ⟨M₂, hM₂reach, hM₂a, ?_, ?_⟩
+    · intro i j
+      rw [hM₂def, acf_canon_hform M₁ (f p) (f q) hpq' s, acf_canon_hform _ p q hpq s]
+      simp only [hf_inj.eq_iff, hM₁f]
+    · intro i j hout
+      by_cases hiq : i = f q
+      · subst hiq
+        have hj : ∀ a, f a ≠ j := by
+          rcases hout with h | h
+          · exact absurd rfl (h q)
+          · exact h
+        have hjiq : j ≠ f q := (hj q).symm
+        have h1 : M₂ j (f q) = M j (f q) := by
+          have hc := acf_canon_hcol M₁ (f p) (f q) hpq' s j (f q) hjiq
+          rw [hM₂def, hc, if_pos rfl]
+          have e1 : M₁ j (f q) = M j (f q) := hM₁out j (f q) (Or.inl hj)
+          have e2 : M₁ j (f p) = M j (f p) := hM₁out j (f p) (Or.inl hj)
+          have e3 : M j (f q) = 0 := hM0 j q hj
+          have e4 : M j (f p) = 0 := hM0 j p hj
+          rw [e1, e2, e3, e4]
+          ring
+        have h2 := hM₂a.2 j (f q)
+        have h3 := hMa.2 j (f q)
+        linarith
+      · by_cases hjq : j = f q
+        · subst hjq
+          have hi : ∀ a, f a ≠ i := by
+            rcases hout with h | h
+            · exact h
+            · exact absurd rfl (h q)
+          have hc := acf_canon_hcol M₁ (f p) (f q) hpq' s i (f q) hiq
+          rw [hM₂def, hc, if_pos rfl]
+          have e1 : M₁ i (f q) = M i (f q) := hM₁out i (f q) (Or.inl hi)
+          have e2 : M₁ i (f p) = M i (f p) := hM₁out i (f p) (Or.inl hi)
+          have e3 : M i (f q) = 0 := hM0 i q hi
+          have e4 : M i (f p) = 0 := hM0 i p hi
+          rw [e1, e2, e3, e4]
+          ring
+        · have hc := acf_canon_hcol M₁ (f p) (f q) hpq' s i j hiq
+          rw [hM₂def, hc, if_neg hjq]
+          exact hM₁out i j hout
+
+private lemma acf_canon_clear_row {N : ℕ} (A : Matrix (Fin N) (Fin N) ℤ) (hA : IsAntisymmetric N A)
+    (r p : Fin N) (x : ℤ) (T : Finset (Fin N)) (hrT : r ∉ T) (hpT : p ∉ T)
+    (M : Matrix (Fin N) (Fin N) ℤ) (hM : ReachableByMatchedAdditions N A M)
+    (hp : M r p = x) (hd : ∀ k, x ∣ M r k) :
+    ∃ M' : Matrix (Fin N) (Fin N) ℤ, ReachableByMatchedAdditions N A M' ∧
+      (∀ k ∈ T, M' r k = 0) ∧ (∀ k, k ∉ T → M' r k = M r k) ∧
+      (∀ k, M' p k = M p k) ∧ (∀ k, x ∣ M' r k) := by
+  classical
+  revert hrT hpT
+  induction T using Finset.induction_on generalizing M with
+  | empty =>
+    intro _ _
+    exact ⟨M, hM, by simp, by simp, fun k => rfl, hd⟩
+  | insert t T ht ih =>
+    intro hrT hpT
+    have hrT' : r ∉ T := fun h => hrT (Finset.mem_insert_of_mem h)
+    have hpT' : p ∉ T := fun h => hpT (Finset.mem_insert_of_mem h)
+    have hrt : r ≠ t := by
+      intro h
+      apply hrT
+      rw [h]
+      exact Finset.mem_insert_self t T
+    have hpt : p ≠ t := by
+      intro h
+      apply hpT
+      rw [h]
+      exact Finset.mem_insert_self t T
+    obtain ⟨M₁, hM₁A, hM₁T, hM₁out, hM₁p, hM₁div⟩ := ih M hM hp hd hrT' hpT'
+    have hM₁a : IsAntisymmetric N M₁ := acf_canon_reach_antisym A hA hM₁A
+    have hM₁rp : M₁ r p = x := by rw [hM₁out p hpT', hp]
+    have hcancel : (-(M₁ r t / x)) * x = -(M₁ r t) := by
+      rw [neg_mul, Int.ediv_mul_cancel (hM₁div t)]
+    refine ⟨E N t p (-(M₁ r t / x)) * (M₁ * E N p t (-(M₁ r t / x))),
+      ReachableByMatchedAdditions.step hM₁A p t hpt (-(M₁ r t / x)), ?_, ?_, ?_, ?_⟩
+    · intro k hk
+      rw [acf_canon_hcol M₁ p t hpt _ r k hrt]
+      by_cases hkt : k = t
+      · rw [hkt, if_pos rfl, hM₁rp, hcancel]
+        ring
+      · rw [if_neg hkt]
+        exact hM₁T k ((Finset.mem_insert.mp hk).resolve_left hkt)
+    · intro k hk
+      have hkt : k ≠ t := by
+        intro h
+        exact hk (Finset.mem_insert.mpr (Or.inl h))
+      have hkT : k ∉ T := fun h => hk (Finset.mem_insert_of_mem h)
+      rw [acf_canon_hcol M₁ p t hpt _ r k hrt, if_neg hkt]
+      exact hM₁out k hkT
+    · intro k
+      rw [acf_canon_hcol M₁ p t hpt _ p k hpt]
+      by_cases hkt : k = t
+      · rw [hkt, if_pos rfl, hM₁a.1 p, mul_zero, add_zero]
+        exact hM₁p t
+      · rw [if_neg hkt]
+        exact hM₁p k
+    · intro k
+      rw [acf_canon_hcol M₁ p t hpt _ r k hrt]
+      by_cases hkt : k = t
+      · rw [hkt, if_pos rfl, hM₁rp, hcancel]
+        have hz : M₁ r t + -(M₁ r t) = 0 := by ring
+        rw [hz]
+        exact dvd_zero x
+      · rw [if_neg hkt]
+        exact hM₁div k
+
+private lemma acf_canon_decouple {N : ℕ} (A : Matrix (Fin N) (Fin N) ℤ) (hA : IsAntisymmetric N A)
+    (r o : Fin N) (hro : r ≠ o) (hAne : ∃ i j, A i j ≠ 0) :
+    ∃ M : Matrix (Fin N) (Fin N) ℤ,
+      ReachableByMatchedAdditions N A M ∧ IsAntisymmetric N M ∧
+      (∀ k, k ≠ o → M r k = 0) ∧ (∀ k, k ≠ r → M o k = 0) := by
+  classical
+  obtain ⟨u₀, v₀, huv₀⟩ := hAne
+  have hex : ∃ (M : Matrix (Fin N) (Fin N) ℤ), ReachableByMatchedAdditions N A M ∧
+      ∃ j : Fin N, M r j ≠ 0 := by
+    by_cases hrow : ∃ j, A r j ≠ 0
+    · obtain ⟨j, hj⟩ := hrow
+      exact ⟨A, ReachableByMatchedAdditions.refl A, j, hj⟩
+    · push_neg at hrow
+      have hu : u₀ ≠ r := by
+        intro h
+        apply huv₀
+        rw [h]
+        exact hrow v₀
+      have hv : v₀ ≠ r := by
+        intro h
+        have h1 : A u₀ r = 0 := by
+          have h3 := hA.2 r u₀
+          rw [hrow u₀] at h3
+          linarith [h3]
+        apply huv₀
+        rw [h]
+        exact h1
+      refine ⟨E N r u₀ 1 * (A * E N u₀ r 1), ReachableByMatchedAdditions.step (.refl A) u₀ r hu 1, v₀, ?_⟩
+      rw [acf_canon_hform A u₀ r hu 1 r v₀]
+      simp only [if_pos rfl, if_neg hv, one_mul, hrow v₀, zero_add]
+      exact huv₀
+  let Sset : Set ℕ := { k : ℕ | ∃ (M : Matrix (Fin N) (Fin N) ℤ),
+    ReachableByMatchedAdditions N A M ∧ ∃ j : Fin N, M r j ≠ 0 ∧ (M r j).natAbs = k }
+  obtain ⟨M₁, hM₁, j₁, hj₁⟩ := hex
+  have hSne : ∃ k, k ∈ Sset := ⟨(M₁ r j₁).natAbs, M₁, hM₁, j₁, hj₁, rfl⟩
+  have hspec := Nat.find_spec hSne
+  change ∃ (M : Matrix (Fin N) (Fin N) ℤ), ReachableByMatchedAdditions N A M ∧
+    ∃ j : Fin N, M r j ≠ 0 ∧ (M r j).natAbs = Nat.find hSne at hspec
+  obtain ⟨M₀, hM₀A, v, hxv, hxm⟩ := hspec
+  set m := Nat.find hSne with hmdef
+  set x := M₀ r v with hxdef
+  have hM₀a : IsAntisymmetric N M₀ := acf_canon_reach_antisym A hA hM₀A
+  have hx : x ≠ 0 := hxv
+  have hmin : ∀ (M : Matrix (Fin N) (Fin N) ℤ) (j : Fin N), ReachableByMatchedAdditions N A M →
+      M r j ≠ 0 → m ≤ (M r j).natAbs := by
+    intro M j hM hj
+    exact Nat.find_min' hSne ⟨M, hM, j, hj, rfl⟩
+  have hdiv0 : ∀ k, x ∣ M₀ r k := by
+    intro t
+    by_cases htr : t = r
+    · rw [htr, hM₀a.1 r]; exact dvd_zero x
+    by_cases htv : t = v
+    · rw [htv]
+    have hvt : v ≠ t := Ne.symm htv
+    have htr' : r ≠ t := Ne.symm htr
+    have hM₁A : ReachableByMatchedAdditions N A
+        (E N t v (-(M₀ r t / x)) * (M₀ * E N v t (-(M₀ r t / x)))) :=
+      ReachableByMatchedAdditions.step hM₀A v t hvt (-(M₀ r t / x))
+    set rval := (M₀ r t) % x with hrval
+    have heq : (E N t v (-(M₀ r t / x)) * (M₀ * E N v t (-(M₀ r t / x)))) r t = rval := by
+      rw [acf_canon_hcol M₀ v t hvt (-(M₀ r t / x)) r t htr', if_pos rfl, hrval]
+      have hdiv := Int.ediv_add_emod (M₀ r t) x
+      linear_combination -hdiv
+    have hge : 0 ≤ rval := Int.emod_nonneg _ hx
+    have hlt : rval < (x.natAbs : ℤ) := Int.emod_lt _ hx
+    by_cases hrz : rval = 0
+    · exact Int.dvd_iff_emod_eq_zero.mpr hrz
+    · exfalso
+      have hMne : (E N t v (-(M₀ r t / x)) * (M₀ * E N v t (-(M₀ r t / x)))) r t ≠ 0 := by
+        rw [heq]
+        exact hrz
+      have hmle := hmin _ t hM₁A hMne
+      rw [heq] at hmle
+      omega
+  have hrT : r ∉ Finset.univ.filter (fun k => k ≠ r ∧ k ≠ v) := by simp
+  have hvT : v ∉ Finset.univ.filter (fun k => k ≠ r ∧ k ≠ v) := by simp
+  obtain ⟨M₂, hM₂A, hM₂T, hM₂out, _, _⟩ :=
+    acf_canon_clear_row A hA r v x _ hrT hvT M₀ hM₀A rfl hdiv0
+  have hM₂a : IsAntisymmetric N M₂ := acf_canon_reach_antisym A hA hM₂A
+  have hM₂rv : M₂ r v = x := by rw [hM₂out v hvT]
+  have buildM₄ : ∃ M₄ : Matrix (Fin N) (Fin N) ℤ, ReachableByMatchedAdditions N A M₄ ∧
+      M₄ r o = x ∧ (∀ k, k ≠ o → M₄ r k = 0) := by
+    by_cases hvo : v = o
+    · refine ⟨M₂, hM₂A, by rw [← hvo]; exact hM₂rv, ?_⟩
+      intro k hk
+      by_cases hkr : k = r
+      · rw [hkr]; exact hM₂a.1 r
+      · apply hM₂T k
+        simp only [Finset.mem_filter, Finset.mem_univ, true_and]
+        exact ⟨hkr, fun h => hk (h.trans hvo)⟩
+    · have hvr : v ≠ r := by
+        intro h
+        apply hx
+        rw [hxdef, h]
+        exact hM₀a.1 r
+      have hrv : r ≠ v := Ne.symm hvr
+      have hro' : r ≠ o := hro
+      have hov : o ≠ v := Ne.symm hvo
+      have hM₃A : ReachableByMatchedAdditions N A (E N o v 1 * (M₂ * E N v o 1)) :=
+        ReachableByMatchedAdditions.step hM₂A v o hvo 1
+      have hM₃o : (E N o v 1 * (M₂ * E N v o 1)) r o = x := by
+        rw [acf_canon_hcol M₂ v o hvo 1 r o hro', if_pos rfl]
+        have hoT : o ∈ Finset.univ.filter (fun k => k ≠ r ∧ k ≠ v) := by
+          simp only [Finset.mem_filter, Finset.mem_univ, true_and]
+          exact ⟨Ne.symm hro, Ne.symm hvo⟩
+        rw [hM₂T o hoT, hM₂rv, zero_add]
+        ring
+      have hM₃v : (E N o v 1 * (M₂ * E N v o 1)) r v = x := by
+        rw [acf_canon_hcol M₂ v o hvo 1 r v hro', if_neg hvo, hM₂rv]
+      have hM₃other : ∀ k, k ≠ o → k ≠ v → (E N o v 1 * (M₂ * E N v o 1)) r k = 0 := by
+        intro k hko hkv
+        rw [acf_canon_hcol M₂ v o hvo 1 r k hro', if_neg hko]
+        by_cases hkr : k = r
+        · rw [hkr]; exact hM₂a.1 r
+        · apply hM₂T k
+          simp only [Finset.mem_filter, Finset.mem_univ, true_and]
+          exact ⟨hkr, hkv⟩
+      have hM₄A : ReachableByMatchedAdditions N A
+          (E N v o (-1) * ((E N o v 1 * (M₂ * E N v o 1)) * E N o v (-1))) :=
+        ReachableByMatchedAdditions.step hM₃A o v hov (-1)
+      refine ⟨_, hM₄A, ?_, ?_⟩
+      · rw [acf_canon_hcol _ o v hov (-1) r o hrv, if_neg hov, hM₃o]
+      · intro k hko
+        rw [acf_canon_hcol _ o v hov (-1) r k hrv]
+        by_cases hkv : k = v
+        · rw [if_pos hkv, hM₃v, hM₃o]
+          ring
+        · rw [if_neg hkv]
+          exact hM₃other k hko hkv
+  obtain ⟨M₄, hM₄A, hM₄ro, hM₄row⟩ := buildM₄
+  have hM₄a : IsAntisymmetric N M₄ := acf_canon_reach_antisym A hA hM₄A
+  have hMx : M₄ o r = -x := by
+    have h := hM₄a.2 r o
+    rw [hM₄ro] at h
+    linarith
+  have hd_row_o : ∀ t, x ∣ M₄ o t := by
+    intro t
+    by_cases htr : t = r
+    · rw [htr, hMx]
+      exact dvd_neg.mpr (dvd_refl x)
+    by_cases hto : t = o
+    · rw [hto, hM₄a.1 o]; exact dvd_zero x
+    have hrt : r ≠ t := Ne.symm htr
+    have hto' : o ≠ t := Ne.symm hto
+    have hseq : ∀ S : ℤ, ∃ M₆ : Matrix (Fin N) (Fin N) ℤ, ReachableByMatchedAdditions N A M₆ ∧
+        M₆ r t = S * x - M₄ o t := by
+      intro S
+      set M₅ := E N t r S * (M₄ * E N r t S) with hM₅def
+      have hM₅A : ReachableByMatchedAdditions N A M₅ := ReachableByMatchedAdditions.step hM₄A r t hrt S
+      have hM₅ot : M₅ o t = M₄ o t - S * x := by
+        rw [hM₅def, acf_canon_hcol M₄ r t hrt S o t hto', if_pos rfl, hMx]
+        ring
+      have hM₅rt : M₅ r t = 0 := by
+        rw [hM₅def, acf_canon_hcol M₄ r t hrt S r t hrt, if_pos rfl, hM₄row t hto, hM₄a.1 r]
+        ring
+      refine ⟨E N r o (-1) * (M₅ * E N o r (-1)), ReachableByMatchedAdditions.step hM₅A o r (Ne.symm hro) (-1), ?_⟩
+      rw [acf_canon_hform M₅ o r (Ne.symm hro) (-1) r t, if_pos rfl, if_neg htr, hM₅rt, hM₅ot]
+      ring
+    obtain ⟨M₆, hM₆A, hentry⟩ := hseq (M₄ o t / x)
+    have heq : M₆ r t = -((M₄ o t) % x) := by
+      rw [hentry]
+      have hdiv := Int.ediv_add_emod (M₄ o t) x
+      linear_combination hdiv
+    have hge : 0 ≤ (M₄ o t) % x := Int.emod_nonneg _ hx
+    have hlt : (M₄ o t) % x < (x.natAbs : ℤ) := Int.emod_lt _ hx
+    by_cases hrz : (M₄ o t) % x = 0
+    · exact Int.dvd_iff_emod_eq_zero.mpr hrz
+    · exfalso
+      have hMne : M₆ r t ≠ 0 := by rw [heq]; exact neg_ne_zero.mpr hrz
+      have hmle := hmin M₆ t hM₆A hMne
+      rw [heq] at hmle
+      omega
+  have hoT : o ∉ Finset.univ.filter (fun k => k ≠ r ∧ k ≠ o) := by simp
+  have hrT2 : r ∉ Finset.univ.filter (fun k => k ≠ r ∧ k ≠ o) := by simp
+  obtain ⟨M₇, hM₇A, hM₇T, _, hM₇rowr, _⟩ :=
+    acf_canon_clear_row A hA o r (-x) _ hoT hrT2 M₄ hM₄A hMx (by
+      intro k
+      exact neg_dvd.mpr (hd_row_o k))
+  have hM₇a : IsAntisymmetric N M₇ := acf_canon_reach_antisym A hA hM₇A
+  refine ⟨M₇, hM₇A, hM₇a, ?_, ?_⟩
+  · intro k hko
+    rw [hM₇rowr k]
+    by_cases hkr : k = r
+    · rw [hkr]; exact hM₄a.1 r
+    · exact hM₄row k hko
+  · intro k hkr
+    by_cases hko : k = o
+    · rw [hko]; exact hM₇a.1 o
+    · apply hM₇T k
+      simp only [Finset.mem_filter, Finset.mem_univ, true_and]
+      exact ⟨hkr, hko⟩
+
+private lemma acf_canon_ce_zero (m : ℕ) (i j : Fin m) :
+    canonicalEntry m (fun _ => 0) i j = 0 := by
+  unfold canonicalEntry
+  split_ifs <;> simp
+
+private lemma acf_canon_ce_tail (m : ℕ) (b : ℕ → ℤ) (i j : Fin m) :
+    canonicalEntry (m + 2) b ⟨(i : ℕ) + 2, by omega⟩ ⟨(j : ℕ) + 2, by omega⟩ =
+      canonicalEntry m (fun k => b (k + 1)) i j := by
+  unfold canonicalEntry
+  have h2i : ((⟨(i : ℕ) + 2, by omega⟩ : Fin (m + 2)) : ℕ) = (i : ℕ) + 2 := rfl
+  have h2j : ((⟨(j : ℕ) + 2, by omega⟩ : Fin (m + 2)) : ℕ) = (j : ℕ) + 2 := rfl
+  rw [h2i, h2j]
+  have hdiv : ∀ x : ℕ, (x + 2) / 2 = x / 2 + 1 := fun x => by omega
+  have hmod : ∀ x : ℕ, (x + 2) % 2 = x % 2 := fun x => by omega
+  rw [hdiv, hdiv, hmod]
+  by_cases hij : i = j
+  · subst hij
+    simp
+  · rw [if_neg (show ¬ (⟨(i:ℕ)+2, _⟩ : Fin (m+2)) = ⟨(j:ℕ)+2, _⟩ from fun h => hij (Fin.ext (by simp at h; omega))),
+      if_neg hij]
+    by_cases h : (i : ℕ) / 2 = (j : ℕ) / 2
+    · rw [if_pos (by omega : (i:ℕ)/2+1 = (j:ℕ)/2+1), if_pos h]
+    · rw [if_neg (by omega : ¬ ((i:ℕ)/2+1) = ((j:ℕ)/2+1)), if_neg h]
+
+private lemma acf_canon_ce_mixed_r (m : ℕ) (b : ℕ → ℤ) (i j : Fin (m + 2))
+    (hi : (i : ℕ) < 2) (hj : 2 ≤ (j : ℕ)) : canonicalEntry (m + 2) b i j = 0 := by
+  unfold canonicalEntry
+  rw [if_neg (by intro h; have := congrArg Fin.val h; simp only at this; omega)]
+  rw [if_neg (by omega : ¬ ((i : ℕ) / 2 = (j : ℕ) / 2))]
+
+private lemma acf_canon_ce_mixed_l (m : ℕ) (b : ℕ → ℤ) (i j : Fin (m + 2))
+    (hi : 2 ≤ (i : ℕ)) (hj : (j : ℕ) < 2) : canonicalEntry (m + 2) b i j = 0 := by
+  unfold canonicalEntry
+  rw [if_neg (by intro h; have := congrArg Fin.val h; simp only at this; omega)]
+  rw [if_neg (by omega : ¬ ((i : ℕ) / 2 = (j : ℕ) / 2))]
+
+private lemma acf_canon_ce_first (m : ℕ) (x : ℤ) (b_tail : ℕ → ℤ)
+    (z o : Fin (m + 2)) (hz : (z : ℕ) = 0) (ho : (o : ℕ) = 1) :
+    canonicalEntry (m + 2) (fun k => if k = 0 then x else b_tail (k - 1)) z z = 0 ∧
+    canonicalEntry (m + 2) (fun k => if k = 0 then x else b_tail (k - 1)) z o = x ∧
+    canonicalEntry (m + 2) (fun k => if k = 0 then x else b_tail (k - 1)) o z = -x ∧
+    canonicalEntry (m + 2) (fun k => if k = 0 then x else b_tail (k - 1)) o o = 0 := by
+  have hzo : z ≠ o := by
+    intro h
+    have := congrArg Fin.val h
+    omega
+  have hoz : o ≠ z := Ne.symm hzo
+  refine ⟨?_, ?_, ?_, ?_⟩ <;> simp [canonicalEntry, hzo, hoz, hz, ho]
+
 /-- 17. Theorem: for an `n`-square antisymmetric `A`, simultaneous column and
 row additions (a column addition followed by the corresponding row addition)
 turn `A` into block form with `2 × 2` diagonal blocks `[[0, b_i], [-b_i, 0]]`
@@ -751,14 +1141,208 @@ turn `A` into block form with `2 × 2` diagonal blocks `[[0, b_i], [-b_i, 0]]`
 The matrix `V` is not arbitrary: it is a product of the elementary additions
 actually performed, as recorded by `ReachableByMatchedAdditions`.
 
-Proof not yet formalized (`sorry`): the book inducts on `n`, first clearing
-rows/columns `1`, `2` with matched additions and then applying the induction
-hypothesis to the trailing `(n-2)`-square antisymmetric submatrix. -/
+Proof: by induction on `n`, clearing rows/columns `1`, `2` with matched additions
+and applying the induction hypothesis to the trailing `(n-2)`-square antisymmetric
+submatrix. -/
 theorem antisymmetric_canonical_form (n : ℕ) (A : Matrix (Fin n) (Fin n) ℤ)
     (hA : IsAntisymmetric n A) :
     ∃ (B : Matrix (Fin n) (Fin n) ℤ) (b : ℕ → ℤ),
       ReachableByMatchedAdditions n A B ∧ ∀ i j : Fin n, B i j = canonicalEntry n b i j := by
-  sorry
+  have main : ∀ m : ℕ, ∀ (A : Matrix (Fin m) (Fin m) ℤ), IsAntisymmetric m A →
+      ∃ (B : Matrix (Fin m) (Fin m) ℤ) (b : ℕ → ℤ),
+        ReachableByMatchedAdditions m A B ∧ ∀ i j : Fin m, B i j = canonicalEntry m b i j := by
+    intro m
+    induction m using Nat.strong_induction_on with
+    | _ m ih =>
+      intro A hA
+      rcases m with _ | _ | m
+      · exact ⟨A, fun _ => 0, ReachableByMatchedAdditions.refl A, fun i _ => Fin.elim0 i⟩
+      · refine ⟨A, fun _ => 0, ReachableByMatchedAdditions.refl A, ?_⟩
+        intro i j
+        have hij : i = j := by
+          apply Fin.ext
+          have := i.isLt
+          have := j.isLt
+          omega
+        rw [hij, hA.1 j]
+        simp [canonicalEntry]
+      · have hz : (⟨0, by omega⟩ : Fin (m + 2)) ≠ ⟨1, by omega⟩ := by
+          intro h
+          have := congrArg Fin.val h
+          simp at this
+        by_cases hAne : ∃ i j : Fin (m + 2), A i j ≠ 0
+        · obtain ⟨M, hMA, hMa, hMr, hMo⟩ :=
+            acf_canon_decouple A hA (⟨0, by omega⟩ : Fin (m + 2)) (⟨1, by omega⟩ : Fin (m + 2)) hz hAne
+          set z : Fin (m + 2) := ⟨0, by omega⟩ with hzdef
+          set o : Fin (m + 2) := ⟨1, by omega⟩ with hodef
+          set x := M z o with hxdef
+          set f : Fin m → Fin (m + 2) := fun a => ⟨(a : ℕ) + 2, by omega⟩ with hfdef
+          have hfval : ∀ a : Fin m, ((f a : Fin (m + 2)) : ℕ) = (a : ℕ) + 2 := by
+            intro a; rw [hfdef]
+          have hf_inj : Function.Injective f := by
+            intro a b hab
+            apply Fin.ext
+            have := congrArg Fin.val hab
+            rw [hfval, hfval] at this
+            omega
+          have hzo : z ≠ o := by
+            apply Fin.ne_of_val_ne
+            rw [hzdef, hodef]
+            omega
+          have zval : (z : ℕ) = 0 := by rw [hzdef]
+          have oval : (o : ℕ) = 1 := by rw [hodef]
+          have out_mem : ∀ (i : Fin (m + 2)), (∀ a : Fin m, f a ≠ i) → i = z ∨ i = o := by
+            intro i hi
+            have hil : (i : ℕ) < 2 := by
+              by_cases h : (i : ℕ) < 2
+              · exact h
+              · exfalso
+                have ha : ∃ a : Fin m, f a = i := by
+                  refine ⟨⟨(i : ℕ) - 2, by have := i.isLt; omega⟩, ?_⟩
+                  apply Fin.ext
+                  rw [hfval]
+                  show (i : ℕ) - 2 + 2 = (i : ℕ)
+                  omega
+                obtain ⟨a, ha⟩ := ha
+                exact hi a ha
+            by_cases h0 : (i : ℕ) = 0
+            · left; apply Fin.ext; rw [zval]; exact h0
+            · right; apply Fin.ext; rw [oval]; omega
+          have f_ne_z : ∀ a : Fin m, f a ≠ z := by
+            intro a h
+            have h1 := hfval a
+            have h2 := congrArg Fin.val h
+            omega
+          have f_ne_o : ∀ a : Fin m, f a ≠ o := by
+            intro a h
+            have h1 := hfval a
+            have h2 := congrArg Fin.val h
+            omega
+          set C := M.submatrix f f with hCdef
+          have hC : IsAntisymmetric m C := ⟨fun i => hMa.1 (f i), fun i j => hMa.2 (f i) (f j)⟩
+          obtain ⟨D, b_tail, hCD, hDb⟩ := ih m (by omega) C hC
+          have hM0 : ∀ (i : Fin (m + 2)) (j : Fin m), (∀ a : Fin m, f a ≠ i) → M i (f j) = 0 := by
+            intro i j hi
+            rcases out_mem i hi with hiz | hio
+            · rw [hiz]
+              exact hMr (f j) (f_ne_o j)
+            · rw [hio]
+              exact hMo (f j) (f_ne_z j)
+          have hMf : ∀ i j : Fin m, M (f i) (f j) = C i j := fun i j => rfl
+          obtain ⟨B, hMB, hBa, hBtail, hBout⟩ :=
+            acf_canon_lift_tail f hf_inj M hMa hM0 C D hCD hMf
+          have hAB : ReachableByMatchedAdditions (m + 2) A B := acf_reachable_trans hMA hMB
+          refine ⟨B, (fun k => if k = 0 then x else b_tail (k - 1)), hAB, ?_⟩
+          intro i j
+          have hMi : ∀ (i j : Fin (m + 2)), (∀ a : Fin m, f a ≠ i) → B i j = M i j :=
+            fun i j h => hBout i j (Or.inl h)
+          have hMj : ∀ (i j : Fin (m + 2)), (∀ a : Fin m, f a ≠ j) → B i j = M i j :=
+            fun i j h => hBout i j (Or.inr h)
+          by_cases hi2 : (i : ℕ) < 2
+          · have hfi : ∀ a : Fin m, f a ≠ i := by
+              intro a h
+              have h1 := hfval a
+              have h2 := congrArg Fin.val h
+              omega
+            by_cases hj2 : (j : ℕ) < 2
+            · have hzi : i = z ∨ i = o := by
+                by_cases h0 : (i : ℕ) = 0
+                · left; exact Fin.ext (by rw [zval]; exact h0)
+                · right; exact Fin.ext (by rw [oval]; omega)
+              have hzj : j = z ∨ j = o := by
+                by_cases h0 : (j : ℕ) = 0
+                · left; exact Fin.ext (by rw [zval]; exact h0)
+                · right; exact Fin.ext (by rw [oval]; omega)
+              obtain ⟨hzz, hzo', hoz', hoo⟩ :=
+                acf_canon_ce_first m x b_tail z o zval oval
+              rcases hzi with hiz | hiz <;> rcases hzj with hjz | hjz
+              · subst i; subst j
+                exact (hMi z z hfi).trans ((hMa.1 z).trans hzz.symm)
+              · subst i; subst j
+                exact (hMi z o hfi).trans hzo'.symm
+              · subst i; subst j
+                have hMoz : M o z = -x := by
+                  have hs := hMa.2 z o
+                  have hMzo : M z o = x := hxdef.symm
+                  rw [hMzo] at hs
+                  linarith
+                exact (hMi o z hfi).trans (hMoz.trans hoz'.symm)
+              · subst i; subst j
+                exact (hMi o o hfi).trans ((hMa.1 o).trans hoo.symm)
+            · have hjne_o : j ≠ o := by
+                intro h
+                have h2 := congrArg Fin.val h
+                rw [oval] at h2
+                omega
+              have hjne_z : j ≠ z := by
+                intro h
+                have h2 := congrArg Fin.val h
+                rw [zval] at h2
+                omega
+              have hM0ij : M i j = 0 := by
+                rcases out_mem i hfi with hiz | hio
+                · rw [hiz]; exact hMr j hjne_o
+                · rw [hio]; exact hMo j hjne_z
+              rw [hMi i j hfi, hM0ij]
+              exact (acf_canon_ce_mixed_r m _ i j hi2 (by omega)).symm
+          · have hi2' : 2 ≤ (i : ℕ) := by omega
+            by_cases hj2 : (j : ℕ) < 2
+            · have hfj : ∀ a : Fin m, f a ≠ j := by
+                intro a h
+                have h1 := hfval a
+                have h2 := congrArg Fin.val h
+                omega
+              have hine_z : i ≠ z := by
+                intro h
+                have h2 := congrArg Fin.val h
+                rw [zval] at h2
+                omega
+              have hine_o : i ≠ o := by
+                intro h
+                have h2 := congrArg Fin.val h
+                rw [oval] at h2
+                omega
+              have hM0ij : M i j = 0 := by
+                rcases out_mem j hfj with hjz | hjo
+                · rw [hjz]
+                  have hMzi : M z i = 0 := hMr i hine_o
+                  have hskew := hMa.2 z i
+                  rw [hMzi] at hskew
+                  linarith
+                · rw [hjo]
+                  have hMoi : M o i = 0 := hMo i hine_z
+                  have hskew := hMa.2 o i
+                  rw [hMoi] at hskew
+                  linarith
+              rw [hMj i j hfj, hM0ij]
+              exact (acf_canon_ce_mixed_l m _ i j hi2' hj2).symm
+            · have hi2' : 2 ≤ (i : ℕ) := by omega
+              have hj2' : 2 ≤ (j : ℕ) := by omega
+              let i' : Fin m := ⟨(i : ℕ) - 2, by have := i.isLt; omega⟩
+              let j' : Fin m := ⟨(j : ℕ) - 2, by have := j.isLt; omega⟩
+              have hfi : f i' = i := by
+                apply Fin.ext
+                rw [hfval]
+                show (i : ℕ) - 2 + 2 = (i : ℕ)
+                omega
+              have hfj : f j' = j := by
+                apply Fin.ext
+                rw [hfval]
+                show (j : ℕ) - 2 + 2 = (j : ℕ)
+                omega
+              calc B i j = B (f i') (f j') := by rw [hfi, hfj]
+                _ = D i' j' := hBtail i' j'
+                _ = canonicalEntry m b_tail i' j' := hDb i' j'
+                _ = canonicalEntry (m + 2) (fun k => if k = 0 then x else b_tail (k - 1)) (f i') (f j') := by
+                    rw [hfdef, acf_canon_ce_tail]
+                    congr 1
+                _ = canonicalEntry (m + 2) (fun k => if k = 0 then x else b_tail (k - 1)) i j := by rw [hfi, hfj]
+        · push_neg at hAne
+          refine ⟨A, fun _ => 0, ReachableByMatchedAdditions.refl A, ?_⟩
+          intro i j
+          rw [hAne i j]
+          exact (acf_canon_ce_zero (m + 2) i j).symm
+  exact main n A hA
 
 /-- 18. Theorem: there are `E₁, …, E_w` of the form `E(n;p,q;s)` such that, with
 `V = E₁ E₂ ⋯ E_w`, `Vᵀ A V` is the antisymmetric matrix of the canonical form. -/
@@ -770,9 +1354,91 @@ theorem antisymmetric_diagonalizable_by_E (n : ℕ) (A : Matrix (Fin n) (Fin n) 
         (((List.ofFn fun k : Fin w => E n (p k) (q k) (s k)).prod)ᵀ * A *
           (List.ofFn fun k : Fin w => E n (p k) (q k) (s k)).prod) i j
           = canonicalEntry n b i j) := by
-  sorry
+  obtain ⟨B, b, hreach, hB⟩ := antisymmetric_canonical_form n A hA
+  obtain ⟨l, hl, hB_eq⟩ := acf_reachable_exists_list hreach
+  obtain ⟨w, p, q, s, hpq, heq⟩ := acf_list_to_ofFn l hl
+  refine ⟨w, p, q, s, b, hpq, ?_⟩
+  intro i j
+  rw [heq, ← hB_eq]
+  exact hB i j
 
 /-! ## The pfaffian -/
+/-- The index in `Fin (m+1)` corresponding to `j` after deleting `i` from `Fin (m+2)`. -/
+private def delQ {k : ℕ} (i j : Fin (k + 2)) : Fin (k + 1) :=
+  ⟨if (j : ℕ) < (i : ℕ) then (j : ℕ) else (j : ℕ) - 1, by
+    have := j.isLt
+    split_ifs <;> omega⟩
+
+private lemma delQ_val {m : ℕ} (i j : Fin (m + 2)) :
+    (delQ i j).val = if (j : ℕ) < (i : ℕ) then (j : ℕ) else (j : ℕ) - 1 := rfl
+
+private lemma delIdx_castSucc_val {n : ℕ} (x : Fin n) : x.castSucc.val = x.val := rfl
+private lemma delIdx_succ_val {n : ℕ} (x : Fin n) : x.succ.val = x.val + 1 := rfl
+
+private lemma succAbove_delQ {m : ℕ} (i j : Fin (m + 2)) (hij : i ≠ j) :
+    Fin.succAbove i (delQ i j) = j := by
+  have hne : i.val ≠ j.val := fun h => hij (Fin.ext h)
+  apply Fin.ext
+  rw [Fin.succAbove]
+  by_cases h : (delQ i j).castSucc.val < i.val
+  · rw [if_pos (Fin.lt_def.mpr h), delIdx_castSucc_val, delQ_val] at *
+    split_ifs at * <;> omega
+  · rw [if_neg (fun hc => h (Fin.lt_def.mp hc)), delIdx_castSucc_val, delIdx_succ_val, delQ_val] at *
+    split_ifs at * <;> omega
+
+/-- The increasing enumeration of `Fin (m+2)` with `i` and `j` removed. -/
+private def delIdx {m : ℕ} (i j : Fin (m + 2)) (a : Fin m) : Fin (m + 2) :=
+  Fin.succAbove i (Fin.succAbove (delQ i j) a)
+
+private lemma delIdx_strictMono {m : ℕ} (i j : Fin (m + 2)) : StrictMono (delIdx i j) :=
+  (Fin.strictMono_succAbove _).comp (Fin.strictMono_succAbove _)
+
+private lemma delIdx_injective {m : ℕ} (i j : Fin (m + 2)) : Function.Injective (delIdx i j) :=
+  (delIdx_strictMono i j).injective
+
+private lemma delIdx_ne_left {m : ℕ} (i j : Fin (m + 2)) (_hij : i ≠ j) (a : Fin m) :
+    delIdx i j a ≠ i := Fin.succAbove_ne _ _
+
+private lemma delIdx_ne_right {m : ℕ} (i j : Fin (m + 2)) (hij : i ≠ j) (a : Fin m) :
+    delIdx i j a ≠ j := by
+  intro h
+  have h' : Fin.succAbove i (Fin.succAbove (delQ i j) a) = Fin.succAbove i (delQ i j) := by
+    rw [succAbove_delQ i j hij]
+    exact h
+  exact Fin.succAbove_ne (delQ i j) a (Fin.succAbove_right_injective h')
+
+private lemma delIdx_range {m : ℕ} (i j : Fin (m + 2)) (hij : i ≠ j) :
+    Set.range (delIdx i j) = {x : Fin (m + 2) | x ≠ i ∧ x ≠ j} := by
+  ext x
+  simp only [Set.mem_range, Set.mem_setOf_eq]
+  constructor
+  · rintro ⟨a, rfl⟩
+    exact ⟨delIdx_ne_left i j hij a, delIdx_ne_right i j hij a⟩
+  · rintro ⟨hxi, hxj⟩
+    obtain ⟨b, hb⟩ := Fin.exists_succAbove_eq hxi
+    have hbq : b ≠ delQ i j := by
+      intro h
+      have hb' : x = Fin.succAbove i b := hb.symm
+      rw [h, succAbove_delQ i j hij] at hb'
+      exact hxj hb'
+    obtain ⟨a, ha⟩ := Fin.exists_succAbove_eq hbq
+    refine ⟨a, ?_⟩
+    rw [delIdx, ha, hb]
+
+private lemma delIdx_unique {m : ℕ} {i j : Fin (m + 2)} (hij : i ≠ j)
+    (f : Fin m → Fin (m + 2)) (hf : StrictMono f)
+    (hfr : Set.range f = {x : Fin (m + 2) | x ≠ i ∧ x ≠ j}) : f = delIdx i j := by
+  apply (StrictMono.range_inj hf (delIdx_strictMono i j)).mp
+  rw [hfr, delIdx_range i j hij]
+
+private lemma delIdx_comm {m : ℕ} (i j : Fin (m + 2)) (hij : i ≠ j) :
+    delIdx i j = delIdx j i := by
+  apply delIdx_unique hij.symm (delIdx i j) (delIdx_strictMono i j)
+  rw [delIdx_range i j hij]
+  ext x
+  simp only [Set.mem_setOf_eq]
+  tauto
+
 /-- The matrix obtained from `A` by deleting rows and columns `i` and `j`. -/
 def deleteIJ {n : ℕ} (A : Matrix (Fin n) (Fin n) ℤ) (i j : Fin n) (_hij : i ≠ j) :
     Matrix (Fin (n - 2)) (Fin (n - 2)) ℤ :=
@@ -781,8 +1447,7 @@ def deleteIJ {n : ℕ} (A : Matrix (Fin n) (Fin n) ℤ) (i j : Fin n) (_hij : i 
   | 1 => fun a => Fin.elim0 a
   | _ + 2 =>
     (A.submatrix (Fin.succAbove i) (Fin.succAbove i)).submatrix
-      (Fin.succAbove (Fin.predAbove i j)) (Fin.succAbove (Fin.predAbove i j))
-
+      (Fin.succAbove (delQ i j)) (Fin.succAbove (delQ i j))
 
 private lemma card_Iio_fin {N : ℕ} (y : Fin N) : (Finset.Iio y).card = (y : ℕ) := by
   have h : Finset.Iio y = Finset.univ.filter (fun i : Fin N => i < y) := by
@@ -989,24 +1654,22 @@ private lemma compEmb_eq {N : ℕ} (j : Fin N) (hj : 0 < (j : ℕ)) (hcard : (Fi
 -- the double `succAbove` used by `deleteIJ` is strictly monotone
 private lemma strictMono_cidx {n : ℕ} (j : Fin (n+2)) :
     StrictMono (fun a' : Fin ((n+2) - 2) =>
-      (Fin.succAbove (⟨0, by have := j.isLt; omega⟩ : Fin (n+2))
-        (Fin.succAbove (Fin.predAbove (⟨0, by have := j.isLt; omega⟩ : Fin (n+2)) j) a'))) :=
-  (Fin.strictMono_succAbove _).comp (Fin.strictMono_succAbove _)
+      delIdx (m := n) (⟨0, by have := j.isLt; omega⟩ : Fin (n+2)) j a') :=
+  delIdx_strictMono _ _
 
 -- the double `succAbove` used by `deleteIJ` lands in the complement of `{0, j}`
 private lemma mem_cidx {n : ℕ} (j : Fin (n+2)) (hj : 0 < (j : ℕ)) (a' : Fin ((n+2) - 2)) :
-    (Fin.succAbove (⟨0, by have := j.isLt; omega⟩ : Fin (n+2))
-        (Fin.succAbove (Fin.predAbove (⟨0, by have := j.isLt; omega⟩ : Fin (n+2)) j) a')) ∈
+    delIdx (m := n) (⟨0, by have := j.isLt; omega⟩ : Fin (n+2)) j a' ∈
       (Finset.univ \ {(⟨0, by have := j.isLt; omega⟩ : Fin (n+2)), j}) := by
+  have h0j : (⟨0, by have := j.isLt; omega⟩ : Fin (n+2)) ≠ j := by
+    intro h
+    have hv := congrArg Fin.val h
+    simp only [Fin.val_mk] at hv
+    omega
   rw [Finset.mem_sdiff]
   refine ⟨Finset.mem_univ _, ?_⟩
   rw [Finset.mem_insert, Finset.mem_singleton]
-  have hq : (⟨0, by have := j.isLt; omega⟩ : Fin (n+2)).succAbove
-      (Fin.predAbove (⟨0, by have := j.isLt; omega⟩ : Fin (n+2)) j) = j :=
-    Fin.succAbove_predAbove (by simpa using hj.ne')
-  rintro (h | h)
-  · exact Fin.succAbove_ne _ _ h
-  · exact Fin.succAbove_ne _ _ (Fin.succAbove_right_inj.mp (h.trans hq.symm))
+  exact not_or.mpr ⟨delIdx_ne_left _ _ h0j _, delIdx_ne_right _ _ h0j _⟩
 
 /-- `deleteIJ A 0 j` is the submatrix of `A` on the complement of `{0, j}`,
 indexed increasingly (stated with the size `n + 2` explicit). -/
@@ -2393,8 +3056,11 @@ lemma interleave_apply (m : ℕ) (x : Fin m ⊕ Fin m) : interleave m x = interl
 end PfCanon2
 /-! ## Block matrices -/
 
-/-- The `2m`-square antisymmetric matrix with `2 × 2` diagonal blocks
-`[[0, b_i], [-b_i, 0]]`. -/
+/-- The `2m`-square antisymmetric block matrix `[[0, diag b], [-diag b, 0]]`,
+with off-diagonal `m × m` blocks `0`, `diag b` and `-diag b`, `0` (equal to
+`symplecticEmbedding (Matrix.diagonal b)`).  This is not a matrix of interleaved
+`2 × 2` diagonal blocks; the interleaved `2 × 2`-block matrix used for item 27(3)
+is `Det.Det.interleavedBlock`. -/
 def blockAntisymmetric (m : ℕ) (b : Fin m → ℤ) : Matrix (Fin (m + m)) (Fin (m + m)) ℤ :=
   Matrix.reindex finSumFinEquiv finSumFinEquiv
     (Matrix.fromBlocks (0 : Matrix (Fin m) (Fin m) ℤ)
@@ -2665,20 +3331,1128 @@ theorem pfaffian_multilinear_row_column (n : ℕ) (A B C : Matrix (Fin n) (Fin n
   rw [pfaffian_eq_pfPerm, pfaffian_eq_pfPerm, pfaffian_eq_pfPerm]
   exact multilinear_pfPerm n A B C q s t hoff hq
 
+section PfSwapClean
+
+-- Self-contained private helpers for the pfaffian swap identity.
+private def lInv {α : Type} [LinearOrder α] : List α → ℕ
+  | [] => 0
+  | a :: l => (l.filter (fun b => b < a)).length + lInv l
+
+private lemma lInv_cons {α : Type} [LinearOrder α] (a : α) (l : List α) :
+    lInv (a :: l) = (l.filter (fun b => b < a)).length + lInv l := rfl
+
+private lemma listInv_one {α : Type} [LinearOrder α] (a : α) : lInv [a] = 0 := rfl
+
+private lemma lInv_pair {α : Type} [LinearOrder α] (a b : α) :
+    lInv [a, b] = if b < a then 1 else 0 := by
+  rw [lInv_cons, listInv_one, List.filter_cons, List.filter_nil, add_zero]
+  by_cases h : b < a <;> simp [h]
+
+private def lCrossInv {α : Type} [LinearOrder α] (l₁ l₂ : List α) : ℕ :=
+  (l₁.map fun x => (l₂.filter fun y => y < x).length).sum
+
+private lemma lCrossInv_nil_left {α : Type} [LinearOrder α] (l : List α) : lCrossInv [] l = 0 := rfl
+
+private lemma lCrossInv_cons {α : Type} [LinearOrder α] (a : α) (l₁ l₂ : List α) :
+    lCrossInv (a :: l₁) l₂ = (l₂.filter fun y => y < a).length + lCrossInv l₁ l₂ := by
+  simp [lCrossInv]
+
+/-- The inversion count of a concatenation splits into the inversions of the two
+parts and the cross inversions between them. -/
+private lemma lListInv_append {α : Type} [LinearOrder α] (l₁ l₂ : List α) :
+    lInv (l₁ ++ l₂) = lInv l₁ + lInv l₂ + lCrossInv l₁ l₂ := by
+  induction l₁ with
+  | nil => simp [lInv, lCrossInv]
+  | cons a t ih =>
+    rw [List.cons_append, lInv_cons, ih, lInv_cons, lCrossInv_cons, List.filter_append,
+      List.length_append]
+    omega
+
+
+/-- Inversions contributed by a single adjacent pair `[a, b]` against the tail. -/
+private lemma lPairAppendInv {α : Type} [LinearOrder α] (a b : α) (t : List α) :
+    lInv ((a :: b :: []) ++ t) = (t.filter (fun x => x < a)).length +
+      (t.filter (fun x => x < b)).length + (if b < a then 1 else 0) + lInv t := by
+  rw [lListInv_append]
+  simp only [lInv_cons, lInv, List.filter_cons, List.filter_nil, List.length_nil,
+    Nat.add_zero]
+  rw [lCrossInv_cons, lCrossInv_cons]
+  simp only [lCrossInv_nil_left, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil,
+    Nat.add_zero]
+  have h : ([b].filter (fun x => x < a)).length = if b < a then 1 else 0 := by
+    rw [List.filter_cons, List.filter_nil]
+    by_cases hb : b < a <;> simp [hb]
+  simp only [List.filter_cons, List.filter_nil, List.length_nil, Nat.add_zero] at *
+  rw [h]
+  omega
+
+private def pfFlipNum {n : ℕ} (e : Equiv.Perm (Fin n)) (σ : Equiv.Perm (Fin n)) : ℕ :=
+  (Finset.univ.filter (fun i => i < σ i ∧ e (σ i) < e i)).card
+
+/-- The inversion number of `e`, as a set of pairs. -/
+private def pfInvNum {n : ℕ} (e : Equiv.Perm (Fin n)) : ℕ :=
+  (Finset.univ.filter (fun p : Fin n × Fin n => p.1 < p.2 ∧ e p.2 < e p.1)).card
+private lemma pfSignInvNum {n : ℕ} (_hn : 2 ≤ n) (e : Equiv.Perm (Fin n)) :
+    (e.sign : ℤ) = (-1) ^ pfInvNum e := by
+  set f : Fin n × Fin n → ℤ := fun p => if e p.1 < e p.2 then (1 : ℤ) else -1 with hf
+  have h1 : (e.sign : ℤ) = ∏ j, ∏ i ∈ Finset.Iio j, f ⟨i, j⟩ := by
+    have h := congrArg (fun u : ℤˣ => (u : ℤ)) e.sign_eq_prod_prod_Iio
+    push_cast at h
+    rw [h]
+    exact Finset.prod_congr rfl fun j _ => Finset.prod_congr rfl fun i _ => by
+      simp only [hf]
+      by_cases h : e i < e j
+      · rw [if_pos h, if_pos h]; norm_num
+      · rw [if_neg h, if_neg h]; norm_num
+  have h2 : ∏ j, ∏ i ∈ Finset.Iio j, f ⟨i, j⟩ =
+      ∏ p ∈ (Finset.univ : Finset (Fin n × Fin n)).filter (fun p => p.1 < p.2), f p := by
+    have hi : ∀ j : Fin n, Finset.Iio j = Finset.univ.filter (fun i : Fin n => i < j) :=
+      fun j => by ext i; simp
+    simp_rw [hi, Finset.prod_filter]
+    rw [show ∏ p : Fin n × Fin n, (if p.1 < p.2 then f p else 1) =
+        ∏ p ∈ (Finset.univ : Finset (Fin n)) ×ˢ (Finset.univ : Finset (Fin n)),
+          (if p.1 < p.2 then f p else 1) from by simp]
+    rw [Finset.prod_product_right]
+  have h3 : ∏ p ∈ (Finset.univ : Finset (Fin n × Fin n)).filter (fun p => p.1 < p.2), f p =
+      (-1) ^ pfInvNum e := by
+    set S := (Finset.univ : Finset (Fin n × Fin n)).filter (fun p => p.1 < p.2) with hS
+    have h4 : ∏ p ∈ S, f p = ∏ p ∈ S.filter (fun p => ¬ e p.1 < e p.2), (-1 : ℤ) := by
+      rw [show ∏ p ∈ S, f p = ∏ p ∈ S, (if ¬ e p.1 < e p.2 then (-1 : ℤ) else 1) from
+        Finset.prod_congr rfl fun p _ => by
+          simp only [hf]
+          by_cases h : e p.1 < e p.2
+          · rw [if_pos h, if_neg (not_not.mpr h)]
+          · rw [if_neg h, if_pos h]]
+      rw [← Finset.prod_filter (s := S) (p := fun p => ¬ e p.1 < e p.2) (f := fun _ => (-1 : ℤ))]
+    have h5a : S.filter (fun p => ¬ e p.1 < e p.2) = S.filter (fun p => e p.2 < e p.1) := by
+      apply Finset.filter_congr
+      intro p hp
+      have hlt : p.1 < p.2 := by
+        have := hp
+        rw [hS] at this
+        simpa using this
+      constructor
+      · intro hnot
+        have hne : e p.1 ≠ e p.2 := fun he => (ne_of_lt hlt) (e.injective he)
+        exact lt_of_le_of_ne (not_lt.mp hnot) (Ne.symm hne)
+      · intro hflip
+        exact not_lt.mpr (le_of_lt hflip)
+    have h5b : S.filter (fun p => e p.2 < e p.1) =
+        (Finset.univ : Finset (Fin n × Fin n)).filter (fun p => p.1 < p.2 ∧ e p.2 < e p.1) := by
+      rw [hS, Finset.filter_filter]
+    rw [h4, h5a, h5b, Finset.prod_const, pfInvNum]
+  rw [h1, h2, h3]
+
+private lemma pfProdConj {n : ℕ} (A : Matrix (Fin n) (Fin n) ℤ) (hA : IsAntisymmetric n A)
+    (e : Equiv.Perm (Fin n)) (σ : Equiv.Perm (Fin n)) (hσ : ∀ i, σ (σ i) = i)
+    (hfp : ∀ i, σ i ≠ i) :
+    ∏ i ∈ Finset.univ.filter (fun i => i < σ i), A (e i) (e (σ i)) =
+      (-1 : ℤ) ^ pfFlipNum e σ *
+        ∏ x ∈ Finset.univ.filter (fun x => x < (e * σ * e⁻¹) x), A x ((e * σ * e⁻¹) x) := by
+  set τ := e * σ * e⁻¹ with hτ
+  have hτapply : ∀ y, τ (e y) = e (σ y) := by
+    intro y
+    rw [hτ]
+    show e (σ (e⁻¹ (e y))) = e (σ y)
+    rw [show e⁻¹ (e y) = y from Equiv.symm_apply_apply e y]
+  have hτinv : ∀ i, τ (τ i) = i := by
+    intro i
+    show (e * σ * e⁻¹) ((e * σ * e⁻¹) i) = i
+    simp only [Equiv.Perm.coe_mul, Function.comp_apply]
+    rw [show e⁻¹ (e (σ (e⁻¹ i))) = σ (e⁻¹ i) from Equiv.symm_apply_apply e _]
+    rw [hσ]
+    exact Equiv.apply_symm_apply e i
+  have hτfp : ∀ i, τ i ≠ i := by
+    intro i hi
+    rw [hτ] at hi
+    apply hfp (e⁻¹ i)
+    have h4 : (e * σ * e⁻¹) i = e (σ (e⁻¹ i)) := rfl
+    rw [h4] at hi
+    exact e.injective (hi.trans (Equiv.apply_symm_apply e i).symm)
+  set S1 : Finset (Fin n) := Finset.univ.filter (fun x => e⁻¹ x < σ (e⁻¹ x)) with hS1
+  set P : Finset (Fin n) := Finset.univ.filter (fun x => x < τ x) with hP
+  set N : Finset (Fin n) := S1.filter (fun x => τ x < x) with hN
+  -- step 1: reindex the source arcs by `e`
+  have hbij : ∏ i ∈ Finset.univ.filter (fun i => i < σ i), A (e i) (e (σ i)) =
+      ∏ x ∈ S1, A x (τ x) := by
+    refine Finset.prod_bij' (fun i _ => e i) (fun x _ => e⁻¹ x) ?_ ?_ ?_ ?_ ?_
+    · intro i hi
+      rw [Finset.mem_filter] at hi
+      rw [hS1, Finset.mem_filter]
+      refine ⟨Finset.mem_univ _, ?_⟩
+      rw [show e⁻¹ (e i) = i from Equiv.symm_apply_apply e i]
+      exact hi.2
+    · intro x hx
+      rw [hS1, Finset.mem_filter] at hx
+      rw [Finset.mem_filter]
+      exact ⟨Finset.mem_univ _, hx.2⟩
+    · intro i hi
+      exact Equiv.symm_apply_apply e i
+    · intro x hx
+      exact Equiv.apply_symm_apply e x
+    · intro i hi
+      rw [hτapply]
+  -- the two pieces of `S1`
+  have hS1P : S1.filter (fun x => x < τ x) = P.filter (fun x => x ∈ S1) := by
+    ext x
+    simp only [Finset.mem_filter, hP, Finset.mem_univ, true_and]
+    tauto
+  have hdisj : Disjoint (S1.filter (fun x => x < τ x)) N := by
+    rw [Finset.disjoint_left]
+    intro x h1 h2
+    rw [Finset.mem_filter] at h1 h2
+    exact absurd h1.2 (not_lt.mpr h2.2.le)
+  have hunion : S1.filter (fun x => x < τ x) ∪ N = S1 := by
+    rw [hN]
+    ext x
+    simp only [Finset.mem_union, Finset.mem_filter]
+    constructor
+    · rintro (⟨h, _⟩ | ⟨h, _⟩) <;> exact h
+    · intro h
+      rcases lt_trichotomy x (τ x) with h' | h' | h'
+      · exact Or.inl ⟨h, h'⟩
+      · exact absurd h'.symm (hτfp x)
+      · exact Or.inr ⟨h, h'⟩
+  set Nτ : Finset (Fin n) := N.image τ with hNτ
+  have hinjN : ∀ a ∈ N, ∀ b ∈ N, τ a = τ b → a = b := by
+    intro a _ b _ h
+    rw [← hτinv a, ← hτinv b, h]
+  have hNinv : Nτ = P.filter (fun x => x ∉ S1) := by
+    rw [hNτ]
+    ext y
+    constructor
+    · intro hy
+      rw [Finset.mem_image] at hy
+      obtain ⟨x, hx, rfl⟩ := hy
+      rw [hN, Finset.mem_filter] at hx
+      obtain ⟨hxS, hxlt⟩ := hx
+      rw [Finset.mem_filter]
+      refine ⟨?_, ?_⟩
+      · rw [hP, Finset.mem_filter]
+        exact ⟨Finset.mem_univ _, by rw [hτinv]; exact hxlt⟩
+      · intro h
+        rw [hS1, Finset.mem_filter] at h hxS
+        obtain ⟨-, hlt⟩ := h
+        obtain ⟨-, hltS⟩ := hxS
+        have h1 : e⁻¹ (τ x) = σ (e⁻¹ x) := by rw [hτ]; simp
+        rw [h1, hσ] at hlt
+        exact absurd hlt (not_lt.mpr (le_of_lt hltS))
+    · intro hy
+      rw [Finset.mem_filter] at hy
+      obtain ⟨hyP, hyS⟩ := hy
+      have hy1 : y < τ y := by
+        have h := hyP
+        rw [hP, Finset.mem_filter] at h
+        exact h.2
+      rw [Finset.mem_image]
+      refine ⟨τ y, ?_, hτinv y⟩
+      rw [hN, Finset.mem_filter]
+      refine ⟨?_, ?_⟩
+      · -- τ y ∈ S1
+        rw [hS1, Finset.mem_filter]
+        refine ⟨Finset.mem_univ _, ?_⟩
+        have h1 : e⁻¹ (τ y) = σ (e⁻¹ y) := by
+          rw [hτ]
+          simp
+        rw [h1, hσ]
+        have hnot : ¬ (e⁻¹ y < σ (e⁻¹ y)) := by
+          intro h
+          exact hyS (by rw [hS1, Finset.mem_filter]; exact ⟨Finset.mem_univ _, h⟩)
+        have hne : σ (e⁻¹ y) ≠ e⁻¹ y := fun h => hfp (e⁻¹ y) h
+        exact lt_of_le_of_ne (not_lt.mp hnot) hne
+      · rw [hτinv]
+        exact hy1
+  have hunionP : S1.filter (fun x => x < τ x) ∪ Nτ = P := by
+    rw [hNinv, hS1P]
+    exact Finset.filter_union_filter_neg_eq (fun x => x ∈ S1) P
+  have hdisjP : Disjoint (S1.filter (fun x => x < τ x)) Nτ := by
+    rw [hNinv, Finset.disjoint_left]
+    intro x h1 h2
+    rw [Finset.mem_filter] at h1 h2
+    exact h2.2 h1.1
+  -- the sign flip on `N`
+  have hNprod : ∏ x ∈ N, A x (τ x) = (-1 : ℤ) ^ N.card * ∏ y ∈ Nτ, A y (τ y) := by
+    rw [hNτ, Finset.prod_image hinjN]
+    have hterm : ∀ x ∈ N, A x (τ x) = (-1 : ℤ) * A (τ x) (τ (τ x)) := by
+      intro x hx
+      rw [hτinv]
+      have h := hA.2 x (τ x)
+      linarith
+    rw [Finset.prod_congr rfl hterm, Finset.prod_mul_distrib, Finset.prod_const]
+  -- the two pieces of the conjugated product
+  have hprodP : ∏ y ∈ P, A y (τ y) =
+      (∏ x ∈ S1.filter (fun x => x < τ x), A x (τ x)) * ∏ y ∈ Nτ, A y (τ y) := by
+    rw [← hunionP, Finset.prod_union hdisjP]
+  have hunionProd : ∏ x ∈ S1, A x (τ x) =
+      (∏ x ∈ S1.filter (fun x => x < τ x), A x (τ x)) * ∏ x ∈ N, A x (τ x) := by
+    have h := Finset.prod_union (f := fun x => A x (τ x)) hdisj
+    rw [hunion] at h
+    exact h
+  -- `N` is the flipped set of arcs, so it has `pfFlipNum` elements
+  have hNFe : N = (Finset.univ.filter (fun i => i < σ i ∧ e (σ i) < e i)).image e := by
+    ext x
+    constructor
+    · intro hx
+      rw [hN, Finset.mem_filter] at hx
+      obtain ⟨hxS, hxlt⟩ := hx
+      rw [hS1, Finset.mem_filter] at hxS
+      obtain ⟨-, hxS⟩ := hxS
+      rw [Finset.mem_image]
+      refine ⟨e⁻¹ x, ?_, Equiv.apply_symm_apply e x⟩
+      rw [Finset.mem_filter]
+      refine ⟨Finset.mem_univ _, ?_, ?_⟩
+      · exact hxS
+      · have h1 : τ x = e (σ (e⁻¹ x)) := by rw [hτ]; simp
+        rw [← h1]
+        rw [show e (e⁻¹ x) = x from Equiv.apply_symm_apply e x]
+        exact hxlt
+    · intro hx
+      rw [Finset.mem_image] at hx
+      obtain ⟨i, hi, rfl⟩ := hx
+      rw [Finset.mem_filter] at hi
+      obtain ⟨-, hi1, hi2⟩ := hi
+      rw [hN, Finset.mem_filter]
+      refine ⟨?_, ?_⟩
+      · rw [hS1, Finset.mem_filter]
+        exact ⟨Finset.mem_univ _, by simpa using hi1⟩
+      · rw [hτapply]
+        exact hi2
+  have hflip : pfFlipNum e σ = N.card := by
+    rw [pfFlipNum, hNFe, Finset.card_image_of_injective _ e.injective]
+  show ∏ i ∈ Finset.univ.filter (fun i => i < σ i), A (e i) (e (σ i)) =
+      (-1 : ℤ) ^ pfFlipNum e σ *
+        ∏ x ∈ Finset.univ.filter (fun x => x < (e * σ * e⁻¹) x), A x ((e * σ * e⁻¹) x)
+  calc ∏ i ∈ Finset.univ.filter (fun i => i < σ i), A (e i) (e (σ i))
+      = ∏ x ∈ S1, A x (τ x) := hbij
+    _ = (∏ x ∈ S1.filter (fun x => x < τ x), A x (τ x)) * ∏ x ∈ N, A x (τ x) :=
+        hunionProd
+    _ = (∏ x ∈ S1.filter (fun x => x < τ x), A x (τ x)) *
+          ((-1 : ℤ) ^ N.card * ∏ y ∈ Nτ, A y (τ y)) := by rw [hNprod]
+    _ = (-1 : ℤ) ^ N.card * ((∏ x ∈ S1.filter (fun x => x < τ x), A x (τ x)) *
+          ∏ y ∈ Nτ, A y (τ y)) := by ring
+    _ = (-1 : ℤ) ^ N.card * ∏ y ∈ P, A y (τ y) := by rw [hprodP]
+    _ = (-1 : ℤ) ^ pfFlipNum e σ * ∏ x ∈ P, A x (τ x) := by rw [hflip]
+    _ = (-1 : ℤ) ^ pfFlipNum e σ *
+          ∏ x ∈ Finset.univ.filter (fun x => x < (e * σ * e⁻¹) x), A x ((e * σ * e⁻¹) x) := by
+        rw [hτ, hP]
+
+private lemma pf_length_filter_eq_sum {α : Type} (l : List α) (p : α → Prop) [DecidablePred p] :
+    (l.filter p).length = (l.map (fun x => if p x then 1 else 0)).sum := by
+  induction l with
+  | nil => rfl
+  | cons a l ih =>
+    rw [List.filter_cons, List.map_cons, List.sum_cons, ← ih]
+    by_cases h : p a <;> simp [h, Nat.add_comm]
+
+private lemma pf_even_sum_map {β : Type} (l : List β) (f : β → ℕ) (h : ∀ x ∈ l, Even (f x)) :
+    Even (l.map f).sum := by
+  induction l with
+  | nil => exact Even.zero
+  | cons a l ih =>
+    rw [List.map_cons, List.sum_cons]
+    exact Even.add (h a (List.mem_cons_self ..)) (ih (fun x hx => h x (List.mem_cons_of_mem _ hx)))
+
+private lemma pf_key_even {n : ℕ} (e : Equiv.Perm (Fin n)) (a x : Fin n) :
+    Even ((if e x < e a then 1 else 0) + (if x < a then 1 else 0) +
+      (if x < a ∧ e a < e x then 1 else 0) + (if a < x ∧ e x < e a then 1 else 0)) := by
+  rcases lt_trichotomy x a with h | h | h
+  · have h1 : ¬ a < x := by omega
+    by_cases hex : e x < e a
+    · have h2 : ¬ e a < e x := by omega
+      rw [if_pos hex, if_pos h, if_neg (by omega : ¬ (x < a ∧ e a < e x)),
+        if_neg (by omega : ¬ (a < x ∧ e x < e a))]
+      norm_num
+    · by_cases hea : e a < e x
+      · rw [if_neg hex, if_pos h, if_pos (by omega : x < a ∧ e a < e x),
+          if_neg (by omega : ¬ (a < x ∧ e x < e a))]
+        norm_num
+      · exfalso
+        have heq : e x = e a := le_antisymm (le_of_not_gt hea) (le_of_not_gt hex)
+        exact absurd (e.injective heq) (ne_of_lt h)
+  · subst h
+    simp
+  · have h1 : ¬ x < a := by omega
+    by_cases hex : e x < e a
+    · have h2 : ¬ e a < e x := by omega
+      rw [if_pos hex, if_neg h1, if_neg (by omega : ¬ (x < a ∧ e a < e x)),
+        if_pos (by omega : a < x ∧ e x < e a)]
+      norm_num
+    · by_cases hea : e a < e x
+      · rw [if_neg hex, if_neg h1, if_neg (by omega : ¬ (x < a ∧ e a < e x)),
+          if_neg (by omega : ¬ (a < x ∧ e x < e a))]
+        norm_num
+      · exfalso
+        have heq : e x = e a := le_antisymm (le_of_not_gt hea) (le_of_not_gt hex)
+        exact absurd (e.injective heq) (ne_of_gt h)
+
+private lemma pf_step_parity {n : ℕ} (e : Equiv.Perm (Fin n)) (a : Fin n) (l : List (Fin n)) :
+    Even (((l.map e).filter (fun b => b < e a)).length + (l.filter (fun b => b < a)).length +
+      (l.filter (fun x => x < a ∧ e a < e x)).length +
+      (l.filter (fun x => a < x ∧ e x < e a)).length) := by
+  rw [pf_length_filter_eq_sum (l.map e) (fun b => b < e a),
+    pf_length_filter_eq_sum l (fun b => b < a),
+    pf_length_filter_eq_sum l (fun x => x < a ∧ e a < e x),
+    pf_length_filter_eq_sum l (fun x => a < x ∧ e x < e a)]
+  simp only [List.map_map, Function.comp_apply]
+  rw [← List.sum_map_add, ← List.sum_map_add, ← List.sum_map_add]
+  apply pf_even_sum_map
+  intro x _
+  exact pf_key_even e a x
+
+private def pf_crossInv {n : ℕ} (e : Equiv.Perm (Fin n)) (w : List (Fin n)) : ℕ :=
+  (w.map fun x => (w.filter (fun y => y < x ∧ e x < e y)).length).sum
+
+private lemma pf_crossInv_nil {n : ℕ} (e : Equiv.Perm (Fin n)) : pf_crossInv e [] = 0 := rfl
+
+private lemma pf_filter_cons_length {α : Type} (a : α) (l : List α) (p : α → Bool) :
+    ((a :: l).filter p).length = (if p a then 1 else 0) + (l.filter p).length := by
+  rw [List.filter_cons]
+  by_cases h : p a <;> simp [h, Nat.add_comm]
+
+private lemma pf_crossInv_cons {n : ℕ} (e : Equiv.Perm (Fin n)) (a : Fin n) (l : List (Fin n)) :
+    pf_crossInv e (a :: l) = (l.filter (fun y => y < a ∧ e a < e y)).length +
+      ((l.map (fun x => if a < x ∧ e x < e a then 1 else 0)).sum + pf_crossInv e l) := by
+  unfold pf_crossInv
+  rw [List.map_cons, List.sum_cons]
+  have h0 : ((a :: l).filter (fun y => y < a ∧ e a < e y)).length =
+      (l.filter (fun y => y < a ∧ e a < e y)).length := by
+    rw [List.filter_cons]; simp
+  rw [h0, show (l.map (fun x => ((a :: l).filter (fun y => y < x ∧ e x < e y)).length)).sum =
+      (l.map (fun x => (if a < x ∧ e x < e a then 1 else 0) +
+        (l.filter (fun y => y < x ∧ e x < e y)).length)).sum from by
+    apply congrArg List.sum
+    apply List.map_congr_left
+    intro x _
+    rw [pf_filter_cons_length]
+    simp only [decide_eq_true_eq]]
+  rw [List.sum_map_add]
+
+private lemma pf_sum_filter_toFinset {α : Type} [DecidableEq α] (l : List α) (hl : l.Nodup)
+    (p : α → Prop) [DecidablePred p] :
+    (∑ x ∈ l.toFinset, if p x then 1 else 0) = (l.filter p).length := by
+  rw [List.sum_toFinset _ hl, pf_length_filter_eq_sum]
+
+private lemma pf_crossInv_eq_sum_finset {n : ℕ} (e : Equiv.Perm (Fin n)) (w : List (Fin n))
+    (hw : w.Nodup) :
+    pf_crossInv e w = ∑ x ∈ w.toFinset, ∑ y ∈ w.toFinset, if y < x ∧ e x < e y then 1 else 0 := by
+  unfold pf_crossInv
+  rw [← List.sum_toFinset _ hw]
+  apply Finset.sum_congr rfl
+  intro x _
+  exact (pf_sum_filter_toFinset w hw (fun y => y < x ∧ e x < e y)).symm
+
+private lemma pf_invNum_eq_sum {n : ℕ} (e : Equiv.Perm (Fin n)) :
+    pfInvNum e = ∑ p : Fin n × Fin n, if p.1 < p.2 ∧ e p.2 < e p.1 then 1 else 0 := by
+  rw [pfInvNum, Finset.card_filter]
+
+private lemma pf_crossInv_eq_invNum {n : ℕ} (e : Equiv.Perm (Fin n)) (w : List (Fin n)) (hw : w.Nodup)
+    (hfull : ∀ x, x ∈ w) : pf_crossInv e w = pfInvNum e := by
+  rw [pf_crossInv_eq_sum_finset e w hw]
+  have hwuniv : w.toFinset = Finset.univ := by
+    ext x
+    simp [hfull x]
+  rw [hwuniv]
+  have h1 : (∑ x : Fin n, ∑ y : Fin n, if y < x ∧ e x < e y then (1:ℕ) else 0) =
+      ∑ p : Fin n × Fin n, (if p.2 < p.1 ∧ e p.1 < e p.2 then (1:ℕ) else 0) := by
+    rw [← Finset.sum_product (Finset.univ : Finset (Fin n)) (Finset.univ : Finset (Fin n))
+      (fun p : Fin n × Fin n => if p.2 < p.1 ∧ e p.1 < e p.2 then (1:ℕ) else 0)]
+    rfl
+  rw [h1, pf_invNum_eq_sum]
+  exact Equiv.sum_comp (Equiv.prodComm (Fin n) (Fin n))
+    (fun p : Fin n × Fin n => if p.1 < p.2 ∧ e p.2 < e p.1 then (1:ℕ) else 0)
+
+private lemma pf_even_listInv_map {n : ℕ} (e : Equiv.Perm (Fin n)) (w : List (Fin n)) :
+    Even (lInv (w.map e) + lInv w + pf_crossInv e w) := by
+  induction w with
+  | nil => rw [List.map_nil, pf_crossInv_nil]; exact Even.zero
+  | cons a l ih =>
+    rw [List.map_cons, lInv_cons, lInv_cons, pf_crossInv_cons]
+    have h4 : (l.map (fun x => if a < x ∧ e x < e a then 1 else 0)).sum =
+        (l.filter (fun x => a < x ∧ e x < e a)).length :=
+      (pf_length_filter_eq_sum l (fun x => a < x ∧ e x < e a)).symm
+    rw [h4]
+    have hstep := pf_step_parity e a l
+    have hsum : Even ((((l.map e).filter (fun b => b < e a)).length +
+        (l.filter (fun b => b < a)).length +
+        (l.filter (fun x => x < a ∧ e a < e x)).length +
+        (l.filter (fun x => a < x ∧ e x < e a)).length) +
+        (lInv (l.map e) + lInv l + pf_crossInv e l)) := Even.add hstep ih
+    convert hsum using 1
+    omega
+
+private lemma pf_mod_two_eq_of_even_add {A B C : ℕ} (h : Even (A + B + C)) : A % 2 = (B + C) % 2 := by
+  have h' : Even (A + (B + C)) := by rwa [Nat.add_assoc] at h
+  have hiff : Even A ↔ Even (B + C) := Nat.even_add.mp h'
+  rcases Nat.mod_two_eq_zero_or_one A with hA | hA
+  · rcases Nat.mod_two_eq_zero_or_one (B + C) with hBC | hBC
+    · rw [hA, hBC]
+    · exfalso
+      have h2 : Even (B + C) := hiff.mp (by rw [Nat.even_iff]; exact hA)
+      rw [Nat.even_iff, hBC] at h2
+      exact absurd h2 (by norm_num)
+  · rcases Nat.mod_two_eq_zero_or_one (B + C) with hBC | hBC
+    · exfalso
+      have h2 : Even A := hiff.mpr (by rw [Nat.even_iff]; exact hBC)
+      rw [Nat.even_iff, hA] at h2
+      exact absurd h2 (by norm_num)
+    · rw [hA, hBC]
+
+private lemma pf_listInv_map_mod {n : ℕ} (e : Equiv.Perm (Fin n)) :
+    ∀ (w : List (Fin n)), w.Nodup → (∀ x, x ∈ w) →
+      lInv (w.map e) % 2 = (lInv w + pfInvNum e) % 2 := by
+  intro w hw hfull
+  have h := pf_even_listInv_map e w
+  rw [pf_crossInv_eq_invNum e w hw hfull] at h
+  exact pf_mod_two_eq_of_even_add h
+
+private lemma pf_neg_one_pow_invNum_eq_sign {n : ℕ} (e : Equiv.Perm (Fin n)) :
+    (-1 : ℤ) ^ pfInvNum e = (e.sign : ℤ) := by
+  rcases n with _ | _ | m
+  · have he : e = 1 := Equiv.ext (fun i => i.elim0)
+    subst he
+    decide
+  · haveI : Subsingleton (Fin (0 + 1)) := ⟨fun a b => Fin.ext (by omega)⟩
+    have he : e = 1 := Subsingleton.elim e 1
+    subst he
+    decide
+  · exact (pfSignInvNum (by omega) e).symm
+
+private noncomputable def pfArcSet {n : ℕ} (σ : Equiv.Perm (Fin n)) : Finset (Fin n × Fin n) :=
+  (Finset.univ : Finset (Fin n × Fin n)).filter (fun p => p.1 < p.2 ∧ p.2 = σ p.1)
+
+private lemma pfArcSet_mem {n : ℕ} (σ : Equiv.Perm (Fin n)) (p : Fin n × Fin n) :
+    p ∈ pfArcSet σ ↔ p.1 < p.2 ∧ p.2 = σ p.1 := by
+  simp [pfArcSet]
+
+private noncomputable def pfArcList {n : ℕ} (σ : Equiv.Perm (Fin n)) : List (Fin n × Fin n) :=
+  (pfArcSet σ).toList.mergeSort (fun p q => decide (p.1 ≤ q.1))
+
+private lemma pfArcList_perm {n : ℕ} (σ : Equiv.Perm (Fin n)) :
+    (pfArcList σ).Perm (pfArcSet σ).toList :=
+  List.mergeSort_perm _ _
+
+private lemma pfArcList_nodup {n : ℕ} (σ : Equiv.Perm (Fin n)) : (pfArcList σ).Nodup :=
+  (pfArcList_perm σ).nodup_iff.mpr (Finset.nodup_toList _)
+
+private lemma pfArcList_mem {n : ℕ} (σ : Equiv.Perm (Fin n)) (p : Fin n × Fin n) :
+    p ∈ pfArcList σ ↔ p.1 < p.2 ∧ p.2 = σ p.1 := by
+  rw [(pfArcList_perm σ).mem_iff, Finset.mem_toList, pfArcSet_mem]
+
+private lemma pfArcList_sorted {n : ℕ} (σ : Equiv.Perm (Fin n)) :
+    List.Pairwise (fun p q => p.1 ≤ q.1) (pfArcList σ) := by
+  have h := List.sorted_mergeSort
+    (le := fun p q : Fin n × Fin n => decide (p.1 ≤ q.1))
+    (fun a b c (hab : decide (a.1 ≤ b.1) = true) (hbc : decide (b.1 ≤ c.1) = true) => by
+      simp only [decide_eq_true_eq] at *
+      exact le_trans hab hbc)
+    (fun a b => by
+      by_cases hab : a.1 ≤ b.1
+      · simp [hab]
+      · have hba : b.1 ≤ a.1 := by omega
+        simp [hba])
+    (pfArcSet σ).toList
+  exact h.imp (fun {a b} hab => by simpa using hab)
+
+private noncomputable def pfArcWord {n : ℕ} (σ : Equiv.Perm (Fin n)) : List (Fin n) :=
+  (pfArcList σ).flatMap (fun p => [p.1, p.2])
+
+private lemma pfArcWord_mem {n : ℕ} (σ : Equiv.Perm (Fin n))
+    (hσ : ∀ i, σ (σ i) = i) (hfp : ∀ i, σ i ≠ i) (x : Fin n) : x ∈ pfArcWord σ := by
+  rw [pfArcWord, List.mem_flatMap]
+  rcases lt_or_gt_of_ne (hfp x) with h | h
+  · exact ⟨(σ x, x), (pfArcList_mem σ _).mpr ⟨h, (hσ x).symm⟩, by simp⟩
+  · exact ⟨(x, σ x), (pfArcList_mem σ _).mpr ⟨h, rfl⟩, by simp⟩
+
+private lemma pfPairwise_lt_of_le {n : ℕ} (σ : Equiv.Perm (Fin n)) (L : List (Fin n × Fin n)) (hLN : L.Nodup)
+    (hmem : ∀ p ∈ L, p.1 < p.2 ∧ p.2 = σ p.1) (hle : List.Pairwise (fun p q => p.1 ≤ q.1) L) :
+    List.Pairwise (fun p q => p.1 < q.1) L := by
+  induction L with
+  | nil => exact List.Pairwise.nil
+  | cons p l ih =>
+      rw [List.nodup_cons] at hLN
+      rw [List.pairwise_cons] at hle ⊢
+      refine ⟨?_, ih hLN.2 (fun q hq => hmem q (List.mem_cons_of_mem _ hq)) hle.2⟩
+      intro q hq
+      have hle' := hle.1 q hq
+      have hp' := hmem p (List.mem_cons_self ..)
+      have hq' := hmem q (List.mem_cons_of_mem _ hq)
+      have hne : p.1 ≠ q.1 := by
+        intro h
+        have h2 : p.2 = q.2 := by rw [hp'.2, hq'.2, h]
+        have hpq : p = q := Prod.ext h h2
+        exact hLN.1 (by rw [hpq]; exact hq)
+      omega
+
+private lemma pfArcWord_nodup {n : ℕ} (σ : Equiv.Perm (Fin n))
+    (hσ : ∀ i, σ (σ i) = i) (_hfp : ∀ i, σ i ≠ i) : (pfArcWord σ).Nodup := by
+  have hmem : ∀ p ∈ pfArcList σ, p.1 < p.2 ∧ p.2 = σ p.1 := fun p hp => (pfArcList_mem σ p).mp hp
+  have hlt : List.Pairwise (fun p q => p.1 < q.1) (pfArcList σ) :=
+    pfPairwise_lt_of_le σ _ (pfArcList_nodup σ) hmem (pfArcList_sorted σ)
+  have hdisj : ∀ p ∈ pfArcList σ, ∀ q ∈ pfArcList σ, p.1 < q.1 →
+      List.Disjoint [p.1, p.2] [q.1, q.2] := by
+    intro p hp q hq hpq
+    have hp' := hmem p hp
+    have hq' := hmem q hq
+    have hne21 : p.2 ≠ q.1 := by
+      intro heq
+      have hsp : σ p.2 = p.1 := by rw [hp'.2]; exact hσ p.1
+      rw [heq] at hsp
+      have hq1 : q.1 < q.2 := hq'.1
+      have hq2 := hq'.2
+      omega
+    have hne22 : p.2 ≠ q.2 := fun h => (ne_of_lt hpq) (σ.injective (by rw [← hp'.2, ← hq'.2, h]))
+    rw [List.disjoint_left]
+    intro x hx hx'
+    have hp1 := hp'.1
+    have hq1 := hq'.1
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hx hx'
+    omega
+  rw [pfArcWord, List.nodup_flatMap]
+  constructor
+  · intro p hp
+    have hp' := hmem p hp
+    simp [List.nodup_cons, ne_of_lt hp'.1]
+  · refine List.Pairwise.imp_of_mem (p := hlt) (S := fun p q => List.Disjoint [p.1, p.2] [q.1, q.2]) (fun {a b} ha hb hab => ?_)
+    rcases lt_trichotomy a.1 b.1 with h | h | h
+    · exact hdisj a ha b hb h
+    · exact absurd h (ne_of_lt hab)
+    · exact (hdisj b hb a ha h).symm
+
+private lemma pfFilterWordLt {n : ℕ} (b : Fin n) (l : List (Fin n × Fin n))
+    (hcd : ∀ q ∈ l, q.1 < q.2) (hne : ∀ q ∈ l, b ≠ q.2) :
+    ((l.flatMap (fun q => [q.1, q.2])).filter (fun x => decide (x < b))).length % 2 =
+      (l.map (fun q => if q.1 < b ∧ b < q.2 then (1:ℕ) else 0)).sum % 2 := by
+  have hpair : ∀ c d : Fin n, ([c, d].filter (fun x => decide (x < b))).length =
+      (if c < b then (1:ℕ) else 0) + (if d < b then 1 else 0) := by
+    intro c d
+    by_cases h1 : c < b <;> by_cases h2 : d < b <;> simp [List.filter_cons, h1, h2]
+  induction l with
+  | nil => rfl
+  | cons q l ih =>
+      have hql := hcd q (List.mem_cons_self ..)
+      have hqb := hne q (List.mem_cons_self ..)
+      have ih' := ih (fun r hr => hcd r (List.mem_cons_of_mem _ hr))
+        (fun r hr => hne r (List.mem_cons_of_mem _ hr))
+      have hc : (q :: l).flatMap (fun q : Fin n × Fin n => [q.1, q.2]) =
+          [q.1, q.2] ++ (l.flatMap (fun q : Fin n × Fin n => [q.1, q.2])) := by
+        simp [List.flatMap_cons]
+      rw [hc, List.filter_append, List.length_append, hpair, List.map_cons, List.sum_cons]
+      split_ifs at ih' ⊢ <;> omega
+
+private lemma pfFlatListInvMod {n : ℕ} (σ : Equiv.Perm (Fin n)) (L : List (Fin n × Fin n))
+    (hmem : ∀ p ∈ L, p.1 < p.2 ∧ p.2 = σ p.1)
+    (hLN : L.Nodup) (hnd : (L.flatMap (fun p => [p.1, p.2])).Nodup)
+    (hle : List.Pairwise (fun p q => p.1 ≤ q.1) L) :
+    lInv (L.flatMap (fun p => [p.1, p.2])) % 2 =
+      (L.map (fun p => (L.map (fun q => if p.1 < q.1 ∧ q.1 < p.2 ∧ p.2 < q.2 then 1 else 0)).sum)).sum % 2 := by
+  induction L with
+  | nil => rfl
+  | cons p l ih =>
+      rw [List.nodup_cons] at hLN
+      rw [List.pairwise_cons] at hle
+      have hnd0 : ([p.1, p.2] ++ l.flatMap (fun q : Fin n × Fin n => [q.1, q.2])).Nodup := hnd
+      have hnd' := List.nodup_append.mp hnd0
+      have hlt : ∀ q ∈ l, p.1 < q.1 := by
+        intro q hq
+        have hle' := hle.1 q hq
+        have hp' := hmem p (List.mem_cons_self ..)
+        have hq' := hmem q (List.mem_cons_of_mem _ hq)
+        have hne : p.1 ≠ q.1 := by
+          intro h
+          have h2 : p.2 = q.2 := by rw [hp'.2, hq'.2, h]
+          have hpq : p = q := Prod.ext h h2
+          exact hLN.1 (by rw [hpq]; exact hq)
+        omega
+      have hltne : ∀ q ∈ l, p.2 ≠ q.2 := by
+        intro q hq h
+        have hm : p.2 ∈ (l.flatMap (fun q : Fin n × Fin n => [q.1, q.2])) := by
+          rw [List.mem_flatMap]
+          exact ⟨q, hq, by simp [h]⟩
+        exact (List.disjoint_left.mp hnd'.2.2) (show p.2 ∈ [p.1, p.2] by simp) hm
+      have hmem' : ∀ q ∈ l, q.1 < q.2 ∧ q.2 = σ q.1 := fun q hq => hmem q (List.mem_cons_of_mem _ hq)
+      have ih' := ih hmem' hLN.2 hnd'.2.1 hle.2
+      have hW1 : ((l.flatMap (fun q => [q.1, q.2])).filter (fun x => decide (x < p.1))).length = 0 := by
+        rw [List.length_eq_zero_iff, List.filter_eq_nil_iff]
+        intro x hx
+        rw [List.mem_flatMap] at hx
+        obtain ⟨q, hq, hxq⟩ := hx
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at hxq
+        have hlt' := hlt q hq
+        have hq1 := (hmem' q hq).1
+        simp only [decide_eq_true_eq]
+        rcases hxq with rfl | rfl <;> omega
+      have hW2 := pfFilterWordLt p.2 l (fun q hq => (hmem' q hq).1) hltne
+      have hflat_cons : (p :: l).flatMap (fun q : Fin n × Fin n => [q.1, q.2]) =
+          [p.1, p.2] ++ (l.flatMap (fun q => [q.1, q.2])) := by
+        simp [List.flatMap_cons]
+      rw [hflat_cons, lPairAppendInv, hW1]
+      have hp' := hmem p (List.mem_cons_self ..)
+      have hm1 : ((p :: l).map (fun q => if p.1 < q.1 ∧ q.1 < p.2 ∧ p.2 < q.2 then (1:ℕ) else 0)).sum =
+          (l.map (fun q => if q.1 < p.2 ∧ p.2 < q.2 then (1:ℕ) else 0)).sum := by
+        rw [List.map_cons, List.sum_cons, if_neg (by simp : ¬ (p.1 < p.1 ∧ p.1 < p.2 ∧ p.2 < p.2)), zero_add]
+        congr 1
+        apply List.map_congr_left
+        intro q hq
+        simp [hlt q hq]
+      have hm2 : (l.map (fun p' => ((p :: l).map
+          (fun q => if p'.1 < q.1 ∧ q.1 < p'.2 ∧ p'.2 < q.2 then (1:ℕ) else 0)).sum)) =
+          (l.map (fun p' => (l.map (fun q => if p'.1 < q.1 ∧ q.1 < p'.2 ∧ p'.2 < q.2 then 1 else 0)).sum)) := by
+        apply List.map_congr_left
+        intro p' hp'
+        rw [List.map_cons, List.sum_cons]
+        have hp'1 := hlt p' hp'
+        rw [if_neg (by omega : ¬ (p'.1 < p.1 ∧ p.1 < p'.2 ∧ p'.2 < p.2)), zero_add]
+      have hRHS : (((p :: l).map (fun p' => ((p :: l).map
+          (fun q => if p'.1 < q.1 ∧ q.1 < p'.2 ∧ p'.2 < q.2 then (1:ℕ) else 0)).sum)).sum) =
+          (l.map (fun q => if q.1 < p.2 ∧ p.2 < q.2 then 1 else 0)).sum +
+            (l.map (fun p' => (l.map (fun q => if p'.1 < q.1 ∧ q.1 < p'.2 ∧ p'.2 < q.2 then 1 else 0)).sum)).sum := by
+        rw [List.map_cons, List.sum_cons, hm1, hm2]
+      rw [hRHS]
+      rw [if_neg (not_lt.mpr (le_of_lt hp'.1))]
+      omega
+
+private lemma pfCrossNumModArcWord {n : ℕ} (σ : Equiv.Perm (Fin n))
+    (hσ : ∀ i, σ (σ i) = i) (hfp : ∀ i, σ i ≠ i) :
+    crossNum σ % 2 = lInv (pfArcWord σ) % 2 := by
+  have hLN : (pfArcList σ).Nodup := pfArcList_nodup σ
+  have hmem : ∀ p ∈ pfArcList σ, p.1 < p.2 ∧ p.2 = σ p.1 := fun p hp => (pfArcList_mem σ p).mp hp
+  have hnd : ((pfArcList σ).flatMap (fun p : Fin n × Fin n => [p.1, p.2])).Nodup :=
+    pfArcWord_nodup σ hσ hfp
+  have hle := pfArcList_sorted σ
+  have hpar := pfFlatListInvMod σ (pfArcList σ) hmem hLN hnd hle
+  have hsum_eq : crossNum σ =
+      ((pfArcList σ).map (fun p => ((pfArcList σ).map
+        (fun q => if p.1 < q.1 ∧ q.1 < p.2 ∧ p.2 < q.2 then (1:ℕ) else 0)).sum)).sum := by
+    have hc_def : crossNum σ =
+        (((Finset.univ.filter (fun i : Fin n => i < σ i)) ×ˢ
+          (Finset.univ.filter (fun i : Fin n => i < σ i))).filter
+            (fun p : Fin n × Fin n => p.1 < p.2 ∧ p.2 < σ p.1 ∧ σ p.1 < σ p.2)).card := rfl
+    have hcard_eq : (((pfArcList σ).toFinset ×ˢ (pfArcList σ).toFinset).filter
+        (fun pq => pq.1.1 < pq.2.1 ∧ pq.2.1 < pq.1.2 ∧ pq.1.2 < pq.2.2)).card =
+        ((pfArcList σ).map (fun p => ((pfArcList σ).map
+          (fun q => if p.1 < q.1 ∧ q.1 < p.2 ∧ p.2 < q.2 then (1:ℕ) else 0)).sum)).sum := by
+      rw [Finset.card_filter, Finset.sum_product, ← List.sum_toFinset _ hLN]
+      apply Finset.sum_congr rfl
+      intro p hp
+      rw [← List.sum_toFinset _ hLN]
+    rw [hc_def, ← hcard_eq]
+    apply Finset.card_bij (fun r _ => ((r.1, σ r.1), (r.2, σ r.2)))
+    · intro r hr
+      obtain ⟨hrp, hrc⟩ := Finset.mem_filter.mp hr
+      obtain ⟨hs1, hs2⟩ := Finset.mem_product.mp hrp
+      have hri := (Finset.mem_filter.mp hs1).2
+      have hrj := (Finset.mem_filter.mp hs2).2
+      apply Finset.mem_filter.mpr
+      refine ⟨Finset.mem_product.mpr ⟨?_, ?_⟩, hrc⟩
+      · exact List.mem_toFinset.mpr ((pfArcList_mem σ _).mpr ⟨hri, rfl⟩)
+      · exact List.mem_toFinset.mpr ((pfArcList_mem σ _).mpr ⟨hrj, rfl⟩)
+    · intro a ha b hb hab
+      have hab' : ((a.1, σ a.1), (a.2, σ a.2)) = ((b.1, σ b.1), (b.2, σ b.2)) := hab
+      exact Prod.ext (Prod.mk.inj (Prod.mk.inj hab').1).1 (Prod.mk.inj (Prod.mk.inj hab').2).1
+    · intro pq hpq
+      have hpS := Finset.mem_product.mp (Finset.mem_filter.mp hpq).1
+      have hp1 := (pfArcList_mem σ pq.1).mp (List.mem_toFinset.mp hpS.1)
+      have hp2 := (pfArcList_mem σ pq.2).mp (List.mem_toFinset.mp hpS.2)
+      have hcond := (Finset.mem_filter.mp hpq).2
+      refine ⟨(pq.1.1, pq.2.1), ?_, ?_⟩
+      · apply Finset.mem_filter.mpr
+        refine ⟨Finset.mem_product.mpr ⟨?_, ?_⟩, ?_⟩
+        · apply Finset.mem_filter.mpr
+          exact ⟨Finset.mem_univ _, by change pq.1.1 < σ pq.1.1; rw [← hp1.2]; exact hp1.1⟩
+        · apply Finset.mem_filter.mpr
+          exact ⟨Finset.mem_univ _, by change pq.2.1 < σ pq.2.1; rw [← hp2.2]; exact hp2.1⟩
+        · change pq.1.1 < pq.2.1 ∧ pq.2.1 < σ pq.1.1 ∧ σ pq.1.1 < σ pq.2.1
+          have h1 := hp1.2
+          have h2 := hp2.2
+          omega
+      · have e1 : (pq.1.1, σ pq.1.1) = pq.1 := by rw [← hp1.2]
+        have e2 : (pq.2.1, σ pq.2.1) = pq.2 := by rw [← hp2.2]
+        rw [e1, e2]
+  rw [pfArcWord]
+  rw [← hsum_eq] at hpar
+  omega
+end PfSwapClean
+
 /-- 31. Theorem: swapping columns `p`, `q` and then rows `p`, `q` of an
 antisymmetric `A` gives an antisymmetric `C` with `pf(C) = -pf(A)`. -/
 theorem pfaffian_swap (n : ℕ) (A : Matrix (Fin n) (Fin n) ℤ)
     (hA : IsAntisymmetric n A) (p q : Fin n) (hpq : p ≠ q) :
     IsAntisymmetric n (A.submatrix (Equiv.swap p q) (Equiv.swap p q)) ∧
       pfaffian n (A.submatrix (Equiv.swap p q) (Equiv.swap p q)) = -pfaffian n A := by
-  sorry
+  have hlen2 : ∀ (a c d : Fin n), ([c, d].filter (fun y => decide (y < a))).length =
+      (if c < a then (1:ℕ) else 0) + (if d < a then 1 else 0) := by
+    intro a c d
+    by_cases h1 : c < a <;> by_cases h2 : d < a <;> simp [List.filter_cons, h1, h2]
+  have hcross4 : ∀ (a b c d : Fin n), a ≠ c → a ≠ d → b ≠ c → b ≠ d →
+      ((([c, d].filter (fun y => decide (y < a))).length +
+        ([c, d].filter (fun y => decide (y < b))).length) +
+      (([a, b].filter (fun y => decide (y < c))).length +
+        ([a, b].filter (fun y => decide (y < d))).length)) = 4 := by
+    intro a b c d hac had hbc hbd
+    simp only [hlen2]
+    have h1 : (if c < a then (1:ℕ) else 0) + (if a < c then 1 else 0) = 1 := by
+      by_cases h : c < a <;> simp [h] <;> omega
+    have h2 : (if d < a then (1:ℕ) else 0) + (if a < d then 1 else 0) = 1 := by
+      by_cases h : d < a <;> simp [h] <;> omega
+    have h3 : (if c < b then (1:ℕ) else 0) + (if b < c then 1 else 0) = 1 := by
+      by_cases h : c < b <;> simp [h] <;> omega
+    have h4 : (if d < b then (1:ℕ) else 0) + (if b < d then 1 else 0) = 1 := by
+      by_cases h : d < b <;> simp [h] <;> omega
+    omega
+  have hflat_perm : ∀ (L₁ L₂ : List (Fin n × Fin n)), L₁.Perm L₂ →
+      (List.flatMap (fun p : Fin n × Fin n => [p.1, p.2]) L₁).Nodup →
+      lInv (List.flatMap (fun p : Fin n × Fin n => [p.1, p.2]) L₁) % 2 =
+        lInv (List.flatMap (fun p : Fin n × Fin n => [p.1, p.2]) L₂) % 2 := by
+    intro L₁ L₂ h
+    induction h with
+    | nil => intro _; rfl
+    | cons p hperm ih =>
+        intro hnd
+        simp only [List.flatMap_cons] at hnd ⊢
+        rw [lPairAppendInv, lPairAppendInv]
+        have hnd' := (List.nodup_append.mp hnd).2.1
+        have hih := ih hnd'
+        have hpW := hperm.flatMap (f := fun p : Fin n × Fin n => [p.1, p.2])
+          (g := fun p : Fin n × Fin n => [p.1, p.2]) (fun a _ => List.Perm.refl _)
+        have hfa := List.Perm.length_eq (hpW.filter (fun y => decide (y < p.1)))
+        have hfb := List.Perm.length_eq (hpW.filter (fun y => decide (y < p.2)))
+        omega
+    | swap x y l =>
+        intro hnd
+        simp only [List.flatMap_cons] at hnd ⊢
+        simp only [lPairAppendInv, List.filter_append, List.length_append]
+        have hnd4 : (y.1 :: y.2 :: x.1 :: x.2 ::
+            List.flatMap (fun p : Fin n × Fin n => [p.1, p.2]) l).Nodup := hnd
+        simp [List.nodup_cons] at hnd4
+        have hX := hcross4 x.1 x.2 y.1 y.2 (by tauto) (by tauto) (by tauto) (by tauto)
+        have e1 := hlen2 x.1 y.1 y.2
+        have e2 := hlen2 x.2 y.1 y.2
+        have e3 := hlen2 y.1 x.1 x.2
+        have e4 := hlen2 y.2 x.1 x.2
+        omega
+    | trans h₁ h₂ ih₁ ih₂ =>
+        intro hnd
+        have hpW := h₁.flatMap (f := fun p : Fin n × Fin n => [p.1, p.2])
+          (g := fun p : Fin n × Fin n => [p.1, p.2]) (fun a _ => List.Perm.refl _)
+        have h1 := ih₁ hnd
+        have h2 := ih₂ (hpW.nodup_iff.mp hnd)
+        omega
+  have hmap_perm : ∀ (L : List (Fin n × Fin n)) (g : Fin n × Fin n → Fin n × Fin n),
+      (∀ p ∈ L, g p = p ∨ g p = (p.2, p.1)) →
+      (List.flatMap (fun q : Fin n × Fin n => [q.1, q.2]) (L.map g)).Perm
+        (List.flatMap (fun q : Fin n × Fin n => [q.1, q.2]) L) := by
+    intro L
+    induction L with
+    | nil => intro g _; exact List.Perm.nil
+    | cons p L ihL =>
+        intro g hg
+        have hp : g p = p ∨ g p = (p.2, p.1) := hg p (List.mem_cons_self ..)
+        have hih := ihL g (fun q hq => hg q (List.mem_cons_of_mem _ hq))
+        rcases hp with h | h
+        · simp only [List.map_cons, List.flatMap_cons, h]
+          exact List.Perm.cons p.1 (List.Perm.cons p.2 hih)
+        · simp only [List.map_cons, List.flatMap_cons, h]
+          have step1 : (p.2 :: p.1 ::
+              List.flatMap (fun q : Fin n × Fin n => [q.1, q.2]) (L.map g)).Perm
+              (p.2 :: p.1 :: List.flatMap (fun q : Fin n × Fin n => [q.1, q.2]) L) :=
+            List.Perm.cons p.2 (List.Perm.cons p.1 hih)
+          exact step1.trans (List.Perm.swap p.1 p.2 _)
+  have hflip_par : ∀ (L : List (Fin n × Fin n)) (g : Fin n × Fin n → Fin n × Fin n),
+      (∀ p ∈ L, p.1 ≠ p.2) →
+      (∀ p ∈ L, g p = p ∨ g p = (p.2, p.1)) →
+      lInv (List.flatMap (fun q : Fin n × Fin n => [q.1, q.2]) (L.map g)) % 2 =
+        (lInv (List.flatMap (fun q : Fin n × Fin n => [q.1, q.2]) L) +
+          (L.filter (fun p => decide (g p ≠ p))).length) % 2 := by
+    intro L
+    induction L with
+    | nil => intro g _ _; rfl
+    | cons p L ih =>
+        intro g hne hg
+        have hp : p.1 ≠ p.2 := hne p (List.mem_cons_self ..)
+        have hne' : ∀ q ∈ L, q.1 ≠ q.2 := fun q hq => hne q (List.mem_cons_of_mem _ hq)
+        have hg' : ∀ q ∈ L, g q = q ∨ g q = (q.2, q.1) := fun q hq => hg q (List.mem_cons_of_mem _ hq)
+        have hih := ih g hne' hg'
+        have hWP := hmap_perm L g hg'
+        have hfa := List.Perm.length_eq (hWP.filter (fun x => decide (x < p.1)))
+        have hfb := List.Perm.length_eq (hWP.filter (fun x => decide (x < p.2)))
+        have hfl : ((p :: L).filter (fun q => decide (g q ≠ q))).length =
+            (if g p ≠ p then (1:ℕ) else 0) +
+              (L.filter (fun q => decide (g q ≠ q))).length := by
+          by_cases h : g p ≠ p
+          · simp [List.filter_cons, h, Nat.add_comm]
+          · simp [List.filter_cons, h]
+        have hL1 : List.flatMap (fun q : Fin n × Fin n => [q.1, q.2]) ((p :: L).map g) =
+            [(g p).1, (g p).2] ++ List.flatMap (fun q : Fin n × Fin n => [q.1, q.2]) (L.map g) := by
+          simp [List.flatMap_cons]
+        have hL2 : List.flatMap (fun q : Fin n × Fin n => [q.1, q.2]) (p :: L) =
+            [p.1, p.2] ++ List.flatMap (fun q : Fin n × Fin n => [q.1, q.2]) L := by
+          simp [List.flatMap_cons]
+        rw [hL1, hL2, lPairAppendInv (g p).1 (g p).2,
+          lPairAppendInv p.1 p.2]
+        rcases hg p (List.mem_cons_self ..) with hgp | hgp
+        · have hif : (if g p ≠ p then (1:ℕ) else 0) = 0 := by simp [hgp]
+          rw [hif] at hfl
+          simp only [hgp] at hfl ⊢
+          split_ifs at hfl ⊢ <;> omega
+        · have hflip_ne : (p.2, p.1) ≠ p := fun h => hp (Prod.mk.inj h).2
+          have hif : (if g p ≠ p then (1:ℕ) else 0) = 1 := by simp [hgp, hflip_ne]
+          rw [hif] at hfl
+          simp only [hgp] at hfl ⊢
+          split_ifs at hfl ⊢ <;> omega
+  have hgen : ∀ (e : Equiv.Perm (Fin n)),
+      pfaffian n (A.submatrix e e) = (e.sign : ℤ) * pfaffian n A := by
+    intro e
+    have hconj_invol : ∀ (f : Equiv.Perm (Fin n)) (σ : FpfInvol n) (i : Fin n),
+        (f * σ.1 * f⁻¹) ((f * σ.1 * f⁻¹) i) = i := by
+      intro f σ i
+      simp only [Equiv.Perm.coe_mul, Function.comp_apply]
+      rw [show f⁻¹ (f (σ.1 (f⁻¹ i))) = σ.1 (f⁻¹ i) from Equiv.symm_apply_apply f _]
+      rw [σ.2.1]
+      exact Equiv.apply_symm_apply f i
+    have hconj_fpf : ∀ (f : Equiv.Perm (Fin n)) (σ : FpfInvol n) (i : Fin n),
+        (f * σ.1 * f⁻¹) i ≠ i := by
+      intro f σ i hi
+      apply σ.2.2 (f⁻¹ i)
+      have h4 : (f * σ.1 * f⁻¹) i = f (σ.1 (f⁻¹ i)) := rfl
+      rw [h4] at hi
+      exact f.injective (hi.trans (Equiv.apply_symm_apply f i).symm)
+    let Φ : FpfInvol n ≃ FpfInvol n :=
+      { toFun := fun σ => ⟨e * σ.1 * e⁻¹, hconj_invol e σ, hconj_fpf e σ⟩
+        invFun := fun τ => ⟨e⁻¹ * τ.1 * (e⁻¹)⁻¹, hconj_invol e⁻¹ τ, hconj_fpf e⁻¹ τ⟩
+        left_inv := fun σ => by
+          apply Subtype.ext
+          apply Equiv.ext
+          intro i
+          simp [Equiv.Perm.mul_apply]
+        right_inv := fun τ => by
+          apply Subtype.ext
+          apply Equiv.ext
+          intro i
+          simp [Equiv.Perm.mul_apply] }
+    have hpow : ∀ a b : ℕ, a % 2 = b % 2 → (-1 : ℤ) ^ a = (-1) ^ b := by
+      intro a b hab
+      rcases Nat.mod_two_eq_zero_or_one a with ha | ha <;>
+        rcases Nat.mod_two_eq_zero_or_one b with hb | hb
+      · exact (Nat.even_iff.mpr ha).neg_one_pow.trans (Nat.even_iff.mpr hb).neg_one_pow.symm
+      · omega
+      · omega
+      · exact (Nat.odd_iff.mpr ha).neg_one_pow.trans (Nat.odd_iff.mpr hb).neg_one_pow.symm
+    rw [pfaffian_eq_pfPerm, pfaffian_eq_pfPerm]
+    show pfPerm (A.submatrix e e) = (e.sign : ℤ) * pfPerm A
+    rw [pfPerm, pfPerm, Finset.mul_sum]
+    rw [← Equiv.sum_comp Φ (fun τ : FpfInvol n =>
+      (e.sign : ℤ) * ((-1 : ℤ) ^ crossNum τ.1 *
+        ∏ i ∈ Finset.univ.filter (fun i => i < τ.1 i), A i (τ.1 i)))]
+    refine Finset.sum_congr rfl (fun σ _ => ?_)
+    have hσinv : ∀ i, σ.1 (σ.1 i) = i := σ.2.1
+    have hσfp : ∀ i, σ.1 i ≠ i := σ.2.2
+    let τ' : Equiv.Perm (Fin n) := e * σ.1 * e⁻¹
+    have hΦσ : (Φ σ).1 = τ' := rfl
+    rw [hΦσ]
+    have hτinv : ∀ i, τ' (τ' i) = i := hconj_invol e σ
+    have hτfp : ∀ i, τ' i ≠ i := hconj_fpf e σ
+    have hτe : ∀ y, τ' (e y) = e (σ.1 y) := by
+      intro y
+      show e (σ.1 (e⁻¹ (e y))) = e (σ.1 y)
+      simp
+    have hprod : (∏ i ∈ Finset.univ.filter (fun i => i < σ.1 i), (A.submatrix e e) i (σ.1 i)) =
+        (-1 : ℤ) ^ pfFlipNum e σ.1 *
+          ∏ x ∈ Finset.univ.filter (fun x => x < τ' x), A x (τ' x) := by
+      exact pfProdConj A hA e σ.1 hσinv hσfp
+    rw [hprod]
+    -- Parity computation for the sign factor.
+    have hLnod : (pfArcList σ.1).Nodup := pfArcList_nodup σ.1
+    have hLmem : ∀ p, p ∈ pfArcList σ.1 ↔ p.1 < p.2 ∧ p.2 = σ.1 p.1 :=
+      fun p => pfArcList_mem σ.1 p
+
+    let normPair : Fin n × Fin n → Fin n × Fin n :=
+      fun r => if r.1 < r.2 then r else (r.2, r.1)
+    let q : Fin n × Fin n → Fin n × Fin n := fun p => normPair (e p.1, e p.2)
+    have hq_val : ∀ p, q p = (if e p.1 < e p.2 then (e p.1, e p.2) else (e p.2, e p.1)) := fun p => rfl
+    have hmem_iff : ∀ x, x ∈ (pfArcList σ.1).map q ↔ x ∈ pfArcList τ' := by
+      intro x
+      constructor
+      · intro hx
+        rw [List.mem_map] at hx
+        obtain ⟨p, hp, rfl⟩ := hx
+        have hp' := (hLmem p).mp hp
+        rw [pfArcList_mem]
+        have hτep : τ' (e p.1) = e p.2 := by rw [hτe, ← hp'.2]
+        have hτep2 : τ' (e p.2) = e p.1 := by
+          have hp2' : σ.1 p.2 = p.1 := by rw [hp'.2, hσinv]
+          rw [hτe, hp2']
+        by_cases hlt : e p.1 < e p.2
+        · rw [hq_val, if_pos hlt]
+          exact ⟨hlt, hτep.symm⟩
+        · have hgt : e p.2 < e p.1 := by
+            have hne : e p.1 ≠ e p.2 := fun h => (ne_of_lt hp'.1) (e.injective h)
+            omega
+          rw [hq_val, if_neg hlt]
+          exact ⟨hgt, hτep2.symm⟩
+      · intro hx
+        have hx' := (pfArcList_mem τ' x).mp hx
+        have hx1 : x.1 = e (e⁻¹ x.1) := (Equiv.apply_symm_apply e x.1).symm
+        have hx2 : x.2 = e (σ.1 (e⁻¹ x.1)) := by
+          rw [hx'.2]
+          conv_lhs => rw [hx1]
+          exact hτe _
+        have hlt_x : x.1 < x.2 := hx'.1
+        rw [List.mem_map]
+        rcases lt_or_gt_of_ne (hσfp (e⁻¹ x.1)).symm with hlt | hgt
+        · refine ⟨(e⁻¹ x.1, σ.1 (e⁻¹ x.1)), (hLmem _).mpr ⟨hlt, rfl⟩, ?_⟩
+          simp only [hq_val]
+          rw [if_pos (by omega)]
+          exact Prod.ext hx1.symm hx2.symm
+        · refine ⟨(σ.1 (e⁻¹ x.1), e⁻¹ x.1), (hLmem _).mpr ⟨hgt, (hσinv _).symm⟩, ?_⟩
+          simp only [hq_val]
+          rw [if_neg (by omega)]
+          exact Prod.ext hx1.symm hx2.symm
+    have hinj_q : ∀ a ∈ pfArcList σ.1, ∀ b ∈ pfArcList σ.1, q a = q b → a = b := by
+      intro a ha b hb hab
+      have ha' := (hLmem a).mp ha
+      have hb' := (hLmem b).mp hb
+      rw [hq_val, hq_val] at hab
+      by_cases hal : e a.1 < e a.2 <;> by_cases hbl : e b.1 < e b.2
+      · rw [if_pos hal, if_pos hbl] at hab
+        have h1 : a.1 = b.1 := e.injective (Prod.mk.inj hab).1
+        have h2 : a.2 = b.2 := by rw [ha'.2, hb'.2, h1]
+        exact Prod.ext h1 h2
+      · rw [if_pos hal, if_neg hbl] at hab
+        have h1 : a.1 = b.2 := e.injective (Prod.mk.inj hab).1
+        have h2 : a.2 = b.1 := e.injective (Prod.mk.inj hab).2
+        have hlt := ha'.1
+        have hltb := hb'.1
+        exfalso; omega
+      · rw [if_neg hal, if_pos hbl] at hab
+        have h1 : a.2 = b.1 := e.injective (Prod.mk.inj hab).1
+        have h2 : a.1 = b.2 := e.injective (Prod.mk.inj hab).2
+        have hlt := ha'.1
+        have hltb := hb'.1
+        exfalso; omega
+      · rw [if_neg hal, if_neg hbl] at hab
+        have h1 : a.1 = b.1 := e.injective (Prod.mk.inj hab).2
+        have h2 : a.2 = b.2 := by rw [ha'.2, hb'.2, h1]
+        exact Prod.ext h1 h2
+    have hL₂nod : ((pfArcList σ.1).map q).Nodup :=
+      List.Nodup.map_on hinj_q hLnod
+    have hpermL : (pfArcList τ').Perm ((pfArcList σ.1).map q) := by
+      apply List.perm_of_nodup_nodup_toFinset_eq (pfArcList_nodup τ') hL₂nod
+      ext x
+      rw [List.mem_toFinset, List.mem_toFinset]
+      exact (hmem_iff x).symm
+    have hndτ : (List.flatMap (fun p : Fin n × Fin n => [p.1, p.2]) (pfArcList τ')).Nodup :=
+      pfArcWord_nodup τ' hτinv hτfp
+    have h4' : lInv (pfArcWord τ') % 2 =
+        lInv (List.flatMap (fun p : Fin n × Fin n => [p.1, p.2]) ((pfArcList σ.1).map q)) % 2 :=
+      hflat_perm _ _ hpermL hndτ
+    have hne₁ : ∀ p ∈ (pfArcList σ.1).map (fun p => (e p.1, e p.2)), p.1 ≠ p.2 := by
+      intro p hp
+      rw [List.mem_map] at hp
+      obtain ⟨r, hr, rfl⟩ := hp
+      have hr' := (hLmem r).mp hr
+      exact fun h => (ne_of_lt hr'.1) (e.injective h)
+    have hg₁ : ∀ p ∈ (pfArcList σ.1).map (fun p => (e p.1, e p.2)),
+        normPair p = p ∨ normPair p = (p.2, p.1) := by
+      intro p _
+      by_cases h : p.1 < p.2
+      · exact Or.inl (by show (if p.1 < p.2 then p else (p.2, p.1)) = p; rw [if_pos h])
+      · exact Or.inr (by show (if p.1 < p.2 then p else (p.2, p.1)) = (p.2, p.1); rw [if_neg h])
+    have h5 := hflip_par _ normPair hne₁ hg₁
+    have hmapq : ((pfArcList σ.1).map (fun p => (e p.1, e p.2))).map normPair =
+        (pfArcList σ.1).map q := by
+      rw [List.map_map]
+      rfl
+    rw [hmapq] at h5
+    -- Rewrite the base word and the flip count in `h5`.
+    have hw1 : List.flatMap (fun p : Fin n × Fin n => [p.1, p.2])
+        ((pfArcList σ.1).map (fun p => (e p.1, e p.2))) =
+        (pfArcWord σ.1).map e := by
+      change List.flatMap (fun r : Fin n × Fin n => [r.1, r.2])
+        ((pfArcList σ.1).map (fun p => (e p.1, e p.2))) =
+          (List.flatMap (fun p : Fin n × Fin n => [p.1, p.2]) (pfArcList σ.1)).map e
+      rw [List.map_flatMap, List.flatMap_map]
+      simp
+    have hfc : (((( pfArcList σ.1).map (fun p => (e p.1, e p.2))).filter
+        (fun p => decide (normPair p ≠ p))).length) = pfFlipNum e σ.1 := by
+      rw [List.filter_map, List.length_map]
+      have hfilter_eq : ((pfArcList σ.1).filter
+          ((fun p => decide (normPair p ≠ p)) ∘ (fun p => (e p.1, e p.2)))) =
+          (pfArcList σ.1).filter (fun p => decide (e p.2 < e p.1)) := by
+        apply List.filter_congr
+        intro x hx
+        have hx' := (hLmem x).mp hx
+        have hne : e x.1 ≠ e x.2 := fun h => (ne_of_lt hx'.1) (e.injective h)
+        by_cases hlt : e x.1 < e x.2
+        · have h2 : ¬ e x.2 < e x.1 := by omega
+          simp [Function.comp_apply, normPair, hlt, h2]
+        · have hgt : e x.2 < e x.1 := by omega
+          have h1 : normPair (e x.1, e x.2) ≠ (e x.1, e x.2) := by
+            show (if e x.1 < e x.2 then (e x.1, e x.2) else (e x.2, e x.1)) ≠ (e x.1, e x.2)
+            rw [if_neg hlt]
+            exact fun h => hne (Prod.mk.inj h).2
+          simp [Function.comp_apply, h1, hgt]
+      rw [hfilter_eq]
+      rw [← List.toFinset_card_of_nodup (hLnod.filter _), List.toFinset_filter]
+      simp only [decide_eq_true_eq]
+      change _ = (Finset.univ.filter (fun i => i < σ.1 i ∧ e (σ.1 i) < e i)).card
+      refine Finset.card_bij (fun (p : Fin n × Fin n) _ => p.1) ?_ ?_ ?_
+      · intro p hp
+        rw [Finset.mem_filter] at hp ⊢
+        have hpL : p ∈ pfArcList σ.1 := List.mem_toFinset.mp hp.1
+        have hp' := (hLmem p).mp hpL
+        exact ⟨Finset.mem_univ _, by rw [← hp'.2]; exact ⟨hp'.1, hp.2⟩⟩
+      · intro a ha b hb hab
+        have haL : a ∈ pfArcList σ.1 :=
+          List.mem_toFinset.mp (Finset.mem_filter.mp ha).1
+        have hbL : b ∈ pfArcList σ.1 :=
+          List.mem_toFinset.mp (Finset.mem_filter.mp hb).1
+        have ha' := (hLmem a).mp haL
+        have hb' := (hLmem b).mp hbL
+        have hab' : a.1 = b.1 := hab
+        exact Prod.ext hab' (by rw [ha'.2, hb'.2, hab'])
+      · intro i hi
+        rw [Finset.mem_filter] at hi
+        refine ⟨(i, σ.1 i), ?_, rfl⟩
+        rw [Finset.mem_filter]
+        exact ⟨List.mem_toFinset.mpr ((hLmem _).mpr ⟨hi.2.1, rfl⟩), hi.2.2⟩
+    rw [hw1, hfc] at h5
+    have hc1 := pfCrossNumModArcWord σ.1 hσinv hσfp
+    have hc2 := pfCrossNumModArcWord τ' hτinv hτfp
+    have hm := pf_listInv_map_mod e (pfArcWord σ.1)
+      (pfArcWord_nodup σ.1 hσinv hσfp) (pfArcWord_mem σ.1 hσinv hσfp)
+    have hparity : (crossNum σ.1 + pfFlipNum e σ.1) % 2 =
+        (pfInvNum e + crossNum τ') % 2 := by omega
+    have hpow_eq := hpow _ _ hparity
+    rw [pow_add, pow_add, pf_neg_one_pow_invNum_eq_sign] at hpow_eq
+    have hs := congrArg (fun z : ℤ => z * (∏ x ∈ Finset.univ.filter (fun x => x < τ' x), A x (τ' x))) hpow_eq
+    simpa only [mul_assoc] using hs
+  refine ⟨IsAntisymmetric.submatrix A hA _, ?_⟩
+  have h := hgen (Equiv.swap p q)
+  rw [Equiv.Perm.sign_swap hpq] at h
+  simpa using h
 
 /-- 32. Theorem: if columns `p`, `q` (`p ≠ q`) of an antisymmetric `A` are equal
 (hence rows `p`, `q` too), then `pf(A) = 0`. -/
 theorem pfaffian_eq_zero_of_equal_columns (n : ℕ) (A : Matrix (Fin n) (Fin n) ℤ)
     (hA : IsAntisymmetric n A) (p q : Fin n) (hpq : p ≠ q)
     (hcol : ∀ i, A i p = A i q) : pfaffian n A = 0 := by
-  sorry
+  have hswap := pfaffian_swap n A hA p q hpq
+  have hAq : ∀ j, A q j = A p j := by
+    intro j
+    have h1 := hA.2 q j
+    have h2 := hA.2 p j
+    have h3 := hcol j
+    linarith
+  have h0p : A p p = 0 := hA.1 p
+  have h0q : A q q = 0 := hA.1 q
+  have heq : A.submatrix (Equiv.swap p q) (Equiv.swap p q) = A := by
+    ext i j
+    simp only [Matrix.submatrix_apply, Equiv.swap_apply_def]
+    split_ifs with h1 h2 h3 h4 <;> simp_all [hAq, hcol]
+  rw [heq] at hswap
+  have hpf := hswap.2
+  linarith
+
 
 
 open Matrix Module
@@ -3133,7 +4907,10 @@ defined by sums, differences and products only, it is an `S`-number for each of
 them, and `det A = (pf A)^2` makes `det A` a square (`IsSquare.zero` for odd
 `n`, where `det A = 0`).
 
-No parity hypothesis on `n` is needed: for odd `n`, `det A = 0 = 0^2` by item 13. -/
+No parity hypothesis on `n` is needed: for odd `n`, `det A = 0 = 0^2` by item 13.
+The general field-matrix case is proved in
+`PfSignSq.isSquare_det_of_transpose_eq_neg_field`: for any `[Field K] [CharZero K]`
+matrix `M` with `Mᵀ = -M`, `IsSquare M.det` holds (covering `ℚ`, `ℝ`, `ℂ` matrices). -/
 theorem pfaffian_integral_det_square (n : ℕ) (A : Matrix (Fin n) (Fin n) ℤ)
     (hA : IsAntisymmetric n A) :
     (∃ s : ℤ, det n A = s ^ 2) ∧
@@ -3155,6 +4932,639 @@ theorem pfaffian_integral_det_square (n : ℕ) (A : Matrix (Fin n) (Fin n) ℤ)
     exact ⟨s, by show detRec n A = s ^ 2; rw [det_eq_mathlib]; exact hs⟩
   · exact ⟨0, by rw [det_antisymmetric_odd n A hA hn]; ring⟩
 
+namespace PfRowExp
+
+open Finset Matrix
+
+/-- The `j`-th summand of the Laplace expansion along row `i` (plain `deleteIJ`). -/
+private def itTerm {m : ℕ} (B : Matrix (Fin (m + 2)) (Fin (m + 2)) ℤ)
+    (r u : Fin (m + 2)) : ℤ :=
+  if h : r = u then (0 : ℤ)
+  else (-1 : ℤ) ^ (r.val + u.val + ρ r.val u.val + 1) * B r u *
+    pfaffian m (deleteIJ B r u h)
+
+private lemma negOnePowEq {a b : ℕ} (h : a % 2 = b % 2) :
+    (-1 : ℤ) ^ a = (-1 : ℤ) ^ b := by
+  rcases Nat.even_or_odd a with he | ho
+  · have he2 : Even b := Nat.even_iff.mpr (by rw [Nat.even_iff] at he; omega)
+    rw [he.neg_one_pow, he2.neg_one_pow]
+  · have ho2 : Odd b := Nat.odd_iff.mpr (by rw [Nat.odd_iff] at ho; omega)
+    rw [ho.neg_one_pow, ho2.neg_one_pow]
+
+private lemma delIJSub {m : ℕ} (B : Matrix (Fin (m + 2)) (Fin (m + 2)) ℤ)
+    (i j : Fin (m + 2)) (hij : i ≠ j) :
+    deleteIJ B i j hij = B.submatrix (delIdx i j) (delIdx i j) := rfl
+
+private lemma delIJComm {m : ℕ} (B : Matrix (Fin (m + 2)) (Fin (m + 2)) ℤ)
+    (i j : Fin (m + 2)) (hij : i ≠ j) :
+    deleteIJ B i j hij = deleteIJ B j i hij.symm := by
+  rw [delIJSub, delIJSub, delIdx_comm i j hij]
+
+private lemma delIdxVal {m : ℕ} (i j : Fin (m + 2)) (hij : i ≠ j) (a : Fin m) :
+    (delIdx i j a).val = a.val +
+      ((if (i : ℕ) < (delIdx i j a).val then (1 : ℕ) else 0) +
+        (if (j : ℕ) < (delIdx i j a).val then (1 : ℕ) else 0)) := by
+  classical
+  have hlt : (Finset.Iio a).card = a.val := Fin.card_Iio a
+  have hx_card : (Finset.Iio (delIdx i j a)).card = (delIdx i j a).val := Fin.card_Iio _
+  set S : Finset (Fin (m + 2)) := (Finset.Iio a).image (delIdx i j) with hS
+  set T : Finset (Fin (m + 2)) := ({i, j} : Finset (Fin (m + 2))).filter
+    (fun y => y.val < (delIdx i j a).val) with hT
+  have hI : Finset.Iio (delIdx i j a) = S ∪ T := by
+    ext y
+    constructor
+    · intro hy
+      have hy' : y < delIdx i j a := Finset.mem_Iio.mp hy
+      have hyv : y.val < (delIdx i j a).val := Fin.lt_def.mp hy'
+      apply Finset.mem_union.mpr
+      by_cases hyi : y = i
+      · exact Or.inr (Finset.mem_filter.mpr ⟨by simp [hyi], hyv⟩)
+      by_cases hyj : y = j
+      · exact Or.inr (Finset.mem_filter.mpr ⟨by simp [hyj], hyv⟩)
+      · have hyr : y ∈ Set.range (delIdx i j) := by
+          rw [delIdx_range i j hij]
+          exact ⟨hyi, hyj⟩
+        obtain ⟨b, hb⟩ := hyr
+        apply Or.inl
+        apply Finset.mem_image.mpr
+        refine ⟨b, ?_, hb⟩
+        apply Finset.mem_Iio.mpr
+        apply (delIdx_strictMono i j).lt_iff_lt.mp
+        rw [hb]
+        exact hy'
+    · intro hy
+      apply Finset.mem_Iio.mpr
+      rcases Finset.mem_union.mp hy with hyS | hyT
+      · obtain ⟨b, hb, rfl⟩ := Finset.mem_image.mp hyS
+        apply (delIdx_strictMono i j).lt_iff_lt.mpr
+        exact Finset.mem_Iio.mp hb
+      · exact Fin.lt_def.mpr (Finset.mem_filter.mp hyT).2
+  have hdisj : Disjoint S T := by
+    rw [Finset.disjoint_left]
+    intro y hy hty
+    obtain ⟨b, _, rfl⟩ := Finset.mem_image.mp hy
+    have hne1 : delIdx i j b ≠ i := delIdx_ne_left i j hij b
+    have hne2 : delIdx i j b ≠ j := delIdx_ne_right i j hij b
+    have hmem := (Finset.mem_filter.mp hty).1
+    simp only [Finset.mem_insert, Finset.mem_singleton] at hmem
+    tauto
+  have hScard : S.card = a.val := by
+    rw [hS, Finset.card_image_of_injective _ (delIdx_injective i j), hlt]
+  have hTcard : T.card = (if (i : ℕ) < (delIdx i j a).val then (1 : ℕ) else 0) +
+      (if (j : ℕ) < (delIdx i j a).val then (1 : ℕ) else 0) := by
+    rw [hT, Finset.card_filter, Finset.sum_insert (by simp [hij]), Finset.sum_singleton]
+  have hcard := Finset.card_union_of_disjoint hdisj
+  rw [← hI, hx_card, hScard, hTcard] at hcard
+  exact hcard
+
+/-- If `0` avoids rows/columns `i, j`, it is the first remaining index. -/
+private lemma delIdxZero {m : ℕ} [NeZero m] (i j : Fin (m + 2)) (hi0 : i ≠ 0) (hj0 : j ≠ 0)
+    (hij : i ≠ j) :
+    delIdx i j (0 : Fin m) = (0 : Fin (m + 2)) := by
+  obtain ⟨r, hr⟩ : ∃ r, delIdx i j r = (0 : Fin (m + 2)) := by
+    have hm : (0 : Fin (m + 2)) ∈ Set.range (delIdx i j) := by
+      rw [delIdx_range i j hij]
+      simp only [Set.mem_setOf_eq]
+      exact ⟨Ne.symm hi0, Ne.symm hj0⟩
+    exact hm
+  have hle := (delIdx_strictMono i j).monotone (show (0 : Fin m) ≤ r from Nat.zero_le _)
+  rw [hr] at hle
+  change (delIdx i j (0 : Fin m)).val ≤ (0 : Fin (m + 2)).val at hle
+  apply Fin.ext
+  have hz0 : ((0 : Fin (m + 2))).val = 0 := rfl
+  omega
+
+/-- Row-0 expansion in `itTerm` form for any order `m + 2` with antisymmetric `B`. -/
+private lemma row0 : ∀ (m : ℕ) (B : Matrix (Fin (m + 2)) (Fin (m + 2)) ℤ)
+    (_hB : IsAntisymmetric (m + 2) B),
+    pfaffian (m + 2) B = ∑ j : Fin (m + 2), itTerm B (0 : Fin (m + 2)) j := by
+  intro m
+  match m with
+  | 0 =>
+    intro B hB
+    rw [(pfaffian_two B hB).1, Fin.sum_univ_two]
+    simp [itTerm, ρ]
+    rw [pfaffian.eq_1, mul_one]
+  | 1 =>
+    intro B hB
+    rw [(pfaffian_three B hB).1]
+    symm
+    apply Finset.sum_eq_zero
+    intro j _
+    by_cases hij : (0 : Fin 3) = j
+    · simp only [itTerm, dif_pos hij]
+    · simp only [itTerm, dif_neg hij]
+      have hp1 (h : (0 : Fin 3) ≠ j) : pfaffian 1 (deleteIJ B 0 j h) = 0 := pfaffian.eq_2 _
+      rw [hp1]
+      ring
+  | k + 2 =>
+    intro B hB
+    rw [Det.pfaffian.eq_def (k + 4) B]
+    apply Finset.sum_congr rfl
+    intro j _
+    simp only [itTerm]
+    by_cases hj : j.val = 0
+    · have hj0 : (0 : Fin (k + 4)) = j := Fin.ext hj.symm
+      rw [dif_pos hj, dif_pos hj0]
+    · have hk0 : (0 : Fin (k + 4)) ≠ j := fun he => hj (by rw [← he]; rfl)
+      rw [dif_neg hj, dif_neg hk0]
+      have hrho : ρ ((0 : Fin (k + 4)) : ℕ) j.val = 0 := by
+        unfold ρ
+        rw [if_pos]
+        have hz : ((0 : Fin (k + 4)) : ℕ) = 0 := rfl
+        rw [hz]
+        exact_mod_cast Nat.pos_of_ne_zero (fun h => hj h)
+      rw [hrho]
+      have hz : ((0 : Fin (k + 4)) : ℕ) = 0 := rfl
+      rw [hz, Nat.zero_add, Nat.add_zero]
+      rfl
+
+private lemma compRange {m : ℕ} (p q : Fin (m + 4)) (u v : Fin (m + 2))
+    (hpq : p ≠ q) (huv : u ≠ v) :
+    Set.range (fun a => delIdx p q (delIdx u v a)) =
+      {x : Fin (m + 4) | x ≠ p ∧ x ≠ q ∧ x ≠ delIdx p q u ∧ x ≠ delIdx p q v} := by
+  ext x
+  simp only [Set.mem_range, Set.mem_setOf_eq]
+  constructor
+  · rintro ⟨a, rfl⟩
+    have hfx : delIdx p q (delIdx u v a) ≠ p ∧ delIdx p q (delIdx u v a) ≠ q := by
+      have h : delIdx p q (delIdx u v a) ∈ Set.range (delIdx p q) := ⟨_, rfl⟩
+      rw [delIdx_range p q hpq] at h
+      exact h
+    have hgx : delIdx u v a ≠ u ∧ delIdx u v a ≠ v := by
+      have h : delIdx u v a ∈ Set.range (delIdx u v) := ⟨a, rfl⟩
+      rw [delIdx_range u v huv] at h
+      exact h
+    refine ⟨hfx.1, hfx.2, ?_, ?_⟩
+    · intro h
+      exact hgx.1 ((delIdx_strictMono p q).injective h)
+    · intro h
+      exact hgx.2 ((delIdx_strictMono p q).injective h)
+  · rintro ⟨hxp, hxq, hxu, hxv⟩
+    have hxr : x ∈ Set.range (delIdx p q) := by
+      rw [delIdx_range p q hpq]
+      exact ⟨hxp, hxq⟩
+    obtain ⟨b, hb⟩ := hxr
+    have hbu : b ≠ u := by
+      intro h
+      apply hxu
+      rw [← hb, h]
+    have hbv : b ≠ v := by
+      intro h
+      apply hxv
+      rw [← hb, h]
+    have hbg : b ∈ Set.range (delIdx u v) := by
+      rw [delIdx_range u v huv]
+      exact ⟨hbu, hbv⟩
+    obtain ⟨a, ha⟩ := hbg
+    exact ⟨a, by rw [ha, hb]⟩
+
+set_option maxHeartbeats 800000 in
+private lemma stepNeZero (M : ℕ) (A : Matrix (Fin (M + 4)) (Fin (M + 4)) ℤ)
+    (hA : IsAntisymmetric (M + 4) A)
+    (ih : ∀ (m' : ℕ), m' < M + 2 → ∀ (B : Matrix (Fin (m' + 2)) (Fin (m' + 2)) ℤ)
+      (_hB : IsAntisymmetric (m' + 2) B) (r : Fin (m' + 2)),
+      pfaffian (m' + 2) B = ∑ u : Fin (m' + 2), itTerm B r u)
+    (i : Fin (M + 4)) (hi0 : i ≠ (0 : Fin (M + 4))) :
+    pfaffian (M + 4) A = ∑ j : Fin (M + 4), itTerm A i j := by
+  have hi0v : 0 < i.val := Nat.pos_of_ne_zero (fun hv => hi0 (Fin.ext hv))
+  let D : Fin (M + 4) → Matrix (Fin (M + 2)) (Fin (M + 2)) ℤ :=
+    fun k => A.submatrix (delIdx (0 : Fin (M + 4)) k) (delIdx (0 : Fin (M + 4)) k)
+  let Dp : Fin (M + 4) → Matrix (Fin (M + 2)) (Fin (M + 2)) ℤ :=
+    fun j => A.submatrix (delIdx i j) (delIdx i j)
+  let R : Fin (M + 4) → Fin (M + 2) :=
+    fun k => Function.invFun (delIdx (0 : Fin (M + 4)) k) i
+  have hD : ∀ (k : Fin (M + 4)), IsAntisymmetric (M + 2) (D k) :=
+    fun k => IsAntisymmetric.submatrix A hA (delIdx 0 k)
+  have hDp : ∀ (j : Fin (M + 4)), IsAntisymmetric (M + 2) (Dp j) :=
+    fun j => IsAntisymmetric.submatrix A hA (delIdx i j)
+  have hR : ∀ (k : Fin (M + 4)), (0 : Fin (M + 4)) ≠ k → k ≠ i → delIdx 0 k (R k) = i := by
+    intro k hk0 hki
+    apply Function.invFun_eq
+    have hm : i ∈ Set.range (delIdx (0 : Fin (M + 4)) k) := by
+      rw [delIdx_range 0 k hk0]
+      simp only [Set.mem_setOf_eq]
+      tauto
+    exact hm
+  have hdel0 : ∀ (j : Fin (M + 4)), j ≠ i → j ≠ 0 →
+      delIdx i j (0 : Fin (M + 2)) = (0 : Fin (M + 4)) := by
+    intro j hji hj0
+    have hij : i ≠ j := Ne.symm hji
+    obtain ⟨r, hr⟩ : ∃ r, delIdx i j r = (0 : Fin (M + 4)) := by
+      have hm : (0 : Fin (M + 4)) ∈ Set.range (delIdx i j) := by
+        rw [delIdx_range i j hij]
+        simp only [Set.mem_setOf_eq]
+        exact ⟨Ne.symm hi0, Ne.symm hj0⟩
+      exact hm
+    have hle := (delIdx_strictMono i j).monotone (Fin.zero_le r)
+    rw [hr] at hle
+    change (delIdx i j (0 : Fin (M + 2))).val ≤ (0 : Fin (M + 4)).val at hle
+    apply Fin.ext
+    have hz0 : ((0 : Fin (M + 4))).val = 0 := rfl
+    omega
+  let S0 : Fin (M + 4) → ℤ := fun k =>
+    if h : (0 : Fin (M + 4)) = k then (0 : ℤ)
+    else (-1 : ℤ) ^ (k.val + 1) * A (0 : Fin (M + 4)) k *
+      pfaffian (M + 2) (deleteIJ A (0 : Fin (M + 4)) k h)
+  let S : Fin (M + 4) → ℤ := fun j =>
+    if h : i = j then (0 : ℤ)
+    else (-1 : ℤ) ^ (i.val + j.val + ρ i.val j.val + 1) * A i j *
+      pfaffian (M + 2) (deleteIJ A i j h)
+  let Lf : (Fin (M + 4) × Fin (M + 2)) → ℤ := fun p =>
+    (-1 : ℤ) ^ (p.1.val + 1) * A (0 : Fin (M + 4)) p.1 * itTerm (D p.1) (R p.1) p.2
+  let Rf : (Fin (M + 4) × Fin (M + 2)) → ℤ := fun q =>
+    (-1 : ℤ) ^ (i.val + q.1.val + ρ i.val q.1.val + 1) * A i q.1 *
+      itTerm (Dp q.1) (0 : Fin (M + 2)) q.2
+  let sK : Finset (Fin (M + 4)) := Finset.univ.filter (fun k => k ≠ 0 ∧ k ≠ i)
+  let sL : Finset (Fin (M + 4) × Fin (M + 2)) :=
+    Finset.univ.filter (fun p => p.1 ≠ 0 ∧ p.1 ≠ i ∧ delIdx 0 p.1 p.2 ≠ i)
+  let sR : Finset (Fin (M + 4) × Fin (M + 2)) :=
+    Finset.univ.filter (fun q => q.1 ≠ i ∧ q.1 ≠ 0 ∧ delIdx i q.1 q.2 ≠ 0)
+  have hsplit : ∀ (f : Fin (M + 4) → ℤ),
+      (∑ k, f k) = f 0 + f i + ∑ k ∈ sK, f k := by
+    intro f
+    have huniv : (Finset.univ : Finset (Fin (M + 4))) = insert 0 (insert i sK) := by
+      ext k
+      simp only [sK, Finset.mem_univ, Finset.mem_insert, Finset.mem_filter, true_and]
+      by_cases h0 : k = 0
+      · tauto
+      by_cases hki : k = i
+      · tauto
+      tauto
+    have h1 : (0 : Fin (M + 4)) ∉ insert i sK := by
+      simp [sK, Ne.symm hi0]
+    have h2 : i ∉ sK := by
+      simp [sK]
+    rw [huniv, Finset.sum_insert h1, Finset.sum_insert h2]
+    ring
+  have hS00 : S0 0 = 0 := by simp [S0]
+  have hSi : S i = 0 := by simp [S]
+  have hL0i : S0 i = S 0 := by
+    have h0i : (0 : Fin (M + 4)) ≠ i := Ne.symm hi0
+    simp only [S0, S, dif_neg h0i, dif_neg hi0]
+    have hd : deleteIJ A (0 : Fin (M + 4)) i h0i = deleteIJ A i (0 : Fin (M + 4)) hi0 := by
+      rw [delIJSub, delIJSub, delIdx_comm 0 i h0i]
+    rw [hd]
+    have hrho : ρ ((i : Fin (M + 4)) : ℕ) ((0 : Fin (M + 4)) : ℕ) = 1 := by
+      unfold ρ
+      rw [if_neg]
+      have hv : ((i : Fin (M + 4)) : ℕ) ≠ 0 := fun h => hi0 (Fin.ext h)
+      have hz : ((0 : Fin (M + 4)) : ℕ) = 0 := rfl
+      rw [hz]
+      omega
+    rw [hrho]
+    have hpow : (-1 : ℤ) ^ ((i : ℕ) + ((0 : Fin (M + 4)) : ℕ) + 1 + 1) =
+        -((-1 : ℤ) ^ ((i : ℕ) + 1)) := by
+      have hz : ((0 : Fin (M + 4)) : ℕ) = 0 := rfl
+      rw [hz]
+      rw [show i.val + 0 + 1 + 1 = (i.val + 1) + 1 from by omega, pow_succ]
+      ring
+    rw [hpow]
+    have hAi0 : A i (0 : Fin (M + 4)) = -A (0 : Fin (M + 4)) i := by
+      have h := hA.2 (0 : Fin (M + 4)) i
+      omega
+    rw [hAi0]
+    ring
+  have hSk : ∀ k ∈ sK, S0 k = ∑ u : Fin (M + 2), Lf (k, u) := by
+    intro k hk
+    have hk' : k ≠ 0 ∧ k ≠ i := (Finset.mem_filter.mp hk).2
+    have hk0 : (0 : Fin (M + 4)) ≠ k := Ne.symm hk'.1
+    have hih := ih M (by omega) (D k) (hD k) (R k)
+    change pfaffian (M + 2) (D k) = ∑ u : Fin (M + 2), itTerm (D k) (R k) u at hih
+    simp only [S0, dif_neg hk0]
+    rw [show deleteIJ A (0 : Fin (M + 4)) k hk0 = D k from delIJSub A 0 k hk0, hih,
+      Finset.mul_sum]
+  have hSj : ∀ j ∈ sK, S j = ∑ l : Fin (M + 2), Rf (j, l) := by
+    intro j hj
+    have hj' : j ≠ 0 ∧ j ≠ i := (Finset.mem_filter.mp hj).2
+    have hij : i ≠ j := Ne.symm hj'.2
+    simp only [S, dif_neg hij]
+    rw [show deleteIJ A i j hij = Dp j from delIJSub A i j hij,
+      row0 M (Dp j) (hDp j), Finset.mul_sum]
+  have hsubL : sL ⊆ sK ×ˢ (Finset.univ : Finset (Fin (M + 2))) := by
+    intro p hp
+    have hp' : p.1 ≠ 0 ∧ p.1 ≠ i ∧ delIdx 0 p.1 p.2 ≠ i := (Finset.mem_filter.mp hp).2
+    apply Finset.mem_product.mpr
+    exact ⟨Finset.mem_filter.mpr ⟨Finset.mem_univ _, hp'.1, hp'.2.1⟩, Finset.mem_univ _⟩
+  have hsubR : sR ⊆ sK ×ˢ (Finset.univ : Finset (Fin (M + 2))) := by
+    intro q hq
+    have hq' : q.1 ≠ i ∧ q.1 ≠ 0 ∧ delIdx i q.1 q.2 ≠ 0 := (Finset.mem_filter.mp hq).2
+    apply Finset.mem_product.mpr
+    exact ⟨Finset.mem_filter.mpr ⟨Finset.mem_univ _, hq'.2.1, hq'.1⟩, Finset.mem_univ _⟩
+  have hLdouble : (∑ k ∈ sK, ∑ u : Fin (M + 2), Lf (k, u)) = ∑ p ∈ sL, Lf p := by
+    rw [← Finset.sum_product sK (Finset.univ : Finset (Fin (M + 2))) Lf]
+    symm
+    apply Finset.sum_subset hsubL
+    intro p hp hnp
+    have hp1 : p.1 ≠ 0 ∧ p.1 ≠ i := by
+      have hm := (Finset.mem_product.mp hp).1
+      simp only [sK] at hm
+      exact (Finset.mem_filter.mp hm).2
+    have hcol : delIdx 0 p.1 p.2 = i := by
+      by_cases hc : delIdx 0 p.1 p.2 = i
+      · exact hc
+      · have hmem : p ∈ sL := by
+          apply Finset.mem_filter.mpr
+          exact ⟨Finset.mem_univ _, hp1.1, hp1.2, hc⟩
+        exact absurd hmem hnp
+    have hru : R p.1 = p.2 := by
+      apply delIdx_injective 0 p.1
+      rw [hR p.1 (Ne.symm hp1.1) hp1.2, hcol]
+    have hit : itTerm (D p.1) (R p.1) p.2 = 0 := by
+      simp only [itTerm, dif_pos hru]
+    rw [show Lf p = (-1 : ℤ) ^ (p.1.val + 1) * A (0 : Fin (M + 4)) p.1 *
+      itTerm (D p.1) (R p.1) p.2 from rfl, hit]
+    ring
+  have hRdouble : (∑ j ∈ sK, ∑ l : Fin (M + 2), Rf (j, l)) = ∑ q ∈ sR, Rf q := by
+    rw [← Finset.sum_product sK (Finset.univ : Finset (Fin (M + 2))) Rf]
+    symm
+    apply Finset.sum_subset hsubR
+    intro q hq hnp
+    have hq1 : q.1 ≠ 0 ∧ q.1 ≠ i := by
+      have hm := (Finset.mem_product.mp hq).1
+      simp only [sK] at hm
+      exact (Finset.mem_filter.mp hm).2
+    have hcol : delIdx i q.1 q.2 = (0 : Fin (M + 4)) := by
+      by_cases hc : delIdx i q.1 q.2 = (0 : Fin (M + 4))
+      · exact hc
+      · have hmem : q ∈ sR := by
+          apply Finset.mem_filter.mpr
+          exact ⟨Finset.mem_univ _, hq1.2, hq1.1, hc⟩
+        exact absurd hmem hnp
+    have h0col : delIdx i q.1 (0 : Fin (M + 2)) = (0 : Fin (M + 4)) :=
+      hdel0 q.1 hq1.2 hq1.1
+    have hl0 : (0 : Fin (M + 2)) = q.2 := by
+      apply delIdx_injective i q.1
+      rw [h0col, hcol]
+    have hit : itTerm (Dp q.1) (0 : Fin (M + 2)) q.2 = 0 := by
+      simp only [itTerm, dif_pos hl0]
+    rw [show Rf q = (-1 : ℤ) ^ (i.val + q.1.val + ρ i.val q.1.val + 1) * A i q.1 *
+      itTerm (Dp q.1) (0 : Fin (M + 2)) q.2 from rfl, hit]
+    ring
+  let φ : (Fin (M + 4) × Fin (M + 2)) → (Fin (M + 4) × Fin (M + 2)) :=
+    fun p => (delIdx 0 p.1 p.2, Function.invFun (delIdx i (delIdx 0 p.1 p.2)) p.1)
+  let ψ : (Fin (M + 4) × Fin (M + 2)) → (Fin (M + 4) × Fin (M + 2)) :=
+    fun q => (delIdx i q.1 q.2, Function.invFun (delIdx 0 (delIdx i q.1 q.2)) q.1)
+  have hφmem : ∀ p ∈ sL, φ p ∈ sR := by
+    intro p hp
+    have hp' : p.1 ≠ 0 ∧ p.1 ≠ i ∧ delIdx 0 p.1 p.2 ≠ i := (Finset.mem_filter.mp hp).2
+    have hji : delIdx 0 p.1 p.2 ≠ i := hp'.2.2
+    have hj0 : delIdx 0 p.1 p.2 ≠ (0 : Fin (M + 4)) :=
+      delIdx_ne_left 0 p.1 (Ne.symm hp'.1) p.2
+    have hjk : p.1 ≠ delIdx 0 p.1 p.2 := Ne.symm (delIdx_ne_right 0 p.1 (Ne.symm hp'.1) p.2)
+    have hl : delIdx i (delIdx 0 p.1 p.2) (Function.invFun (delIdx i (delIdx 0 p.1 p.2)) p.1) = p.1 := by
+      apply Function.invFun_eq
+      have hm : p.1 ∈ Set.range (delIdx i (delIdx 0 p.1 p.2)) := by
+        rw [delIdx_range i _ (Ne.symm hji)]
+        exact ⟨hp'.2.1, hjk⟩
+      exact hm
+    apply Finset.mem_filter.mpr
+    refine ⟨Finset.mem_univ _, ?_, ?_, ?_⟩
+    · exact hji
+    · exact hj0
+    · show delIdx i (delIdx 0 p.1 p.2) (Function.invFun (delIdx i (delIdx 0 p.1 p.2)) p.1) ≠ 0
+      rw [hl]
+      exact hp'.1
+  have hψmem : ∀ q ∈ sR, ψ q ∈ sL := by
+    intro q hq
+    have hq' : q.1 ≠ i ∧ q.1 ≠ 0 ∧ delIdx i q.1 q.2 ≠ 0 := (Finset.mem_filter.mp hq).2
+    have hk0 : delIdx i q.1 q.2 ≠ (0 : Fin (M + 4)) := hq'.2.2
+    have hki : delIdx i q.1 q.2 ≠ i := delIdx_ne_left i q.1 (Ne.symm hq'.1) q.2
+    have hjk : q.1 ≠ delIdx i q.1 q.2 := Ne.symm (delIdx_ne_right i q.1 (Ne.symm hq'.1) q.2)
+    have hu : delIdx 0 (delIdx i q.1 q.2) (Function.invFun (delIdx 0 (delIdx i q.1 q.2)) q.1) = q.1 := by
+      apply Function.invFun_eq
+      have hm : q.1 ∈ Set.range (delIdx 0 (delIdx i q.1 q.2)) := by
+        rw [delIdx_range 0 _ (Ne.symm hk0)]
+        exact ⟨hq'.2.1, hjk⟩
+      exact hm
+    apply Finset.mem_filter.mpr
+    refine ⟨Finset.mem_univ _, hk0, hki, ?_⟩
+    show delIdx 0 (delIdx i q.1 q.2) (Function.invFun (delIdx 0 (delIdx i q.1 q.2)) q.1) ≠ i
+    rw [hu]
+    exact hq'.1
+  have hleft : ∀ p ∈ sL, ψ (φ p) = p := by
+    intro p hp
+    have hp' : p.1 ≠ 0 ∧ p.1 ≠ i ∧ delIdx 0 p.1 p.2 ≠ i := (Finset.mem_filter.mp hp).2
+    have hji : delIdx 0 p.1 p.2 ≠ i := hp'.2.2
+    have hjk : p.1 ≠ delIdx 0 p.1 p.2 := Ne.symm (delIdx_ne_right 0 p.1 (Ne.symm hp'.1) p.2)
+    have hl : delIdx i (delIdx 0 p.1 p.2) (Function.invFun (delIdx i (delIdx 0 p.1 p.2)) p.1) = p.1 := by
+      apply Function.invFun_eq
+      have hm : p.1 ∈ Set.range (delIdx i (delIdx 0 p.1 p.2)) := by
+        rw [delIdx_range i _ (Ne.symm hji)]
+        exact ⟨hp'.2.1, hjk⟩
+      exact hm
+    apply Prod.ext
+    · exact hl
+    · show Function.invFun (delIdx 0 (delIdx i (delIdx 0 p.1 p.2) (Function.invFun (delIdx i (delIdx 0 p.1 p.2)) p.1))) (delIdx 0 p.1 p.2) = p.2
+      rw [hl]
+      exact Function.leftInverse_invFun (delIdx_injective 0 p.1) p.2
+  have hright : ∀ q ∈ sR, φ (ψ q) = q := by
+    intro q hq
+    have hq' : q.1 ≠ i ∧ q.1 ≠ 0 ∧ delIdx i q.1 q.2 ≠ 0 := (Finset.mem_filter.mp hq).2
+    have hk0 : delIdx i q.1 q.2 ≠ (0 : Fin (M + 4)) := hq'.2.2
+    have hjk : q.1 ≠ delIdx i q.1 q.2 := Ne.symm (delIdx_ne_right i q.1 (Ne.symm hq'.1) q.2)
+    have hu : delIdx 0 (delIdx i q.1 q.2) (Function.invFun (delIdx 0 (delIdx i q.1 q.2)) q.1) = q.1 := by
+      apply Function.invFun_eq
+      have hm : q.1 ∈ Set.range (delIdx 0 (delIdx i q.1 q.2)) := by
+        rw [delIdx_range 0 _ (Ne.symm hk0)]
+        exact ⟨hq'.2.1, hjk⟩
+      exact hm
+    apply Prod.ext
+    · exact hu
+    · show Function.invFun (delIdx i (delIdx 0 (delIdx i q.1 q.2) (Function.invFun (delIdx 0 (delIdx i q.1 q.2)) q.1))) (delIdx i q.1 q.2) = q.2
+      rw [hu]
+      exact Function.leftInverse_invFun (delIdx_injective i q.1) q.2
+  have hterm : ∀ p ∈ sL, Lf p = Rf (φ p) := by
+    intro p hp
+    have hp' : p.1 ≠ 0 ∧ p.1 ≠ i ∧ delIdx 0 p.1 p.2 ≠ i := (Finset.mem_filter.mp hp).2
+    have hk0 : (0 : Fin (M + 4)) ≠ p.1 := Ne.symm hp'.1
+    have hij : i ≠ delIdx 0 p.1 p.2 := Ne.symm hp'.2.2
+    have hjp : p.1 ≠ delIdx 0 p.1 p.2 := Ne.symm (delIdx_ne_right 0 p.1 hk0 p.2)
+    have hrk : delIdx 0 p.1 (R p.1) = i := hR p.1 hk0 hp'.2.1
+    have hl : delIdx i (delIdx 0 p.1 p.2) (Function.invFun (delIdx i (delIdx 0 p.1 p.2)) p.1) = p.1 := by
+      apply Function.invFun_eq
+      have hm : p.1 ∈ Set.range (delIdx i (delIdx 0 p.1 p.2)) := by
+        rw [delIdx_range i _ hij]
+        exact ⟨hp'.2.1, hjp⟩
+      exact hm
+    have hru : R p.1 ≠ p.2 := by
+      intro he
+      have h1 : delIdx 0 p.1 (R p.1) = delIdx 0 p.1 p.2 := congrArg (delIdx 0 p.1) he
+      rw [hrk] at h1
+      exact hp'.2.2 h1.symm
+    have h0l : (0 : Fin (M + 2)) ≠ Function.invFun (delIdx i (delIdx 0 p.1 p.2)) p.1 := by
+      intro he
+      have h1 : delIdx i (delIdx 0 p.1 p.2) (0 : Fin (M + 2)) =
+          delIdx i (delIdx 0 p.1 p.2) (Function.invFun (delIdx i (delIdx 0 p.1 p.2)) p.1) :=
+        congrArg (delIdx i (delIdx 0 p.1 p.2)) he
+      rw [hdel0 (delIdx 0 p.1 p.2) hp'.2.2 (delIdx_ne_left 0 p.1 hk0 p.2), hl] at h1
+      exact hp'.1 h1.symm
+    have hj0n : delIdx 0 p.1 p.2 ≠ (0 : Fin (M + 4)) := delIdx_ne_left 0 p.1 hk0 p.2
+    have h0del : delIdx i (delIdx 0 p.1 p.2) (0 : Fin (M + 2)) = (0 : Fin (M + 4)) :=
+      hdel0 (delIdx 0 p.1 p.2) hp'.2.2 hj0n
+    have hDentry : (D p.1) (R p.1) p.2 = A i (delIdx 0 p.1 p.2) := by
+      rw [show D p.1 = A.submatrix (delIdx 0 p.1) (delIdx 0 p.1) from rfl,
+        Matrix.submatrix_apply, hrk]
+    have hDpentry : (Dp (delIdx 0 p.1 p.2)) (0 : Fin (M + 2))
+        (Function.invFun (delIdx i (delIdx 0 p.1 p.2)) p.1) = A (0 : Fin (M + 4)) p.1 := by
+      rw [show Dp (delIdx 0 p.1 p.2) = A.submatrix (delIdx i (delIdx 0 p.1 p.2))
+        (delIdx i (delIdx 0 p.1 p.2)) from rfl, Matrix.submatrix_apply, h0del, hl]
+    have hmin : deleteIJ (D p.1) (R p.1) p.2 hru =
+        deleteIJ (Dp (delIdx 0 p.1 p.2)) (0 : Fin (M + 2))
+          (Function.invFun (delIdx i (delIdx 0 p.1 p.2)) p.1) h0l := by
+      rw [delIJSub, delIJSub, Matrix.submatrix_submatrix, Matrix.submatrix_submatrix]
+      have hfeq : (delIdx 0 p.1 ∘ delIdx (R p.1) p.2) =
+          (delIdx i (delIdx 0 p.1 p.2) ∘ delIdx (0 : Fin (M + 2))
+            (Function.invFun (delIdx i (delIdx 0 p.1 p.2)) p.1)) := by
+        apply (StrictMono.range_inj
+          ((delIdx_strictMono 0 p.1).comp (delIdx_strictMono (R p.1) p.2))
+          ((delIdx_strictMono i (delIdx 0 p.1 p.2)).comp
+            (delIdx_strictMono (0 : Fin (M + 2)) (Function.invFun (delIdx i (delIdx 0 p.1 p.2)) p.1)))).mp
+        change Set.range (fun a => delIdx 0 p.1 (delIdx (R p.1) p.2 a)) =
+          Set.range (fun a => delIdx i (delIdx 0 p.1 p.2) (delIdx (0 : Fin (M + 2))
+            (Function.invFun (delIdx i (delIdx 0 p.1 p.2)) p.1) a))
+        rw [compRange (0 : Fin (M + 4)) p.1 (R p.1) p.2 hk0 hru,
+          compRange i (delIdx 0 p.1 p.2) (0 : Fin (M + 2))
+            (Function.invFun (delIdx i (delIdx 0 p.1 p.2)) p.1) hij h0l, hrk, h0del, hl]
+        ext x
+        simp only [Set.mem_setOf_eq]
+        tauto
+      rw [hfeq]
+    have hρ : ρ (R p.1).val p.2.val = ρ i.val (delIdx 0 p.1 p.2).val := by
+      have hlt : R p.1 < p.2 ↔ i < delIdx 0 p.1 p.2 := by
+        rw [← (delIdx_strictMono 0 p.1).lt_iff_lt, hrk]
+      unfold ρ
+      by_cases h : ((R p.1).val : ℤ) < (p.2.val : ℤ)
+      · have h' : (i.val : ℤ) < ((delIdx 0 p.1 p.2).val : ℤ) := by
+          have hnat : (R p.1).val < p.2.val := by exact_mod_cast h
+          exact_mod_cast Fin.lt_def.mp (hlt.mp (Fin.lt_def.mpr hnat))
+        rw [if_pos h, if_pos h']
+      · have h' : ¬ (i.val : ℤ) < ((delIdx 0 p.1 p.2).val : ℤ) := by
+          intro hc
+          apply h
+          have hnat : i.val < (delIdx 0 p.1 p.2).val := by exact_mod_cast hc
+          have hfin : R p.1 < p.2 := hlt.mpr (Fin.lt_def.mpr hnat)
+          exact_mod_cast Fin.lt_def.mp hfin
+        rw [if_neg h, if_neg h']
+    have hlu : (Function.invFun (delIdx i (delIdx 0 p.1 p.2)) p.1).val ≠ 0 := by
+      intro he
+      apply h0l
+      apply Fin.ext
+      simp only [Fin.val_zero]
+      exact he.symm
+    have hcond : (((0 : Fin (M + 2)) : ℕ) : ℤ) <
+        (Function.invFun (delIdx i (delIdx 0 p.1 p.2)) p.1).val := by
+      have hpos : 0 < (Function.invFun (delIdx i (delIdx 0 p.1 p.2)) p.1).val :=
+        Nat.pos_of_ne_zero hlu
+      rw [show ((0 : Fin (M + 2)) : ℕ) = 0 from rfl]
+      exact_mod_cast hpos
+    have hrho0 : ρ ((0 : Fin (M + 2)) : ℕ)
+        (Function.invFun (delIdx i (delIdx 0 p.1 p.2)) p.1).val = 0 := by
+      unfold ρ
+      rw [if_pos hcond]
+    have h1 := delIdxVal (0 : Fin (M + 4)) p.1 hk0 (R p.1)
+    have h2 := delIdxVal (0 : Fin (M + 4)) p.1 hk0 p.2
+    have h3 := delIdxVal i (delIdx 0 p.1 p.2) hij (Function.invFun (delIdx i (delIdx 0 p.1 p.2)) p.1)
+    rw [hrk] at h1
+    rw [hl] at h3
+    have h04 : ((0 : Fin (M + 4)) : ℕ) = 0 := rfl
+    rw [h04] at h1 h2
+    rw [show Lf p = (-1 : ℤ) ^ (p.1.val + 1) * A (0 : Fin (M + 4)) p.1 *
+      itTerm (D p.1) (R p.1) p.2 from rfl]
+    rw [show Rf (φ p) = (-1 : ℤ) ^ (i.val + (delIdx 0 p.1 p.2).val + ρ i.val (delIdx 0 p.1 p.2).val + 1) *
+      A i (delIdx 0 p.1 p.2) * itTerm (Dp (delIdx 0 p.1 p.2)) (0 : Fin (M + 2))
+        (Function.invFun (delIdx i (delIdx 0 p.1 p.2)) p.1) from rfl]
+    simp only [itTerm]
+    rw [dif_neg hru, dif_neg h0l, hDentry, hDpentry, hmin]
+    rw [hrho0, hρ]
+    have h02 : ((0 : Fin (M + 2)) : ℕ) = 0 := rfl
+    rw [h02]
+    have hmod : ((p.1.val + 1) + ((R p.1).val + p.2.val + ρ i.val (delIdx 0 p.1 p.2).val + 1)) % 2 =
+        ((i.val + (delIdx 0 p.1 p.2).val + ρ i.val (delIdx 0 p.1 p.2).val + 1) + (0 + (Function.invFun (delIdx i (delIdx 0 p.1 p.2)) p.1).val + 0 + 1)) % 2 := by
+      split_ifs at h1 h2 h3 <;> omega
+    have hE : (-1 : ℤ) ^ ((p.1.val + 1) + ((R p.1).val + p.2.val + ρ i.val (delIdx 0 p.1 p.2).val + 1)) =
+        (-1 : ℤ) ^ ((i.val + (delIdx 0 p.1 p.2).val + ρ i.val (delIdx 0 p.1 p.2).val + 1) + (0 + (Function.invFun (delIdx i (delIdx 0 p.1 p.2)) p.1).val + 0 + 1)) := by
+      rcases Nat.even_or_odd ((p.1.val + 1) + ((R p.1).val + p.2.val + ρ i.val (delIdx 0 p.1 p.2).val + 1)) with he | ho
+      · have he2 : Even ((i.val + (delIdx 0 p.1 p.2).val + ρ i.val (delIdx 0 p.1 p.2).val + 1) + (0 + (Function.invFun (delIdx i (delIdx 0 p.1 p.2)) p.1).val + 0 + 1)) :=
+          Nat.even_iff.mpr (by rw [Nat.even_iff] at he; omega)
+        rw [he.neg_one_pow, he2.neg_one_pow]
+      · have ho2 : Odd ((i.val + (delIdx 0 p.1 p.2).val + ρ i.val (delIdx 0 p.1 p.2).val + 1) + (0 + (Function.invFun (delIdx i (delIdx 0 p.1 p.2)) p.1).val + 0 + 1)) :=
+          Nat.odd_iff.mpr (by rw [Nat.odd_iff] at ho; omega)
+        rw [ho.neg_one_pow, ho2.neg_one_pow]
+    have hpows : (-1 : ℤ) ^ (p.1.val + 1) * (-1 : ℤ) ^ ((R p.1).val + p.2.val + ρ i.val (delIdx 0 p.1 p.2).val + 1) =
+        (-1 : ℤ) ^ (i.val + (delIdx 0 p.1 p.2).val + ρ i.val (delIdx 0 p.1 p.2).val + 1) * (-1 : ℤ) ^ (0 + (Function.invFun (delIdx i (delIdx 0 p.1 p.2)) p.1).val + 0 + 1) := by
+      rw [← pow_add, ← pow_add]
+      exact hE
+    linear_combination (A i (delIdx 0 p.1 p.2) * A (0 : Fin (M + 4)) p.1 *
+      pfaffian M (deleteIJ (Dp (delIdx 0 p.1 p.2)) (0 : Fin (M + 2))
+        (Function.invFun (delIdx i (delIdx 0 p.1 p.2)) p.1) h0l)) * hpows
+  have hbij : ∑ p ∈ sL, Lf p = ∑ q ∈ sR, Rf q := by
+    apply Finset.sum_bij' (fun p _ => φ p) (fun q _ => ψ q)
+    · exact hφmem
+    · exact hψmem
+    · exact hleft
+    · exact hright
+    · exact hterm
+  have hA0 : pfaffian (M + 4) A = ∑ k, S0 k := by
+    rw [row0 (M + 2) A hA]
+    apply Finset.sum_congr rfl
+    intro k _
+    by_cases hk : (0 : Fin (M + 4)) = k
+    · simp only [itTerm, S0, dif_pos hk]
+    · have hk' : k ≠ (0 : Fin (M + 4)) := Ne.symm hk
+      have hrho : ρ ((0 : Fin (M + 4)) : ℕ) k.val = 0 := by
+        unfold ρ
+        rw [if_pos]
+        have hz : ((0 : Fin (M + 4)) : ℕ) = 0 := rfl
+        rw [hz]
+        exact_mod_cast Nat.pos_of_ne_zero (fun h => hk (Fin.ext h.symm))
+      simp only [itTerm, S0, dif_neg hk, dif_neg hk', hrho]
+      have hz : ((0 : Fin (M + 4)) : ℕ) = 0 := rfl
+      simp only [hz, Nat.zero_add, Nat.add_zero]
+  have hLlhs : ∑ k ∈ sK, S0 k = ∑ p ∈ sL, Lf p := by
+    rw [Finset.sum_congr rfl hSk]
+    exact hLdouble
+  have hRlhs : ∑ j ∈ sK, S j = ∑ q ∈ sR, Rf q := by
+    rw [Finset.sum_congr rfl hSj]
+    exact hRdouble
+  have hfinal : pfaffian (M + 4) A = ∑ j : Fin (M + 4), S j := by
+    rw [hA0, hsplit S0, hS00, zero_add, hLlhs, hsplit S, hSi, add_zero, hRlhs, hbij, hL0i]
+  exact hfinal
+
+private theorem rowExp : ∀ (m : ℕ) (A : Matrix (Fin (m + 2)) (Fin (m + 2)) ℤ)
+    (_hA : IsAntisymmetric (m + 2) A) (i : Fin (m + 2)),
+    pfaffian (m + 2) A = ∑ j : Fin (m + 2), itTerm A i j := by
+  intro m
+  induction m using Nat.strong_induction_on with
+  | _ m ih =>
+  intro A hA i
+  by_cases hm0 : m = 0
+  · subst hm0
+    rw [(pfaffian_two A hA).1, Fin.sum_univ_two]
+    have hp0 : ∀ (B : Matrix (Fin 0) (Fin 0) ℤ), pfaffian 0 B = 1 := fun B => pfaffian.eq_1 B
+    fin_cases i <;> simp [itTerm, hp0, ρ, hA.2 0 1, hA.2 1 0]
+    all_goals linarith [hA.2 0 1]
+  by_cases hm1 : m = 1
+  · subst hm1
+    rw [(pfaffian_three A hA).1]
+    symm
+    apply Finset.sum_eq_zero
+    intro j _
+    by_cases hij : i = j
+    · simp only [itTerm, dif_pos hij]
+    · simp only [itTerm, dif_neg hij]
+      have hp1 (h : i ≠ j) : pfaffian 1 (deleteIJ A i j h) = 0 := pfaffian.eq_2 _
+      rw [hp1]
+      ring
+  obtain ⟨M, hmM⟩ : ∃ M, m = M + 2 := ⟨m - 2, by omega⟩
+  subst hmM
+  by_cases hi0 : i = (0 : Fin (M + 4))
+  · subst i
+    exact row0 (M + 2) A hA
+  · exact stepNeZero M A hA ih i hi0
+
+end PfRowExp
+
 /-! ## Expansions -/
 
 /-- 34. Theorem: expansion along row `i` (`n > 2`):
@@ -3169,7 +5579,21 @@ theorem pfaffian_row_expansion (n : ℕ) (hn : 2 < n) (A : Matrix (Fin n) (Fin n
       else (-1 : ℤ) ^ ((i : ℕ) + (j : ℕ) + ρ (i : ℕ) (j : ℕ) + 1) * A i j *
         pfaffian (n - 2) ((deleteIJ A i j h).submatrix
           (finCongr (by omega : n - 2 = n - 2)) (finCongr (by omega : n - 2 = n - 2))) := by
-  sorry
+  obtain ⟨m, rfl⟩ : ∃ m, n = m + 2 := ⟨n - 2, by omega⟩
+  have h := PfRowExp.rowExp m A hA i
+  rw [h]
+  apply Finset.sum_congr rfl
+  intro j _
+  by_cases hij : i = j
+  · simp only [PfRowExp.itTerm, dif_pos hij]
+  · have hfc : ∀ (M : Matrix (Fin (m + 2 - 2)) (Fin (m + 2 - 2)) ℤ)
+        (e : m + 2 - 2 = m + 2 - 2),
+        M.submatrix (finCongr e) (finCongr e) = M := by
+      intro M e
+      ext a b
+      rfl
+    simp only [PfRowExp.itTerm, dif_neg hij, hfc]
+    rfl
 
 /-- 35. Example: using `[A]_{i,j} = -[A]_{j,i}`, the row-`j` expansion equals
 `-∑_{i ≠ j} (-1)^{i+j+ρ(i,j)} [A]_{i,j} pf A({i,j}|{i,j})`, i.e. formally the
@@ -3181,7 +5605,36 @@ theorem pfaffian_column_expansion (n : ℕ) (hn : 2 < n) (A : Matrix (Fin n) (Fi
       else (-1 : ℤ) ^ ((i : ℕ) + (j : ℕ) + ρ (i : ℕ) (j : ℕ) + 1) * A i j *
         pfaffian (n - 2) ((deleteIJ A i j h).submatrix
           (finCongr (by omega : n - 2 = n - 2)) (finCongr (by omega : n - 2 = n - 2))) := by
-  sorry
+  obtain ⟨m, rfl⟩ : ∃ m, n = m + 2 := ⟨n - 2, by omega⟩
+  have h34 := pfaffian_row_expansion (m + 2) hn A hA j
+  rw [h34]
+  apply Finset.sum_congr rfl
+  intro i _
+  by_cases hij : i = j
+  · rw [dif_pos hij.symm, dif_pos hij]
+  · have hji : j ≠ i := Ne.symm hij
+    rw [dif_neg hji, dif_neg hij]
+    have hfc : ∀ (M : Matrix (Fin (m + 2 - 2)) (Fin (m + 2 - 2)) ℤ)
+        (e : m + 2 - 2 = m + 2 - 2),
+        M.submatrix (finCongr e) (finCongr e) = M := by
+      intro M e
+      ext a b
+      rfl
+    rw [hfc, hfc]
+    have hdel : deleteIJ A j i hji = deleteIJ A i j hij :=
+      PfRowExp.delIJComm A j i hji
+    rw [hdel]
+    have hAji : A j i = -A i j := by
+      have h := hA.2 i j
+      omega
+    have hpow : (-1 : ℤ) ^ ((j : ℕ) + (i : ℕ) + ρ (j : ℕ) (i : ℕ) + 1 + 1) =
+        (-1 : ℤ) ^ ((i : ℕ) + (j : ℕ) + ρ (i : ℕ) (j : ℕ) + 1) := by
+      apply PfRowExp.negOnePowEq
+      unfold ρ
+      split_ifs <;> omega
+    rw [pow_succ] at hpow
+    rw [hAji]
+    linear_combination (A i j * pfaffian (m + 2 - 2) (deleteIJ A i j hij)) * hpow
 
 /-! ## Diagonalization -/
 
@@ -3302,39 +5755,545 @@ one column to another column (`p ≠ q`), i.e. multiplies by `E(m;q,p;s)` on the
 left or by `E(n;p,q;s)` on the right.  This is the book's statement, not the
 trivial "take the diagonal part".
 
-Proof not yet formalized (`sorry`): the book's induction on `n` first clears
-row 1 and column 1 of `A` (using `[A]_{1,1}` as pivot, or moving a nonzero entry
-into position `(1,1)` by one addition), then applies the induction hypothesis
-to the trailing `(m-1) × (n-1)` submatrix; the remaining work is bookkeeping the
-operation sequences through the inductive `ReachableByAdditions` relation. -/
+Proof: by Euclidean reduction on `A 0 0` one clears row 1 and column 1 by
+matched row/column additions (swapping a nonzero off-diagonal entry into `A 0 0`
+when needed), then applies induction to the trailing submatrix. -/
 theorem diagonalizable_by_additions (m n : ℕ) (A : Matrix (Fin m) (Fin n) ℤ) :
     ∃ B : Matrix (Fin m) (Fin n) ℤ,
       ReachableByAdditions m n A B ∧ (∀ (i : Fin m) (j : Fin n), (i : ℕ) ≠ (j : ℕ) → B i j = 0) := by
-  sorry
+  have hlift : ∀ {m n : ℕ} {X Y : Matrix (Fin m) (Fin n) ℤ},
+      ReachableByAdditions m n X Y →
+      ∀ (A : Matrix (Fin (m+1)) (Fin (n+1)) ℤ),
+        A.submatrix Fin.succ Fin.succ = X →
+        (∀ j : Fin (n+1), (j : ℕ) ≠ 0 → A 0 j = 0) →
+        (∀ i : Fin (m+1), (i : ℕ) ≠ 0 → A i 0 = 0) →
+        ∃ B, ReachableByAdditions (m+1) (n+1) A B ∧
+          B.submatrix Fin.succ Fin.succ = Y ∧
+          (∀ j : Fin (n+1), (j : ℕ) ≠ 0 → B 0 j = 0) ∧
+          (∀ i : Fin (m+1), (i : ℕ) ≠ 0 → B i 0 = 0) := by
+    intro m n X Y h
+    induction h with
+    | refl =>
+      intro A hAX hr hc
+      exact ⟨A, ReachableByAdditions.refl A, hAX, hr, hc⟩
+    | row h p q hpq s ih =>
+      intro A hAX hr hc
+      obtain ⟨B₁, hAB₁, hB₁sub, hr₁, hc₁⟩ := ih A hAX hr hc
+      have hpq' : p.succ ≠ q.succ := fun h' => hpq (Fin.succ_injective m h')
+      refine ⟨RowAdd (m+1) (n+1) p.succ q.succ s B₁,
+        ReachableByAdditions.row hAB₁ p.succ q.succ hpq' s, ?_, ?_, ?_⟩
+      · ext i j
+        simp only [Matrix.submatrix_apply, RowAdd]
+        rw [E_mul_row (m+1) B₁ p.succ q.succ hpq' s, E_mul_row m _ p q hpq s]
+        simp only [← hB₁sub, Matrix.submatrix_apply]
+        by_cases hiq : i = q
+        · subst hiq
+          simp
+        · have hiq' : i.succ ≠ q.succ := fun h' => hiq (Fin.succ_injective m h')
+          simp [hiq, hiq']
+      · intro j hj
+        have hrow := E_mul_row (m+1) B₁ p.succ q.succ hpq' s
+        show RowAdd (m+1) (n+1) p.succ q.succ s B₁ 0 j = 0
+        rw [RowAdd, hrow]
+        dsimp only
+        have h0q : (0 : Fin (m+1)) ≠ q.succ := fun h' => (Fin.succ_ne_zero q) h'.symm
+        rw [if_neg h0q]
+        exact hr₁ j hj
+      · intro i hi
+        have hrow := E_mul_row (m+1) B₁ p.succ q.succ hpq' s
+        show RowAdd (m+1) (n+1) p.succ q.succ s B₁ i 0 = 0
+        rw [RowAdd, hrow]
+        dsimp only
+        by_cases hiq : i = q.succ
+        · rw [if_pos hiq]
+          have hq0 : ((q.succ : Fin (m+1)) : ℕ) ≠ 0 := by simp
+          have hp0 : ((p.succ : Fin (m+1)) : ℕ) ≠ 0 := by simp
+          rw [hc₁ q.succ hq0, hc₁ p.succ hp0]
+          ring
+        · rw [if_neg hiq]
+          exact hc₁ i hi
+    | col h p q hpq s ih =>
+      intro A hAX hr hc
+      obtain ⟨B₁, hAB₁, hB₁sub, hr₁, hc₁⟩ := ih A hAX hr hc
+      have hpq' : p.succ ≠ q.succ := fun h' => hpq (Fin.succ_injective n h')
+      refine ⟨ColAdd (m+1) (n+1) p.succ q.succ s B₁,
+        ReachableByAdditions.col hAB₁ p.succ q.succ hpq' s, ?_, ?_, ?_⟩
+      · ext i j
+        simp only [Matrix.submatrix_apply, ColAdd]
+        rw [mul_E_column (n+1) B₁ p.succ q.succ hpq' s, mul_E_column n _ p q hpq s]
+        simp only [← hB₁sub, Matrix.submatrix_apply]
+        by_cases hjq : j = q
+        · subst hjq
+          simp
+        · have hjq' : j.succ ≠ q.succ := fun h' => hjq (Fin.succ_injective n h')
+          simp [hjq, hjq']
+      · intro j hj
+        have hcol := mul_E_column (n+1) B₁ p.succ q.succ hpq' s
+        show ColAdd (m+1) (n+1) p.succ q.succ s B₁ 0 j = 0
+        rw [ColAdd, hcol]
+        dsimp only
+        by_cases hjq : j = q.succ
+        · rw [if_pos hjq]
+          have hq0 : ((q.succ : Fin (n+1)) : ℕ) ≠ 0 := by simp
+          have hp0 : ((p.succ : Fin (n+1)) : ℕ) ≠ 0 := by simp
+          rw [hr₁ q.succ hq0, hr₁ p.succ hp0]
+          ring
+        · rw [if_neg hjq]
+          exact hr₁ j hj
+      · intro i hi
+        have hcol := mul_E_column (n+1) B₁ p.succ q.succ hpq' s
+        show ColAdd (m+1) (n+1) p.succ q.succ s B₁ i 0 = 0
+        rw [ColAdd, hcol]
+        dsimp only
+        have h0q : (0 : Fin (n+1)) ≠ q.succ := fun h' => (Fin.succ_ne_zero q) h'.symm
+        rw [if_neg h0q]
+        exact hc₁ i hi
 
-/-- 37. Theorem: explicitly, there are `E`-type matrices `G_1, …, G_u` (right,
-`E(n;p,q;s)` with `p ≠ q`) and `H_1, …, H_u` (left, `E(m;p',q';s')` with `p' ≠ q'`)
-with `[(H_u ⋯ H_2 H_1) A (G_1 G_2 ⋯ G_u)]_{i,j} = 0` for `i ≠ j`.
+  induction m generalizing n with
+  | zero =>
+    exact ⟨A, ReachableByAdditions.refl A, fun i => Fin.elim0 i⟩
+  | succ m ih =>
+    cases n with
+    | zero =>
+      exact ⟨A, ReachableByAdditions.refl A, fun _ j => Fin.elim0 j⟩
+    | succ n =>
+      have col_batch : ∀ (L : List (Fin (n+1))), (0 : Fin (n+1)) ∉ L → L.Nodup →
+          ∀ (B : Matrix (Fin (m+1)) (Fin (n+1)) ℤ) (s : Fin (n+1) → ℤ),
+          ∃ C, ReachableByAdditions (m+1) (n+1) B C ∧
+            (∀ i, C i 0 = B i 0) ∧
+            (∀ i j, j ∈ L → C i j = B i j + s j * B i 0) ∧
+            (∀ i j, j ≠ 0 → j ∉ L → C i j = B i j) := by
+        intro L
+        induction L with
+        | nil =>
+          intro _ _ B s
+          exact ⟨B, ReachableByAdditions.refl B, fun i => rfl, by simp, by simp⟩
+        | cons j L ihL =>
+          intro h0 hj B s
+          rw [List.mem_cons, not_or] at h0
+          rw [List.nodup_cons] at hj
+          obtain ⟨h0j, h0L⟩ := h0
+          obtain ⟨hj_notin, hLnd⟩ := hj
+          have h0j' : (0 : Fin (n+1)) ≠ j := h0j
+          have hj0 : j ≠ 0 := fun h => h0j h.symm
+          have hstep : ReachableByAdditions (m+1) (n+1) B
+              (ColAdd (m+1) (n+1) 0 j (s j) B) :=
+            ReachableByAdditions.col (ReachableByAdditions.refl B) 0 j h0j (s j)
+          obtain ⟨C, hB₁C, hC0, hCL, hCnot⟩ := ihL h0L hLnd
+            (ColAdd (m+1) (n+1) 0 j (s j) B) s
+          have hB₁ : ∀ a b, ColAdd (m+1) (n+1) 0 j (s j) B a b =
+              if b = j then B a j + s j * B a 0 else B a b := by
+            intro a b
+            rw [ColAdd, mul_E_column (n+1) B 0 j h0j' (s j)]
+          refine ⟨C, hstep.trans hB₁C, ?_, ?_, ?_⟩
+          · intro i
+            rw [hC0 i, hB₁ i 0, if_neg h0j']
+          · intro i b hb
+            rw [List.mem_cons] at hb
+            rcases hb with hb_eq | hbL
+            · subst b
+              rw [hCnot i j hj0 hj_notin, hB₁ i j, if_pos rfl]
+            · have hbj : b ≠ j := fun h => hj_notin (h ▸ hbL)
+              rw [hCL i b hbL, hB₁ i b, hB₁ i 0, if_neg hbj, if_neg h0j']
+          · intro i b hb0 hb
+            rw [List.mem_cons, not_or] at hb
+            rw [hCnot i b hb0 hb.2, hB₁ i b, if_neg hb.1]
 
-The hypotheses `2 ≤ m` and `2 ≤ n` are needed: for `n = 1` no `E(1;p,q;s)` with
-`p ≠ q` exists, so `p k ≠ q k` forces `u = 0`; likewise for `m = 1`.  Then both
-products are empty, so `B = A`, which need not have zero off-diagonal entries.
-Verified counterexample: `m = 2`, `n = 1`, `A = !![1; 2]` requires `B 1 0 = 0`
-but `B 1 0 = A 1 0 = 2`.  The book's padding argument implicitly assumes both
-dimensions are at least `2`.
+      have row_batch : ∀ (L : List (Fin (m+1))), (0 : Fin (m+1)) ∉ L → L.Nodup →
+          ∀ (B : Matrix (Fin (m+1)) (Fin (n+1)) ℤ) (s : Fin (m+1) → ℤ),
+          ∃ C, ReachableByAdditions (m+1) (n+1) B C ∧
+            (∀ j, C 0 j = B 0 j) ∧
+            (∀ i j, i ∈ L → C i j = B i j + s i * B 0 j) ∧
+            (∀ i j, i ≠ 0 → i ∉ L → C i j = B i j) := by
+        intro L
+        induction L with
+        | nil =>
+          intro _ _ B s
+          exact ⟨B, ReachableByAdditions.refl B, fun j => rfl, by simp, by simp⟩
+        | cons i L ihL =>
+          intro h0 hi B s
+          rw [List.mem_cons, not_or] at h0
+          rw [List.nodup_cons] at hi
+          obtain ⟨h0i, h0L⟩ := h0
+          obtain ⟨hi_notin, hLnd⟩ := hi
+          have h0i' : (0 : Fin (m+1)) ≠ i := h0i
+          have hi0 : i ≠ 0 := fun h => h0i h.symm
+          have hstep : ReachableByAdditions (m+1) (n+1) B
+              (RowAdd (m+1) (n+1) 0 i (s i) B) :=
+            ReachableByAdditions.row (ReachableByAdditions.refl B) 0 i h0i (s i)
+          obtain ⟨C, hB₁C, hC0, hCL, hCnot⟩ := ihL h0L hLnd
+            (RowAdd (m+1) (n+1) 0 i (s i) B) s
+          have hB₁ : ∀ a b, RowAdd (m+1) (n+1) 0 i (s i) B a b =
+              if a = i then B i b + s i * B 0 b else B a b := by
+            intro a b
+            rw [RowAdd, E_mul_row (m+1) B 0 i h0i' (s i)]
+          refine ⟨C, hstep.trans hB₁C, ?_, ?_, ?_⟩
+          · intro j
+            rw [hC0 j, hB₁ 0 j, if_neg h0i']
+          · intro a j ha
+            rw [List.mem_cons] at ha
+            rcases ha with ha_eq | haL
+            · subst a
+              rw [hCnot i j hi0 hi_notin, hB₁ i j, if_pos rfl]
+            · have hai : a ≠ i := fun h => hi_notin (h ▸ haL)
+              rw [hCL a j haL, hB₁ a j, hB₁ 0 j, if_neg hai, if_neg h0i']
+          · intro a j ha0 ha
+            rw [List.mem_cons, not_or] at ha
+            rw [hCnot a j ha0 ha.2, hB₁ a j, if_neg ha.1]
 
-Proof not yet formalized (`sorry`): it follows from item 36 by pairing each
-column addition with a "do nothing" row addition `E(m;u,v;0)` (`u ≠ v`) and
-conversely, as noted before the statement in the book. -/
-theorem diagonalizable_by_E (m n : ℕ) (hm : 2 ≤ m) (hn : 2 ≤ n)
-    (A : Matrix (Fin m) (Fin n) ℤ) :
-    ∃ (u : ℕ) (p q : Fin u → Fin n) (s : Fin u → ℤ)
-      (p' q' : Fin u → Fin m) (s' : Fin u → ℤ),
+      have hclear : ∀ (k : ℕ) (B : Matrix (Fin (m+1)) (Fin (n+1)) ℤ),
+          B 0 0 ≠ 0 → (B 0 0).natAbs ≤ k →
+          ∃ C, ReachableByAdditions (m+1) (n+1) B C ∧
+            (∀ j : Fin (n+1), (j : ℕ) ≠ 0 → C 0 j = 0) ∧
+            (∀ i : Fin (m+1), (i : ℕ) ≠ 0 → C i 0 = 0) := by
+        intro k
+        refine Nat.strong_induction_on k ?_
+        intro k ihk B hB00 hk
+        have hL0_mem : ∀ j : Fin (n+1), j ∈ (univ.erase (0 : Fin (n+1))).toList ↔ j ≠ 0 := by
+          intro j
+          simp
+        have hL0_not : (0 : Fin (n+1)) ∉ (univ.erase (0 : Fin (n+1))).toList := by simp
+        have hL0_nd : (univ.erase (0 : Fin (n+1))).toList.Nodup := Finset.nodup_toList _
+        obtain ⟨C, hBC, hC0, hCL, _⟩ := col_batch (univ.erase (0 : Fin (n+1))).toList
+          hL0_not hL0_nd B (fun j => -(B 0 j / B 0 0))
+        have hC00 : C 0 0 = B 0 0 := hC0 0
+        have hC00ne : C 0 0 ≠ 0 := by rw [hC00]; exact hB00
+        have hCmod : ∀ j : Fin (n+1), j ≠ 0 → C 0 j = B 0 j % B 0 0 := by
+          intro j hj
+          rw [hCL 0 j ((hL0_mem j).mpr hj), Int.emod_def]
+          ring
+        by_cases hrowz : ∀ j : Fin (n+1), (j : ℕ) ≠ 0 → C 0 j = 0
+        · have hL1_not : (0 : Fin (m+1)) ∉ (univ.erase (0 : Fin (m+1))).toList := by simp
+          have hL1_nd : (univ.erase (0 : Fin (m+1))).toList.Nodup := Finset.nodup_toList _
+          have hL1_mem : ∀ i : Fin (m+1), i ∈ (univ.erase (0 : Fin (m+1))).toList ↔ i ≠ 0 := by
+            intro i
+            simp
+          obtain ⟨D, hCD, hD0, hDL, _⟩ := row_batch (univ.erase (0 : Fin (m+1))).toList
+            hL1_not hL1_nd C (fun i => -(C i 0 / C 0 0))
+          have hDmod : ∀ i : Fin (m+1), i ≠ 0 → D i 0 = C i 0 % C 0 0 := by
+            intro i hi
+            rw [hDL i 0 ((hL1_mem i).mpr hi), Int.emod_def]
+            ring
+          by_cases hcolz : ∀ i : Fin (m+1), (i : ℕ) ≠ 0 → D i 0 = 0
+          · refine ⟨D, hBC.trans hCD, ?_, ?_⟩
+            · intro j hj
+              rw [hD0 j]
+              exact hrowz j hj
+            · exact hcolz
+          · push_neg at hcolz
+            obtain ⟨i₀, hi₀val, hi₀⟩ := hcolz
+            have hi₀fin : i₀ ≠ 0 := by
+              intro h
+              subst h
+              simp at hi₀val
+            have h0i₀ : (0 : Fin (m+1)) ≠ i₀ := fun h => hi₀fin h.symm
+            set D₁ := RowAdd (m+1) (n+1) 0 i₀ 1 D with hD₁def
+            set E_sw := RowAdd (m+1) (n+1) i₀ 0 (-1) D₁ with hEswdef
+            have hDE : ReachableByAdditions (m+1) (n+1) D E_sw := by
+              rw [hEswdef, hD₁def]
+              exact ReachableByAdditions.row
+                (ReachableByAdditions.row (ReachableByAdditions.refl D) 0 i₀ h0i₀ 1)
+                i₀ 0 hi₀fin (-1)
+            have hEsw00 : E_sw 0 0 = -D i₀ 0 := by
+              have h1 : ∀ a b, D₁ a b = if a = i₀ then D i₀ b + 1 * D 0 b else D a b := by
+                intro a b
+                rw [hD₁def, RowAdd, E_mul_row (m+1) D 0 i₀ h0i₀ 1]
+              have h2 : ∀ a b, E_sw a b = if a = 0 then D₁ 0 b + (-1) * D₁ i₀ b else D₁ a b := by
+                intro a b
+                rw [hEswdef, RowAdd, E_mul_row (m+1) D₁ i₀ 0 hi₀fin (-1)]
+              rw [h2 0 0, if_pos rfl, h1 0 0, h1 i₀ 0, if_neg h0i₀, if_pos rfl]
+              ring
+            have hlt : (E_sw 0 0).natAbs < k := by
+              rw [hEsw00, Int.natAbs_neg, hDmod i₀ hi₀fin, hC00]
+              exact lt_of_lt_of_le (natAbs_emod_lt (C i₀ 0) (B 0 0) hB00) hk
+            have hne : E_sw 0 0 ≠ 0 := by
+              rw [hEsw00]
+              exact neg_ne_zero.mpr hi₀
+            obtain ⟨F, hEF, hrF, hcF⟩ := ihk _ hlt E_sw hne (le_refl _)
+            exact ⟨F, hBC.trans (hCD.trans (hDE.trans hEF)), hrF, hcF⟩
+        · push_neg at hrowz
+          obtain ⟨j₀, hj₀val, hj₀⟩ := hrowz
+          have hj₀fin : j₀ ≠ 0 := by
+            intro h
+            subst h
+            simp at hj₀val
+          have h0j₀ : (0 : Fin (n+1)) ≠ j₀ := fun h => hj₀fin h.symm
+          set C₁ := ColAdd (m+1) (n+1) 0 j₀ 1 C with hC₁def
+          set E_sw := ColAdd (m+1) (n+1) j₀ 0 (-1) C₁ with hEswdef
+          have hCE : ReachableByAdditions (m+1) (n+1) C E_sw := by
+            rw [hEswdef, hC₁def]
+            exact ReachableByAdditions.col
+              (ReachableByAdditions.col (ReachableByAdditions.refl C) 0 j₀ h0j₀ 1)
+              j₀ 0 hj₀fin (-1)
+          have hEsw00 : E_sw 0 0 = -C 0 j₀ := by
+            have h1 : ∀ a b, C₁ a b = if b = j₀ then C a j₀ + 1 * C a 0 else C a b := by
+              intro a b
+              rw [hC₁def, ColAdd, mul_E_column (n+1) C 0 j₀ h0j₀ 1]
+            have h2 : ∀ a b, E_sw a b = if b = 0 then C₁ a 0 + (-1) * C₁ a j₀ else C₁ a b := by
+              intro a b
+              rw [hEswdef, ColAdd, mul_E_column (n+1) C₁ j₀ 0 hj₀fin (-1)]
+            rw [h2 0 0, if_pos rfl, h1 0 0, h1 0 j₀, if_neg h0j₀, if_pos rfl]
+            ring
+          have hlt : (E_sw 0 0).natAbs < k := by
+            rw [hEsw00, Int.natAbs_neg, hCmod j₀ hj₀fin]
+            exact lt_of_lt_of_le (natAbs_emod_lt _ _ hB00) hk
+          have hne : E_sw 0 0 ≠ 0 := by
+            rw [hEsw00]
+            exact neg_ne_zero.mpr hj₀
+          obtain ⟨F, hEF, hrF, hcF⟩ := ihk _ hlt E_sw hne (le_refl _)
+          exact ⟨F, hBC.trans (hCE.trans hEF), hrF, hcF⟩
+
+      by_cases hzero : ∀ i j, A i j = 0
+      · exact ⟨A, ReachableByAdditions.refl A, fun i j _ => hzero i j⟩
+      push_neg at hzero
+      obtain ⟨p₀, q₀, hp₀q₀⟩ := hzero
+      have hinit : ∃ B₁, ReachableByAdditions (m+1) (n+1) A B₁ ∧ B₁ 0 0 ≠ 0 := by
+        by_cases h00 : A 0 0 = 0
+        · by_cases hc : ∃ i : Fin (m+1), (i : ℕ) ≠ 0 ∧ A i 0 ≠ 0
+          · obtain ⟨i₀, hi₀val, hi₀⟩ := hc
+            have hi₀fin : i₀ ≠ 0 := by
+              intro h; subst h; simp at hi₀val
+            refine ⟨RowAdd (m+1) (n+1) i₀ 0 1 A,
+              ReachableByAdditions.row (ReachableByAdditions.refl A) i₀ 0 hi₀fin 1, ?_⟩
+            have hform := E_mul_row (m+1) A i₀ 0 hi₀fin 1
+            rw [RowAdd, hform]
+            simp only [if_pos rfl, h00, one_mul, zero_add]
+            exact hi₀
+          · push_neg at hc
+            by_cases hr : ∃ j : Fin (n+1), (j : ℕ) ≠ 0 ∧ A 0 j ≠ 0
+            · obtain ⟨j₀, hj₀val, hj₀⟩ := hr
+              have hj₀fin : j₀ ≠ 0 := by
+                intro h; subst h; simp at hj₀val
+              refine ⟨ColAdd (m+1) (n+1) j₀ 0 1 A,
+                ReachableByAdditions.col (ReachableByAdditions.refl A) j₀ 0 hj₀fin 1, ?_⟩
+              have hform := mul_E_column (n+1) A j₀ 0 hj₀fin 1
+              rw [ColAdd, hform]
+              simp only [if_pos rfl, h00, one_mul, zero_add]
+              exact hj₀
+            · push_neg at hr
+              have hAcol : ∀ i : Fin (m+1), A i 0 = 0 := by
+                intro i
+                by_cases hi : (i : ℕ) = 0
+                · have hi0 : i = 0 := Fin.ext hi
+                  rw [hi0, h00]
+                · exact hc i hi
+              have hArow : ∀ j : Fin (n+1), A 0 j = 0 := by
+                intro j
+                by_cases hj : (j : ℕ) = 0
+                · have hj0 : j = 0 := Fin.ext hj
+                  rw [hj0, h00]
+                · exact hr j hj
+              have hq₀fin : q₀ ≠ 0 := fun h => hp₀q₀ (by rw [h]; exact hAcol p₀)
+              have hp₀fin : p₀ ≠ 0 := fun h => hp₀q₀ (by rw [h]; exact hArow q₀)
+              set X := RowAdd (m+1) (n+1) p₀ 0 1 A with hXdef
+              set B₁ := ColAdd (m+1) (n+1) q₀ 0 1 X with hB₁def
+              refine ⟨B₁, ?_, ?_⟩
+              · rw [hB₁def, hXdef]
+                exact ReachableByAdditions.col
+                  (ReachableByAdditions.row (ReachableByAdditions.refl A) p₀ 0 hp₀fin 1)
+                  q₀ 0 hq₀fin 1
+              · have hX : ∀ a b, X a b = if a = 0 then A 0 b + 1 * A p₀ b else A a b := by
+                  intro a b
+                  rw [hXdef, RowAdd, E_mul_row (m+1) A p₀ 0 hp₀fin 1]
+                have hB₁f : ∀ a b, B₁ a b = if b = 0 then X a 0 + 1 * X a q₀ else X a b := by
+                  intro a b
+                  rw [hB₁def, ColAdd, mul_E_column (n+1) X q₀ 0 hq₀fin 1]
+                rw [hB₁f 0 0, if_pos rfl, hX 0 0, hX 0 q₀, if_pos rfl, if_pos rfl,
+                  h00, hAcol p₀, hArow q₀]
+                simpa using hp₀q₀
+        · exact ⟨A, ReachableByAdditions.refl A, h00⟩
+      obtain ⟨B₁, hAB₁, hB₁00⟩ := hinit
+      obtain ⟨B₂, hB₁B₂, hrB₂, hcB₂⟩ := hclear (B₁ 0 0).natAbs B₁ hB₁00 (le_refl _)
+      have hAB₂ : ReachableByAdditions (m+1) (n+1) A B₂ := hAB₁.trans hB₁B₂
+      obtain ⟨C, hsubC, hCdiag⟩ := ih n (B₂.submatrix Fin.succ Fin.succ)
+      obtain ⟨B, hB₂B, hBsub, hBrow, hBcol⟩ := hlift hsubC B₂ rfl hrB₂ hcB₂
+      refine ⟨B, hAB₂.trans hB₂B, ?_⟩
+      intro i j hij
+      by_cases hi : (i : ℕ) = 0
+      · have hi0 : i = 0 := Fin.ext hi
+        subst i
+        exact hBrow j (by omega)
+      · by_cases hj : (j : ℕ) = 0
+        · have hj0 : j = 0 := Fin.ext hj
+          subst j
+          exact hBcol i hi
+        · have hi_lt : (i : ℕ) < m + 1 := i.isLt
+          have hj_lt : (j : ℕ) < n + 1 := j.isLt
+          let i' : Fin m := ⟨(i : ℕ) - 1, by omega⟩
+          let j' : Fin n := ⟨(j : ℕ) - 1, by omega⟩
+          have his : i'.succ = i := by
+            apply Fin.ext
+            show ((i : ℕ) - 1) + 1 = (i : ℕ)
+            omega
+          have hjs : j'.succ = j := by
+            apply Fin.ext
+            show ((j : ℕ) - 1) + 1 = (j : ℕ)
+            omega
+          rw [← his, ← hjs]
+          have hsubapp : B i'.succ j'.succ = (B.submatrix Fin.succ Fin.succ) i' j' := rfl
+          rw [hsubapp, hBsub]
+          apply hCdiag
+          show ((i : ℕ) - 1) ≠ ((j : ℕ) - 1)
+          omega
+
+/-- `EIdx m p q s` is `E(m;p,q;s)` for `ℕ`-valued indices: entry `(i, j)` is `1`
+on the diagonal plus `s` when `(i : ℕ) = p` and `(j : ℕ) = q`.  Whenever `s = 0`
+or `p, q` are out of range, `EIdx m p q s = 1` — the book's convention that
+`E(m; u, 1; 0) = I_m` for out-of-range `u`. -/
+def EIdx (m : ℕ) (p q : ℕ) (s : ℤ) : Matrix (Fin m) (Fin m) ℤ :=
+  fun i j => (if (i : ℕ) = (j : ℕ) then 1 else 0) +
+    if (i : ℕ) = p ∧ (j : ℕ) = q then s else 0
+
+private lemma EIdx_zero (m p q : ℕ) : EIdx m p q 0 = 1 := by
+  ext i j
+  simp [EIdx, Matrix.one_apply, Fin.ext_iff]
+
+private lemma EIdx_eq_E {m : ℕ} (p q : Fin m) (hpq : p ≠ q) (s : ℤ) :
+    EIdx m (p : ℕ) (q : ℕ) s = E m p q s := by
+  ext i j
+  have hpq' : (p : ℕ) ≠ (q : ℕ) := fun h => hpq (Fin.ext h)
+  simp only [EIdx, E]
+  by_cases hp : i = p <;> by_cases hq : j = q <;> by_cases hij : i = j <;>
+    simp_all [Fin.ext_iff]
+
+/-- 37. Theorem: explicitly, for EVERY `m × n` matrix `A` (all `m, n : ℕ`,
+including `m = 0`, `m = 1`, `n = 0`, `n = 1`), there are equal-length sequences
+of `E`-type matrices `G_1, …, G_u` (right, `E(n;p,q;s)` with `p ≠ q`) and
+`H_1, …, H_u` (left, `E(m;p',q';s')` with `p' ≠ q'`) such that
+`[(H_u ⋯ H_2 H_1) A (G_1 G_2 ⋯ G_u)]_{i,j} = 0` whenever `i ≠ j`.
+
+As in the book, the indices `p, q, p', q'` are natural numbers (`p k ≠ q k` and
+`p' k ≠ q' k` are required in `ℕ`), and `EIdx` realizes the book's convention
+that an out-of-range elementary matrix such as `E(m; u, 1; 0)` with `u > m` is
+the identity `I_m` (`EIdx m p q 0 = 1` for all `p, q`, in range or not).  The
+"do nothing" padding factors used to equalize the numbers of column and row
+additions are `EIdx _ 0 1 0 = 1` with `0 ≠ 1` in `ℕ`, so no `2 ≤ m` or `2 ≤ n`
+hypothesis is needed.
+
+Proof: follows from item 36 by pairing each column addition with a "do nothing"
+row addition `EIdx m 0 1 0 = 1` and conversely. -/
+theorem diagonalizable_by_E (m n : ℕ) (A : Matrix (Fin m) (Fin n) ℤ) :
+    ∃ (u : ℕ) (p q : Fin u → ℕ) (s : Fin u → ℤ)
+      (p' q' : Fin u → ℕ) (s' : Fin u → ℤ),
       (∀ k, p k ≠ q k) ∧ (∀ k, p' k ≠ q' k) ∧
       (∀ (i : Fin m) (j : Fin n), (i : ℕ) ≠ (j : ℕ) →
-        ((List.ofFn fun k : Fin u => E m (p' k) (q' k) (s' k)).prod * A *
-          (List.ofFn fun k : Fin u => E n (p k) (q k) (s k)).prod) i j = 0) := by
-  sorry
+        ((List.ofFn fun k : Fin u => EIdx m (p' k) (q' k) (s' k)).prod * A *
+          (List.ofFn fun k : Fin u => EIdx n (p k) (q k) (s k)).prod) i j = 0) := by
+  obtain ⟨B, hAB, hBdiag⟩ := diagonalizable_by_additions m n A
+  have hlists : ∀ {A B : Matrix (Fin m) (Fin n) ℤ},
+      ReachableByAdditions m n A B →
+      ∃ ls : List (ℕ × ℕ × ℤ), ∃ rs : List (ℕ × ℕ × ℤ),
+        ls.length = rs.length ∧
+        (∀ t ∈ ls, t.1 ≠ t.2.1) ∧
+        (∀ t ∈ rs, t.1 ≠ t.2.1) ∧
+        ((ls.map (fun t : ℕ × ℕ × ℤ => EIdx m t.1 t.2.1 t.2.2)).reverse.prod * A *
+          (rs.map (fun t : ℕ × ℕ × ℤ => EIdx n t.1 t.2.1 t.2.2)).prod) = B := by
+    intro A₀ B₀ h
+    induction h with
+    | refl =>
+      exact ⟨[], [], rfl, by simp, by simp, by simp⟩
+    | row h p q hpq s ih =>
+      obtain ⟨ls, rs, hlen, hls, hrs, heq⟩ := ih
+      refine ⟨ls ++ [((q : ℕ), (p : ℕ), s)], rs ++ [(0, 1, 0)], by simp [hlen], ?_, ?_, ?_⟩
+      · intro t ht
+        rw [List.mem_append, List.mem_singleton] at ht
+        rcases ht with ht | ht
+        · exact hls t ht
+        · subst t
+          exact fun h' => hpq (Fin.ext h').symm
+      · intro t ht
+        rw [List.mem_append, List.mem_singleton] at ht
+        rcases ht with ht | ht
+        · exact hrs t ht
+        · subst t
+          decide
+      · have hLprod : ((ls ++ [((q : ℕ), (p : ℕ), s)]).map
+            (fun t : ℕ × ℕ × ℤ => EIdx m t.1 t.2.1 t.2.2)).reverse.prod =
+            E m q p s * (ls.map (fun t : ℕ × ℕ × ℤ => EIdx m t.1 t.2.1 t.2.2)).reverse.prod := by
+          rw [List.map_append, List.reverse_append]
+          simp [EIdx_eq_E q p hpq.symm s]
+        have hRprod : ((rs ++ [(0, 1, 0)]).map
+            (fun t : ℕ × ℕ × ℤ => EIdx n t.1 t.2.1 t.2.2)).prod =
+            (rs.map (fun t : ℕ × ℕ × ℤ => EIdx n t.1 t.2.1 t.2.2)).prod := by
+          have h1 : (rs ++ [(0, 1, 0)]).map (fun t : ℕ × ℕ × ℤ => EIdx n t.1 t.2.1 t.2.2) =
+              rs.map (fun t : ℕ × ℕ × ℤ => EIdx n t.1 t.2.1 t.2.2) ++ [1] := by
+            rw [List.map_append]
+            simp [EIdx_zero]
+          rw [h1, List.prod_append]
+          simp
+        rw [hLprod, hRprod, RowAdd, ← heq]
+        simp only [Matrix.mul_assoc]
+    | col h p q hpq s ih =>
+      obtain ⟨ls, rs, hlen, hls, hrs, heq⟩ := ih
+      refine ⟨ls ++ [(0, 1, 0)], rs ++ [((p : ℕ), (q : ℕ), s)], by simp [hlen], ?_, ?_, ?_⟩
+      · intro t ht
+        rw [List.mem_append, List.mem_singleton] at ht
+        rcases ht with ht | ht
+        · exact hls t ht
+        · subst t
+          decide
+      · intro t ht
+        rw [List.mem_append, List.mem_singleton] at ht
+        rcases ht with ht | ht
+        · exact hrs t ht
+        · subst t
+          exact fun h' => hpq (Fin.ext h')
+      · have hLprod : ((ls ++ [(0, 1, 0)]).map
+            (fun t : ℕ × ℕ × ℤ => EIdx m t.1 t.2.1 t.2.2)).reverse.prod =
+            (ls.map (fun t : ℕ × ℕ × ℤ => EIdx m t.1 t.2.1 t.2.2)).reverse.prod := by
+          have h1 : (ls ++ [(0, 1, 0)]).map (fun t : ℕ × ℕ × ℤ => EIdx m t.1 t.2.1 t.2.2) =
+              ls.map (fun t : ℕ × ℕ × ℤ => EIdx m t.1 t.2.1 t.2.2) ++ [1] := by
+            rw [List.map_append]
+            simp [EIdx_zero]
+          rw [h1, List.reverse_append]
+          simp
+        have hRprod : ((rs ++ [((p : ℕ), (q : ℕ), s)]).map
+            (fun t : ℕ × ℕ × ℤ => EIdx n t.1 t.2.1 t.2.2)).prod =
+            (rs.map (fun t : ℕ × ℕ × ℤ => EIdx n t.1 t.2.1 t.2.2)).prod * E n p q s := by
+          rw [List.map_append, List.prod_append]
+          simp [EIdx_eq_E p q hpq s]
+        rw [hLprod, hRprod, ColAdd, ← heq]
+        simp only [Matrix.mul_assoc]
+  obtain ⟨ls, rs, hlen, hls, hrs, heq⟩ := hlists hAB
+  refine ⟨ls.reverse.length,
+    fun k : Fin ls.reverse.length => (rs.get (k.cast (by simp [hlen]))).1,
+    fun k : Fin ls.reverse.length => (rs.get (k.cast (by simp [hlen]))).2.1,
+    fun k : Fin ls.reverse.length => (rs.get (k.cast (by simp [hlen]))).2.2,
+    fun k : Fin ls.reverse.length => (ls.reverse.get k).1,
+    fun k : Fin ls.reverse.length => (ls.reverse.get k).2.1,
+    fun k : Fin ls.reverse.length => (ls.reverse.get k).2.2, ?_, ?_, ?_⟩
+  · intro k
+    exact hrs _ (List.get_mem _ _)
+  · intro k
+    have hmem := List.get_mem ls.reverse k
+    rw [List.mem_reverse] at hmem
+    exact hls _ hmem
+  · have hofn_l :
+        List.ofFn (fun k : Fin ls.reverse.length =>
+          EIdx m (ls.reverse.get k).1 (ls.reverse.get k).2.1 (ls.reverse.get k).2.2) =
+        ls.reverse.map (fun t : ℕ × ℕ × ℤ => EIdx m t.1 t.2.1 t.2.2) := by
+      apply List.ext_getElem
+      · simp
+      · intro i h1 h2
+        simp [List.get_eq_getElem]
+    have hofn_r :
+        List.ofFn (fun k : Fin ls.reverse.length =>
+          EIdx n (rs.get (k.cast (by simp [hlen]))).1
+            (rs.get (k.cast (by simp [hlen]))).2.1
+            (rs.get (k.cast (by simp [hlen]))).2.2) =
+        rs.map (fun t : ℕ × ℕ × ℤ => EIdx n t.1 t.2.1 t.2.2) := by
+      apply List.ext_getElem
+      · simp [hlen]
+      · intro i h1 h2
+        simp [List.get_eq_getElem]
+    rw [hofn_l, hofn_r]
+    have hmat : (ls.reverse.map (fun t : ℕ × ℕ × ℤ => EIdx m t.1 t.2.1 t.2.2)).prod * A *
+        (rs.map (fun t : ℕ × ℕ × ℤ => EIdx n t.1 t.2.1 t.2.2)).prod = B := by
+      rw [List.map_reverse]
+      exact heq
+    intro i j hij
+    rw [hmat]
+    exact hBdiag i j hij
 
 namespace PfM
 
@@ -5129,10 +8088,10 @@ namespace Pfsign
 
 /-- The index embedding of `deleteIJ · 0 j`, as a strictly monotone map. -/
 def delEmb {n : ℕ} (j : Fin (n + 2)) : Fin (n + 2 - 2) → Fin (n + 2) :=
-  fun a => Fin.succAbove ⟨0, by omega⟩ (Fin.succAbove (Fin.predAbove ⟨0, by omega⟩ j) a)
+  delIdx (m := n) (⟨0, by omega⟩ : Fin (n + 2)) j
 
 lemma delEmb_strictMono {n : ℕ} (j : Fin (n + 2)) : StrictMono (delEmb j) :=
-  (Fin.strictMono_succAbove _).comp (Fin.strictMono_succAbove _)
+  delIdx_strictMono _ _
 
 lemma deleteIJ_eq_submatrix {n : ℕ} (A : Matrix (Fin (n + 2)) (Fin (n + 2)) ℤ) (j : Fin (n + 2))
     (hj : (⟨0, by omega⟩ : Fin (n + 2)) ≠ j) :
@@ -5151,10 +8110,10 @@ lemma deleteIJ_eq_submatrix {n : ℕ} (A : Matrix (Fin (n + 2)) (Fin (n + 2)) �
 
 /-- The index embedding of the `(n+2)`-point row-`i` deletion, composed back to `Fin (n+2)`. -/
 def delEmbI {n : ℕ} (i j : Fin (n + 2)) : Fin (n + 2 - 2) → Fin (n + 2) :=
-  fun a => Fin.succAbove i (Fin.succAbove (Fin.predAbove i j) a)
+  delIdx (m := n) i j
 
 lemma delEmbI_strictMono {n : ℕ} (i j : Fin (n + 2)) : StrictMono (delEmbI i j) :=
-  (Fin.strictMono_succAbove _).comp (Fin.strictMono_succAbove _)
+  delIdx_strictMono _ _
 
 lemma deleteIJ_eq_submatrix_gen {n : ℕ} (A : Matrix (Fin (n + 2)) (Fin (n + 2)) ℤ)
     (i j : Fin (n + 2)) (hij : i ≠ j) :
@@ -6437,12 +9396,21 @@ lemma finSumFinEquiv_symm_val {a b : ℕ} (z : Fin (a+b)) :
 
 -- LHS value computation
 lemma lhs_val (M : ℕ) (b : Fin (M+2)) (x : Fin ((M+2)+(M+2)-2)) :
-    ((Fin.succAbove (0 : Fin ((M+2)+(M+2)))
-      (Fin.succAbove (Fin.predAbove (0 : Fin ((M+2)+(M+1))) (finSumFinEquiv (m := M+2) (n := M+2) (Sum.inr b))) x) : Fin ((M+2)+(M+2))) : ℕ) =
+    ((delIdx (0 : Fin ((M+2)+(M+2)))
+      (finSumFinEquiv (m := M+2) (n := M+2) (Sum.inr b)) x : Fin ((M+2)+(M+2))) : ℕ) =
       (if (x : ℕ) < (M+1) + (b : ℕ) then (x : ℕ) else (x : ℕ) + 1) + 1 := by
+  have hjv : ((finSumFinEquiv (m := M+2) (n := M+2) (Sum.inr b) : Fin ((M+2)+(M+2))) : ℕ) = (M+2) + b := by
+    rw [finSumFinEquiv_apply_right]; exact Fin.coe_natAdd (M+2) b
+  have hp : ((delQ (0 : Fin ((M+2)+(M+2)))
+      (finSumFinEquiv (m := M+2) (n := M+2) (Sum.inr b))).val) = M + 1 + (b : ℕ) := by
+    rw [delQ_val]
+    simp only [Fin.val_zero]
+    split_ifs <;> omega
+  show ((Fin.succAbove (0 : Fin ((M+2)+(M+2)))
+    ((delQ (0 : Fin ((M+2)+(M+2))) (finSumFinEquiv (m := M+2) (n := M+2) (Sum.inr b))).succAbove x) : Fin ((M+2)+(M+2))) : ℕ) = _
   rw [val_succAbove_zero (m := M+1)]
-  rw [val_succAbove (p := (Fin.predAbove (0 : Fin ((M+2)+(M+1))) (finSumFinEquiv (m := M+2) (n := M+2) (Sum.inr b)) : Fin ((M+2)+(M+1)))) (i := x)]
-  rw [predAbove_zero_inr_val (m := M+1)]
+  rw [val_succAbove (p := delQ (0 : Fin ((M+2)+(M+2)))
+    (finSumFinEquiv (m := M+2) (n := M+2) (Sum.inr b))) (i := x), hp]
 
 -- RHS value computation
 lemma rhs_val (M : ℕ) (b : Fin (M+2)) (x : Fin ((M+2)+(M+2)-2)) :
@@ -6475,8 +9443,8 @@ lemma rhs_val (M : ℕ) (b : Fin (M+2)) (x : Fin ((M+2)+(M+2)-2)) :
       omega
 
 lemma delEmbI_val (M : ℕ) (b : Fin (M+2)) (x : Fin ((M+2)+(M+2)-2)) :
-    ((Fin.succAbove (0 : Fin ((M+2)+(M+2)))
-      (Fin.succAbove (Fin.predAbove (0 : Fin ((M+2)+(M+1))) (finSumFinEquiv (m := M+2) (n := M+2) (Sum.inr b))) x) : Fin ((M+2)+(M+2))) : ℕ) =
+    ((delIdx (0 : Fin ((M+2)+(M+2)))
+      (finSumFinEquiv (m := M+2) (n := M+2) (Sum.inr b)) x : Fin ((M+2)+(M+2))) : ℕ) =
     ((finSumFinEquiv (m := M+2) (n := M+2)
         (Sum.map (Fin.succAbove (0 : Fin (M+2))) (Fin.succAbove b)
           (finSumFinEquiv (m := M+1) (n := M+1).symm
@@ -6484,8 +9452,8 @@ lemma delEmbI_val (M : ℕ) (b : Fin (M+2)) (x : Fin ((M+2)+(M+2)-2)) :
   rw [lhs_val, rhs_val]
 
 lemma delEmbI_eq (M : ℕ) (b : Fin (M+2)) (x : Fin ((M+2)+(M+2)-2)) :
-    Fin.succAbove (0 : Fin ((M+2)+(M+2)))
-      (Fin.succAbove (Fin.predAbove (0 : Fin ((M+2)+(M+1))) (finSumFinEquiv (m := M+2) (n := M+2) (Sum.inr b))) x) =
+    delIdx (0 : Fin ((M+2)+(M+2)))
+      (finSumFinEquiv (m := M+2) (n := M+2) (Sum.inr b)) x =
     finSumFinEquiv (m := M+2) (n := M+2)
         (Sum.map (Fin.succAbove (0 : Fin (M+2))) (Fin.succAbove b)
           (finSumFinEquiv (m := M+1) (n := M+1).symm
@@ -6520,8 +9488,8 @@ lemma deleteIJ_symplectic (M : ℕ) (A : Matrix (Fin (M+2)) (Fin (M+2)) ℤ) (b 
   ext x y
   rw [Matrix.submatrix_apply, Matrix.submatrix_apply]
   show Det.symplecticEmbedding A
-    (Fin.succAbove (0 : Fin ((M+2)+(M+2))) (Fin.succAbove (Fin.predAbove (0 : Fin ((M+2)+(M+1))) (finSumFinEquiv (m := M+2) (n := M+2) (Sum.inr b))) x))
-    (Fin.succAbove (0 : Fin ((M+2)+(M+2))) (Fin.succAbove (Fin.predAbove (0 : Fin ((M+2)+(M+1))) (finSumFinEquiv (m := M+2) (n := M+2) (Sum.inr b))) y)) =
+    (delIdx (0 : Fin ((M+2)+(M+2))) (finSumFinEquiv (m := M+2) (n := M+2) (Sum.inr b)) x)
+    (delIdx (0 : Fin ((M+2)+(M+2))) (finSumFinEquiv (m := M+2) (n := M+2) (Sum.inr b)) y) =
     Det.symplecticEmbedding (A.submatrix (Fin.succAbove (0 : Fin (M+2))) (Fin.succAbove b)) ((finCongr (by omega : (M+2)+(M+2)-2 = (M+1) + (M+1))) x) ((finCongr (by omega : (M+2)+(M+2)-2 = (M+1) + (M+1))) y)
   rw [delEmbI_eq M b x, delEmbI_eq M b y]
   set u := finSumFinEquiv.symm (finCongr (by omega : (M+2)+(M+2)-2 = (M+1) + (M+1)) x)

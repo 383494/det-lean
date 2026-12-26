@@ -167,12 +167,13 @@ theorem one_npow (m : ℕ) : npow 1 m = 1 := by
   | zero => rfl
   | succ m ih => simp [npow, ih]
 
-/-- 9. Example: if `x y = y x`, then `yᵐ x = x yᵐ`, by induction on `m`. -/
+/-- Helper: `npow x m` agrees with the standard power `x ^ m`. -/
 theorem npow_eq_pow (x : ℚ) (m : ℕ) : npow x m = x ^ m := by
   induction m with
   | zero => rfl
   | succ m ih => rw [npow, ih, pow_succ]
 
+/-- 9. Example: if `x y = y x`, then `yᵐ x = x yᵐ`, by induction on `m`. -/
 theorem npow_mul_comm (x y : ℚ) (h : x * y = y * x) (m : ℕ) :
     npow y m * x = x * npow y m := by
   rw [npow_eq_pow]

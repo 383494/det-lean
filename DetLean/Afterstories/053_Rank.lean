@@ -415,7 +415,9 @@ integer `x`, and `∞ = ∞`. -/
 def tianyi : WithTop ℕ := ⊤
 
 /-- 11. Definition: the pivot of row `i` is `∞` when the row is zero, and otherwise
-the first column index `kᵢ` with `[A]_{i,kᵢ} ≠ 0` and `[A]_{i,j} = 0` for `j < kᵢ`. -/
+the first column index `kᵢ` with `[A]_{i,kᵢ} ≠ 0` and `[A]_{i,j} = 0` for `j < kᵢ`.
+`A` is in row-echelon form (`IsREF`) when for some `r ≤ m` the pivots of the first `r`
+rows are finite and strictly increasing, and the pivots of all remaining rows are `∞`. -/
 def pivot {m n : ℕ} (A : Matrix (Fin m) (Fin n) ℚ) (i : Fin m) : WithTop ℕ :=
   if h : ∃ j : Fin n, A i j ≠ 0 then
     ((Finset.univ.filter (fun j : Fin n => A i j ≠ 0)).min' (by
@@ -1385,18 +1387,68 @@ theorem example_ref_reach :
     exact hreach
   · rw [IsREF_decide]; decide
 
-/-- 15. Example: the `5 × 6` matrix `G` is worked into REF by adding rows `2, …, 5`
-to row 1, then subtracting a quarter of row 1 from rows `2, …, 5`. -/
-theorem example_ref_five_by_six :
-    let G : Matrix (Fin 5) (Fin 6) ℚ :=
-      !![0, 1, 1, 1, 1, 17; 1, 0, 1, 1, 1, 15; 1, 1, 0, 1, 1, 14;
-         1, 1, 1, 0, 1, 12; 1, 1, 1, 1, 0, 10]
-    (∃ B : Matrix (Fin 5) (Fin 6) ℚ, RowAddReach G B ∧ IsREF B) ∧
+private lemma example_ref_five_by_six_g2_e1 :
+    (!![4, 0, 4, 4, 4, 60; 0, -1, 0, 0, 0, -2; 0, 0, -1, 0, 0, -3;
+      0, 0, 0, -1, 0, -5; 0, 0, 0, 0, -1, -7] : Matrix (Fin 5) (Fin 6) ℚ) =
+    (!![4, 4, 4, 4, 4, 68; 0, -1, 0, 0, 0, -2; 0, 0, -1, 0, 0, -3;
+      0, 0, 0, -1, 0, -5; 0, 0, 0, 0, -1, -7] : Matrix (Fin 5) (Fin 6) ℚ).updateRow 0
+        (fun j => (!![4, 4, 4, 4, 4, 68; 0, -1, 0, 0, 0, -2; 0, 0, -1, 0, 0, -3;
+          0, 0, 0, -1, 0, -5; 0, 0, 0, 0, -1, -7] : Matrix (Fin 5) (Fin 6) ℚ) 0 j +
+        4 * (!![4, 4, 4, 4, 4, 68; 0, -1, 0, 0, 0, -2; 0, 0, -1, 0, 0, -3;
+          0, 0, 0, -1, 0, -5; 0, 0, 0, 0, -1, -7] : Matrix (Fin 5) (Fin 6) ℚ) 1 j) := by
+  ext i j; fin_cases i <;> fin_cases j <;> simp [Matrix.updateRow_apply] <;> norm_num
+
+private lemma example_ref_five_by_six_g2_e2 :
+    (!![4, 0, 0, 4, 4, 48; 0, -1, 0, 0, 0, -2; 0, 0, -1, 0, 0, -3;
+      0, 0, 0, -1, 0, -5; 0, 0, 0, 0, -1, -7] : Matrix (Fin 5) (Fin 6) ℚ) =
+    (!![4, 0, 4, 4, 4, 60; 0, -1, 0, 0, 0, -2; 0, 0, -1, 0, 0, -3;
+      0, 0, 0, -1, 0, -5; 0, 0, 0, 0, -1, -7] : Matrix (Fin 5) (Fin 6) ℚ).updateRow 0
+        (fun j => (!![4, 0, 4, 4, 4, 60; 0, -1, 0, 0, 0, -2; 0, 0, -1, 0, 0, -3;
+          0, 0, 0, -1, 0, -5; 0, 0, 0, 0, -1, -7] : Matrix (Fin 5) (Fin 6) ℚ) 0 j +
+        4 * (!![4, 0, 4, 4, 4, 60; 0, -1, 0, 0, 0, -2; 0, 0, -1, 0, 0, -3;
+          0, 0, 0, -1, 0, -5; 0, 0, 0, 0, -1, -7] : Matrix (Fin 5) (Fin 6) ℚ) 2 j) := by
+  ext i j; fin_cases i <;> fin_cases j <;> simp [Matrix.updateRow_apply] <;> norm_num
+
+private lemma example_ref_five_by_six_g2_e3 :
+    (!![4, 0, 0, 0, 4, 28; 0, -1, 0, 0, 0, -2; 0, 0, -1, 0, 0, -3;
+      0, 0, 0, -1, 0, -5; 0, 0, 0, 0, -1, -7] : Matrix (Fin 5) (Fin 6) ℚ) =
+    (!![4, 0, 0, 4, 4, 48; 0, -1, 0, 0, 0, -2; 0, 0, -1, 0, 0, -3;
+      0, 0, 0, -1, 0, -5; 0, 0, 0, 0, -1, -7] : Matrix (Fin 5) (Fin 6) ℚ).updateRow 0
+        (fun j => (!![4, 0, 0, 4, 4, 48; 0, -1, 0, 0, 0, -2; 0, 0, -1, 0, 0, -3;
+          0, 0, 0, -1, 0, -5; 0, 0, 0, 0, -1, -7] : Matrix (Fin 5) (Fin 6) ℚ) 0 j +
+        4 * (!![4, 0, 0, 4, 4, 48; 0, -1, 0, 0, 0, -2; 0, 0, -1, 0, 0, -3;
+          0, 0, 0, -1, 0, -5; 0, 0, 0, 0, -1, -7] : Matrix (Fin 5) (Fin 6) ℚ) 3 j) := by
+  ext i j; fin_cases i <;> fin_cases j <;> simp [Matrix.updateRow_apply] <;> norm_num
+
+private lemma example_ref_five_by_six_g2_e4 :
+    (!![4, 0, 0, 0, 0, 0; 0, -1, 0, 0, 0, -2; 0, 0, -1, 0, 0, -3;
+      0, 0, 0, -1, 0, -5; 0, 0, 0, 0, -1, -7] : Matrix (Fin 5) (Fin 6) ℚ) =
+    (!![4, 0, 0, 0, 4, 28; 0, -1, 0, 0, 0, -2; 0, 0, -1, 0, 0, -3;
+      0, 0, 0, -1, 0, -5; 0, 0, 0, 0, -1, -7] : Matrix (Fin 5) (Fin 6) ℚ).updateRow 0
+        (fun j => (!![4, 0, 0, 0, 4, 28; 0, -1, 0, 0, 0, -2; 0, 0, -1, 0, 0, -3;
+          0, 0, 0, -1, 0, -5; 0, 0, 0, 0, -1, -7] : Matrix (Fin 5) (Fin 6) ℚ) 0 j +
+        4 * (!![4, 0, 0, 0, 4, 28; 0, -1, 0, 0, 0, -2; 0, 0, -1, 0, 0, -3;
+          0, 0, 0, -1, 0, -5; 0, 0, 0, 0, -1, -7] : Matrix (Fin 5) (Fin 6) ℚ) 4 j) := by
+  ext i j; fin_cases i <;> fin_cases j <;> simp [Matrix.updateRow_apply] <;> norm_num
+
+/-- 15. Example: the `5 × 6` matrix `G` is reduced by row additions to the REF matrix
+`G₁` by adding rows `2, …, 5` to row 1 and then subtracting a quarter of row 1 from
+rows `2, …, 5`; adding `4` times rows `2, …, 5` of `G₁` to row `1` gives the REF matrix `G₂`. -/
+theorem example_ref_five_by_six_explicit :
+    RowAddReach (!![0, 1, 1, 1, 1, 17; 1, 0, 1, 1, 1, 15; 1, 1, 0, 1, 1, 14;
+        1, 1, 1, 0, 1, 12; 1, 1, 1, 1, 0, 10] : Matrix (Fin 5) (Fin 6) ℚ)
+      (!![4, 4, 4, 4, 4, 68; 0, -1, 0, 0, 0, -2; 0, 0, -1, 0, 0, -3;
+        0, 0, 0, -1, 0, -5; 0, 0, 0, 0, -1, -7] : Matrix (Fin 5) (Fin 6) ℚ) ∧
     IsREF (!![4, 4, 4, 4, 4, 68; 0, -1, 0, 0, 0, -2; 0, 0, -1, 0, 0, -3;
-      0, 0, 0, -1, 0, -5; 0, 0, 0, 0, -1, -7] : Matrix (Fin 5) (Fin 6) ℚ) := by
-  intro G
-  constructor
-  · refine ⟨(!![4, 4, 4, 4, 4, 68; 0, -1, 0, 0, 0, -2; 0, 0, -1, 0, 0, -3; 0, 0, 0, -1, 0, -5; 0, 0, 0, 0, -1, -7] : Matrix (Fin 5) (Fin 6) ℚ), ?_, ?_⟩
+      0, 0, 0, -1, 0, -5; 0, 0, 0, 0, -1, -7] : Matrix (Fin 5) (Fin 6) ℚ) ∧
+    (RowAddReach (!![4, 4, 4, 4, 4, 68; 0, -1, 0, 0, 0, -2; 0, 0, -1, 0, 0, -3;
+        0, 0, 0, -1, 0, -5; 0, 0, 0, 0, -1, -7] : Matrix (Fin 5) (Fin 6) ℚ)
+      (!![4, 0, 0, 0, 0, 0; 0, -1, 0, 0, 0, -2; 0, 0, -1, 0, 0, -3;
+        0, 0, 0, -1, 0, -5; 0, 0, 0, 0, -1, -7] : Matrix (Fin 5) (Fin 6) ℚ) ∧
+      IsREF (!![4, 0, 0, 0, 0, 0; 0, -1, 0, 0, 0, -2; 0, 0, -1, 0, 0, -3;
+        0, 0, 0, -1, 0, -5; 0, 0, 0, 0, -1, -7] : Matrix (Fin 5) (Fin 6) ℚ)) := by
+  refine ⟨?_, ?_, ?_, ?_⟩
+  ·
     have h1 : RowAddReach (!![0, 1, 1, 1, 1, 17; 1, 0, 1, 1, 1, 15; 1, 1, 0, 1, 1, 14; 1, 1, 1, 0, 1, 12; 1, 1, 1, 1, 0, 10] : Matrix (Fin 5) (Fin 6) ℚ) (!![1, 1, 2, 2, 2, 32; 1, 0, 1, 1, 1, 15; 1, 1, 0, 1, 1, 14; 1, 1, 1, 0, 1, 12; 1, 1, 1, 1, 0, 10] : Matrix (Fin 5) (Fin 6) ℚ) := by
       rw [show (!![1, 1, 2, 2, 2, 32; 1, 0, 1, 1, 1, 15; 1, 1, 0, 1, 1, 14; 1, 1, 1, 0, 1, 12; 1, 1, 1, 1, 0, 10] : Matrix (Fin 5) (Fin 6) ℚ) = (!![0, 1, 1, 1, 1, 17; 1, 0, 1, 1, 1, 15; 1, 1, 0, 1, 1, 14; 1, 1, 1, 0, 1, 12; 1, 1, 1, 1, 0, 10] : Matrix (Fin 5) (Fin 6) ℚ).updateRow 0
         (fun j => (!![0, 1, 1, 1, 1, 17; 1, 0, 1, 1, 1, 15; 1, 1, 0, 1, 1, 14; 1, 1, 1, 0, 1, 12; 1, 1, 1, 1, 0, 10] : Matrix (Fin 5) (Fin 6) ℚ) 0 j + 1 * (!![0, 1, 1, 1, 1, 17; 1, 0, 1, 1, 1, 15; 1, 1, 0, 1, 1, 14; 1, 1, 1, 0, 1, 12; 1, 1, 1, 1, 0, 10] : Matrix (Fin 5) (Fin 6) ℚ) 1 j) from by native_decide]
@@ -1430,8 +1482,29 @@ theorem example_ref_five_by_six :
         (fun j => (!![4, 4, 4, 4, 4, 68; 0, -1, 0, 0, 0, -2; 0, 0, -1, 0, 0, -3; 0, 0, 0, -1, 0, -5; 1, 1, 1, 1, 0, 10] : Matrix (Fin 5) (Fin 6) ℚ) 4 j + (-1/4) * (!![4, 4, 4, 4, 4, 68; 0, -1, 0, 0, 0, -2; 0, 0, -1, 0, 0, -3; 0, 0, 0, -1, 0, -5; 1, 1, 1, 1, 0, 10] : Matrix (Fin 5) (Fin 6) ℚ) 0 j) from by native_decide]
       exact RowAddReach.step (RowAddReach.refl _) 0 4 (-1/4) (by decide)
     exact h1.trans (h2.trans (h3.trans (h4.trans (h5.trans (h6.trans (h7.trans h8))))))
-    · rw [IsREF_decide]; decide
   · rw [IsREF_decide]; decide
+  · rw [example_ref_five_by_six_g2_e4]
+    refine RowAddReach.step ?_ 4 0 4 (by decide)
+    rw [example_ref_five_by_six_g2_e3]
+    refine RowAddReach.step ?_ 3 0 4 (by decide)
+    rw [example_ref_five_by_six_g2_e2]
+    refine RowAddReach.step ?_ 2 0 4 (by decide)
+    rw [example_ref_five_by_six_g2_e1]
+    exact RowAddReach.step (RowAddReach.refl _) 1 0 4 (by decide)
+  · rw [IsREF_decide]; decide
+
+/-- Summary of `example_ref_five_by_six_explicit` (item 15): `G` reduces by row
+additions to a REF matrix (namely `G₁`), which is itself REF. -/
+theorem example_ref_five_by_six :
+    let G : Matrix (Fin 5) (Fin 6) ℚ :=
+      !![0, 1, 1, 1, 1, 17; 1, 0, 1, 1, 1, 15; 1, 1, 0, 1, 1, 14;
+         1, 1, 1, 0, 1, 12; 1, 1, 1, 1, 0, 10]
+    (∃ B : Matrix (Fin 5) (Fin 6) ℚ, RowAddReach G B ∧ IsREF B) ∧
+    IsREF (!![4, 4, 4, 4, 4, 68; 0, -1, 0, 0, 0, -2; 0, 0, -1, 0, 0, -3;
+      0, 0, 0, -1, 0, -5; 0, 0, 0, 0, -1, -7] : Matrix (Fin 5) (Fin 6) ℚ) := by
+  intro G
+  obtain ⟨hGG₁, hG₁, -⟩ := example_ref_five_by_six_explicit
+  exact ⟨⟨_, hGG₁, hG₁⟩, hG₁⟩
 
 /-! ## Systems of linear equations -/
 
@@ -1925,6 +1998,94 @@ theorem solvability_of_ref_system (m n r : ℕ) (hr : r ≤ m)
         have := congrArg (fun M => M - X) hc
         simpa using this.symm
       · rw [Matrix.mul_add, hXsol, hvker, add_zero]
+
+private lemma eqSystem_submatrix_iff_of_rowAddReach {m n : ℕ}
+    {G F : Matrix (Fin m) (Fin (n + 1)) ℚ} (h : RowAddReach G F)
+    (X : Matrix (Fin n) (Fin 1) ℚ) :
+    (G.submatrix id Fin.castSucc * X = G.submatrix id (fun _ : Fin 1 => Fin.last n) ↔
+      F.submatrix id Fin.castSucc * X = F.submatrix id (fun _ : Fin 1 => Fin.last n)) := by
+  induction h with
+  | refl => exact Iff.rfl
+  | step h p q s hpq ih =>
+    rename_i H
+    have hL : (H.updateRow q (fun j => H q j + s * H p j)).submatrix id Fin.castSucc =
+        rowAddSub (H.submatrix id Fin.castSucc) p q s := by
+      ext i j
+      by_cases hi : i = q <;>
+        simp [rowAddSub, Matrix.submatrix_apply, Matrix.updateRow_apply, hi]
+    have hR : (H.updateRow q (fun j => H q j + s * H p j)).submatrix
+        id (fun _ : Fin 1 => Fin.last n) =
+        rowAddSub (H.submatrix id (fun _ : Fin 1 => Fin.last n)) p q s := by
+      ext i j
+      fin_cases j
+      by_cases hi : i = q <;>
+        simp [rowAddSub, Matrix.submatrix_apply, Matrix.updateRow_apply, hi]
+    rw [hL, hR]
+    exact ih.trans (solutions_invariant_of_rowAdd m n _ _ p q hpq s X)
+
+/-- Companion to `solvability_of_ref_system` covering the reduction clause of
+item 17: if row additions reduce the augmented matrix `G = [A, B]` to the REF matrix
+`F` (with pivots in columns `k₁ < ⋯ < k_r ≤ n` and zero rows below row `r`), then the
+original system `A X = B` and the REF system encoded by `F` have exactly the same
+solutions, and the solvability/uniqueness conclusions hold for that common system. -/
+theorem solvability_of_ref_system_from_matrix (m n r : ℕ) (hr : r ≤ m)
+    (A : Matrix (Fin m) (Fin n) ℚ) (B : Matrix (Fin m) (Fin 1) ℚ)
+    (F : Matrix (Fin m) (Fin (n + 1)) ℚ) (k : Fin r → Fin n) (hk : StrictMono k)
+    (hreach : RowAddReach (blockConcat A B) F)
+    (hF : IsREF F)
+    (hpiv : ∀ i : Fin r, pivot F ⟨i, lt_of_lt_of_le i.isLt hr⟩ = ((k i : ℕ) : WithTop ℕ))
+    (hzero : ∀ (i : ℕ) (hi : r ≤ i) (hj : i < m) (j : Fin n), F ⟨i, hj⟩ (Fin.castSucc j) = 0) :
+    (∀ X : Matrix (Fin n) (Fin 1) ℚ, (A * X = B ↔
+      F.submatrix id Fin.castSucc * X = F.submatrix id (fun _ : Fin 1 => Fin.last n))) ∧
+    (∀ hrm : r < m,
+        (F ⟨r, hrm⟩ (Fin.last n) ≠ 0 →
+            ¬ eqSystem (F.submatrix id Fin.castSucc) (F.submatrix id (fun _ : Fin 1 => Fin.last n))) ∧
+        (F ⟨r, hrm⟩ (Fin.last n) = 0 →
+            eqSystem (F.submatrix id Fin.castSucc) (F.submatrix id (fun _ : Fin 1 => Fin.last n)) ∧
+            (r = n → ∀ X Y : Matrix (Fin n) (Fin 1) ℚ,
+              F.submatrix id Fin.castSucc * X = F.submatrix id (fun _ : Fin 1 => Fin.last n) →
+              F.submatrix id Fin.castSucc * Y = F.submatrix id (fun _ : Fin 1 => Fin.last n) →
+                X = Y) ∧
+            (r < n → ∃ X Y : Matrix (Fin n) (Fin 1) ℚ, X ≠ Y ∧
+              F.submatrix id Fin.castSucc * X = F.submatrix id (fun _ : Fin 1 => Fin.last n) ∧
+              F.submatrix id Fin.castSucc * Y = F.submatrix id (fun _ : Fin 1 => Fin.last n)))) ∧
+    (∀ hrm : r = m,
+        eqSystem (F.submatrix id Fin.castSucc) (F.submatrix id (fun _ : Fin 1 => Fin.last n)) ∧
+        (r = n → ∀ X Y : Matrix (Fin n) (Fin 1) ℚ,
+          F.submatrix id Fin.castSucc * X = F.submatrix id (fun _ : Fin 1 => Fin.last n) →
+          F.submatrix id Fin.castSucc * Y = F.submatrix id (fun _ : Fin 1 => Fin.last n) →
+            X = Y) ∧
+        (r < n → ∃ X Y : Matrix (Fin n) (Fin 1) ℚ, X ≠ Y ∧
+          F.submatrix id Fin.castSucc * X = F.submatrix id (fun _ : Fin 1 => Fin.last n) ∧
+          F.submatrix id Fin.castSucc * Y = F.submatrix id (fun _ : Fin 1 => Fin.last n))) := by
+  have hbcA : (blockConcat A B).submatrix id Fin.castSucc = A := by
+    ext i j
+    have h : finSumFinEquiv.symm j.castSucc = Sum.inl j := finSumFinEquiv_symm_apply_castAdd j
+    simp only [blockConcat, Matrix.submatrix_apply, id, h]
+    rfl
+  have hbcB : (blockConcat A B).submatrix id (fun _ : Fin 1 => Fin.last n) = B := by
+    ext i j
+    fin_cases j
+    have h : finSumFinEquiv.symm (Fin.last n) = Sum.inr 0 := finSumFinEquiv_symm_last
+    simp only [blockConcat, Matrix.submatrix_apply, id, h]
+    rfl
+  have hequiv : ∀ X : Matrix (Fin n) (Fin 1) ℚ,
+      (A * X = B ↔ F.submatrix id Fin.castSucc * X =
+        F.submatrix id (fun _ : Fin 1 => Fin.last n)) := by
+    intro X
+    have hinv := eqSystem_submatrix_iff_of_rowAddReach hreach X
+    rw [hbcA, hbcB] at hinv
+    exact hinv
+  exact ⟨hequiv, solvability_of_ref_system m n r hr F k hk hF hpiv hzero⟩
+
+/-- Existence part of the reduction clause of item 17: the augmented matrix
+`[A, B]` can always be reduced by finitely many row additions to some REF matrix `F`,
+so `solvability_of_ref_system_from_matrix` applies to such an `F`. -/
+theorem exists_ref_reduction_of_eqSystem (m n : ℕ) (A : Matrix (Fin m) (Fin n) ℚ)
+    (B : Matrix (Fin m) (Fin 1) ℚ) :
+    ∃ F : Matrix (Fin m) (Fin (n + 1)) ℚ, RowAddReach (blockConcat A B) F ∧ IsREF F :=
+  exists_ref_of_rowAddReach m (n + 1) (blockConcat A B)
+
 /-- 18. Theorem: for a REF matrix `F` with `r` nonzero rows, `rank(F) = r`. -/
 theorem rank_of_ref (m n r : ℕ) (F : Matrix (Fin m) (Fin n) ℚ) (hr : r ≤ m)
     (hF : IsREF F)
@@ -4016,8 +4177,7 @@ theorem example_rref :
     exact RowOpReach.mul (RowOpReach.mul (RowOpReach.add (RowAddReach.refl _)) 0 (1/2) (by norm_num))
       1 (-1) (by norm_num)
 
-/-- 33. Example: row additions alone cannot turn the SREF `A = [[1, 0], [0, -1]]`
-into an RREF (the determinant would change sign). -/
+/-- A pivot index is at most the index of any nonzero entry in the same row. -/
 private lemma pivot_le_of_ne_zero {m n : ℕ} (A : Matrix (Fin m) (Fin n) ℚ) (i : Fin m)
     (j : Fin n) (h : A i j ≠ 0) : pivot A i ≤ (j : WithTop ℕ) := by
   have hp : ∃ j, A i j ≠ 0 := ⟨j, h⟩
@@ -4102,6 +4262,8 @@ private lemma det_eq_one_or_zero_of_rref_two {B : Matrix (Fin 2) (Fin 2) ℚ} (h
         rw [Matrix.det_fin_two, e00, e01, e10, e11]
         ring
 
+/-- 33. Example: row additions alone cannot turn the SREF `A = [[1, 0], [0, -1]]`
+into an RREF (the determinant would change sign). -/
 theorem example_not_rref_of_rowAddReach :
     ¬ ∃ B : Matrix (Fin 2) (Fin 2) ℚ,
       RowAddReach (!![1, 0; 0, -1] : Matrix (Fin 2) (Fin 2) ℚ) B ∧ IsRREF B := by
@@ -4113,8 +4275,7 @@ theorem example_not_rref_of_rowAddReach :
   rw [hdet] at h
   norm_num at h
 
-/-- 34. Theorem: two RREF matrices `B`, `B'` related both ways by `P`, `Q` must be
-equal. -/
+/-- A matrix in reduced row-echelon form is in scaled row-echelon form. -/
 private lemma isSREF_of_isRREF {m n : ℕ} {A : Matrix (Fin m) (Fin n) ℚ} (h : IsRREF A) :
     IsSREF A := by
   obtain ⟨r, hr, h1, h2, h3, h4⟩ := h
@@ -4218,6 +4379,8 @@ private theorem rref_unique_of_rowOp {m n : ℕ} (A B B' : Matrix (Fin m) (Fin n
     rw [← matrixRowSpan_eq_of_rowOpReach hB, matrixRowSpan_eq_of_rowOpReach hB']
   exact rref_unique_of_span B B' hR hR' hspan
 
+/-- 34. Theorem: two RREF matrices `B`, `B'` related both ways by `P`, `Q` must be
+equal. -/
 theorem rref_unique_of_mul (m n : ℕ) (B B' : Matrix (Fin m) (Fin n) ℚ)
     (P Q : Matrix (Fin m) (Fin m) ℚ) (hB : IsRREF B) (hB' : IsRREF B')
     (hP : B = P * B') (hQ : B' = Q * B) :

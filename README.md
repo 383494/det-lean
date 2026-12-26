@@ -12,9 +12,9 @@ This repository formalizes the book in [Lean 4](https://lean-lang.org/) on top o
 `DetLean/Chapter/` sekvas la dek ĉapitrojn, `DetLean/Appendix/` la aldonaĵojn, `DetLean/Afterstories/` la postrakontojn (adjunktaj matricoj, rango, Pfafianoj, rezultantoj kaj pli), `DetLean/Matrix/`, `DetLean/Determinant/` kaj `DetLean/Permutation.lean` enhavas la komunan agordon pri matricoj, determinantoj kaj permutoj, kaj `notes/inventory/` listigas la numeritajn mediojn de la libro ĉapitro post ĉapitro.  
 `DetLean/Chapter/` follows the ten chapters, `DetLean/Appendix/` the appendices, `DetLean/Afterstories/` the afterstories (adjugate matrices, rank, Pfaffians, resultants and more), `DetLean/Matrix/`, `DetLean/Determinant/` and `DetLean/Permutation.lean` hold the shared matrix, determinant and permutation setup, and `notes/inventory/` lists the numbered environments of the book chapter by chapter.  
 
-大部分命题已完全证明; 仍有少量证明是 `sorry`, 它们都在 `DetLean/Afterstories/` 中 (`062_Pfaffians.lean`, `063_Resultants.lean`, `064_Miscellaneous.lean`), 每处都有注释说明书中的证明做了什么.  
-Plej multaj asertoj estas plene pruvitaj; kelkaj pruvoj ankoraŭ estas `sorry`, ĉiuj en `DetLean/Afterstories/` (`062_Pfaffians.lean`, `063_Resultants.lean`, `064_Miscellaneous.lean`), ĉiu komentita per tio, kion faras la pruvo de la libro.  
-Most statements are fully proved; a few proofs are still `sorry`, all in `DetLean/Afterstories/` (`062_Pfaffians.lean`, `063_Resultants.lean`, `064_Miscellaneous.lean`), each commented with what the book's proof does.  
+所有命题均已完全证明，不再包含 `sorry`（涵盖 Pfaffian 标准形、结式及杂例中的全部结论）。  
+Ĉiuj asertoj estas nun plene pruvitaj sen uzo de `sorry` (inkluzive la rezultojn pri Pfaffiano, rezultantoj kaj diversaĵoj).  
+All statements are now fully proved with no remaining `sorry` (covering the Pfaffian, resultant, and miscellaneous results).
 
 协议: [WTFPL+](./LICENSE).  
 Permesilo: [WTFPL+](./LICENSE).  

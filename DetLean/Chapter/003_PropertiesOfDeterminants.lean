@@ -513,6 +513,21 @@ theorem fullExpansion_rows (n : ℕ) (hn : 1 ≤ n) (A : Matrix (Fin n) (Fin n) 
   rw [hp]
   ring
 
+/-- 3.25 Theorem, second "in particular" clause (`i_p = p`): since `s(1,…,n) = 1`,
+`det A = ∑_{j} s(j₁,…,jₙ) [A]_{1,j₁} ⋯ [A]_{n,jₙ}`. -/
+theorem fullExpansion_rows_identity (n : ℕ) (hn : 1 ≤ n)
+    (A : Matrix (Fin n) (Fin n) ℤ) :
+    det n A = ∑ σ : Equiv.Perm (Fin n),
+      s (List.ofFn fun p => ((σ p : Fin n) : ℤ)) * ∏ p : Fin n, A p (σ p) := by
+  have h := fullExpansion_rows n hn A id Function.injective_id
+  have hs : s (List.ofFn fun p => ((id p : Fin n) : ℤ)) = 1 := by
+    have h1 : permSign n 1 = 1 := by simp [permSign]
+    rw [permSign_eq_s] at h1
+    rw [← h1]
+    congr 1
+  rw [hs] at h
+  simpa using h
+
 /-- 3.26 Theorem: the row swap sign rule. If `A` has rows `a₁, …, aₙ` and
 `ℓ₁, …, ℓₙ` is a permutation of `1, …, n`, then
 `det [a_{ℓ₁}; …; a_{ℓₙ}] = s(ℓ₁,…,ℓₙ) det A`. -/

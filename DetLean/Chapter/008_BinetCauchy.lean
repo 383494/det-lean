@@ -123,12 +123,7 @@ private lemma sum_sign_prod_A (m n : ℕ) (A : Matrix (Fin m) (Fin n) ℤ)
 
 /-! ## 8.1 The Binet--Cauchy formula -/
 
-/-- 8.1 Theorem (Binet--Cauchy): for `A` of size `m × n` and `B` of size
-`n × m`:
-(1) if `n > m`, then `det (B A) = 0`;
-(2) if `n ≤ m`, then
-`det (B A) = ∑_{j₁ < ⋯ < jₙ} det (B{1,…,n}{j₁,…,jₙ}) det (A{j₁,…,jₙ}{1,…,n})`;
-in particular `det (B A) = det B det A` when `n = m`. -/
+/- Helper for Binet--Cauchy index enumeration. -/
 private lemma image_perm_orderEmbOfFin {m n : ℕ} (J : Finset (Fin m)) (hJ : J.card = n)
     (σ : Equiv.Perm (Fin n)) :
     Finset.univ.image (fun p => J.orderEmbOfFin hJ (σ p)) = J := by
@@ -276,6 +271,12 @@ private lemma det_mul_rect_sum (m n : ℕ) (A : Matrix (Fin m) (Fin n) ℤ)
     simpa using h
   rw [hAid]
 
+/-- 8.1 Theorem (Binet--Cauchy): for `A` of size `m × n` and `B` of size
+`n × m`:
+(1) if `n > m`, then `det (B A) = 0`;
+(2) if `n ≤ m`, then
+`det (B A) = ∑_{j₁ < ⋯ < jₙ} det (B{1,…,n}{j₁,…,jₙ}) det (A{j₁,…,jₙ}{1,…,n})`;
+in particular `det (B A) = det B det A` when `n = m`. -/
 theorem binetCauchy (m n : ℕ) (A : Matrix (Fin m) (Fin n) ℤ)
     (B : Matrix (Fin n) (Fin m) ℤ) :
     (m < n → det n (B * A) = 0) ∧
@@ -327,6 +328,14 @@ theorem fullExpansionDistinct (n : ℕ) (hn : 1 ≤ n) (A : Matrix (Fin n) (Fin 
       s (List.ofFn fun p => ((σ p : Fin n) : ℤ)) * s (List.ofFn fun p => ((j p : Fin n) : ℤ)) *
         ∏ p : Fin n, A (σ p) (j p) :=
   (fullExpansion n hn A j hj).1
+
+/-- 8.4 Theorem (full expansion, special case): with `j_p = p` and
+`s(1,…,n) = 1`, `det A = ∑ s(i₁,…,iₙ) [A]_{i₁,1} ⋯ [A]_{iₙ,n}`. -/
+theorem fullExpansionDistinct_special (n : ℕ) (hn : 1 ≤ n)
+    (A : Matrix (Fin n) (Fin n) ℤ) :
+    det n A = ∑ σ : Equiv.Perm (Fin n),
+      s (List.ofFn fun p => ((σ p : Fin n) : ℤ)) * ∏ p : Fin n, A (σ p) p :=
+  (fullExpansion n hn A id Function.injective_id).2
 
 /-! ## 8.5 The sign rule for permuted columns -/
 

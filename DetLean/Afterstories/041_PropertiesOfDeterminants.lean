@@ -976,7 +976,7 @@ theorem columnAdd_invariant_of_multilinear_alternating {n : ℕ}
   rwa [e] at h'
 
 
-/-- 10. Theorem: if a nonzero `A` has a nonzero `r × r` minor `A_r` but no nonzero
+/- Rational-coefficient helper: if a nonzero `A` has a nonzero `r × r` minor `A_r` but no nonzero
 `(r+1)`-minor, then every row of `A` is a linear combination of the `r` chosen rows.
 
 The coefficients are taken over `ℚ`, since over `ℤ` the statement fails:
@@ -1046,6 +1046,12 @@ private lemma row_linear_combination_of_maximal_minor_rat {m n r : ℕ}
     have := hd t
     simpa [hAq, Matrix.map_apply, Matrix.row] using this⟩
 
+/-- 10. Theorem: if a nonzero `A` has a nonzero `r × r` minor `A_r` but no nonzero
+`(r+1)`-minor, then every row of `A` is a linear combination of the `r` chosen rows.
+
+The coefficients are taken over `ℚ`, since over `ℤ` the statement fails:
+for `A = [[2,2],[1,1]]`, `r = 1`, `I = J = {0}` the `1 × 1` minor is `2` and every
+`2 × 2` minor vanishes, but the second row is not an integer multiple of the first. -/
 theorem row_linear_combination_of_maximal_minor {m n r : ℕ}
     (A : Matrix (Fin m) (Fin n) ℤ) (hA : A ≠ 0)
     (I : Finset (Fin m)) (J : Finset (Fin n)) (hI : I.card = r) (hJ : J.card = r)
@@ -1099,8 +1105,8 @@ theorem column_linear_combination_of_maximal_minor {m n r : ℕ}
     have := hd t
     simpa [Matrix.transpose_apply] using this⟩
 
-/-- 12. Theorem: using column additions, any `m × n` matrix `A` can be transformed
-into `B` with `[B]_{i,j} = 0` whenever `i < j`. -/
+/-- Transitivity of `ColumnAddReachable`: composing two sequences of column additions
+gives a sequence of column additions. -/
 private lemma ColumnAddReachable_trans {m n : ℕ} {A B C : Matrix (Fin m) (Fin n) ℤ}
     (hAB : ColumnAddReachable A B) (hBC : ColumnAddReachable B C) : ColumnAddReachable A C := by
   induction hBC with
@@ -1799,6 +1805,8 @@ private lemma hnf_aux {m n : ℕ} :
       exact ⟨D, ColumnAddReachable_trans hC hD, hInvD⟩
     · push_neg at hkm
       exact ⟨A, ColumnAddReachable.refl A, fun i j h1 h2 => hA i j (by omega) h2⟩
+/-- 12. Theorem: using column additions, any `m × n` matrix `A` can be transformed
+into `B` whose entries strictly above the diagonal are zero (`[B]_{i,j} = 0` whenever `i < j`). -/
 theorem exists_zero_above_diagonal_of_columnAddReachable {m n : ℕ}
     (A : Matrix (Fin m) (Fin n) ℤ) :
     ∃ B, ColumnAddReachable A B ∧ ∀ (i : Fin m) (j : Fin n), (i : ℕ) < (j : ℕ) → B i j = 0 := by
@@ -1806,8 +1814,8 @@ theorem exists_zero_above_diagonal_of_columnAddReachable {m n : ℕ}
   exact ⟨B, hB, fun i j h => hInv i j i.isLt h⟩
 
 
-/-- 13. Theorem: if `f` is column-addition invariant and homogeneous, and `A` is
-upper triangular (`[A]_{i,j} = 0` for `i < j`), then `f A = f(I_n) det A`. -/
+/- Helper matrix whose first `k` columns agree with `A` and whose remaining columns
+are standard basis vectors. -/
 private def triColsH {n : ℕ} (A : Matrix (Fin n) (Fin n) ℤ) (k : ℕ) : Matrix (Fin n) (Fin n) ℤ :=
   fun i j => if (j : ℕ) < k then A i j else if i = j then (1 : ℤ) else 0
 
@@ -1969,6 +1977,8 @@ private lemma detRec_upper_triangularH {n : ℕ} (A : Matrix (Fin n) (Fin n) ℤ
   rw [← Matrix.det_transpose, Matrix.det_of_upperTriangular htri]
   simp [Matrix.transpose_apply]
 
+/-- 13. Theorem: if `f` is column-addition invariant and homogeneous, and the entries
+strictly above the diagonal of `A` are zero (`[A]_{i,j} = 0` for `i < j`), then `f A = f(I_n) det A`. -/
 theorem eq_smul_det_of_columnAddInvariant_homogeneous_of_upperTriangular {n : ℕ}
     (f : Matrix (Fin n) (Fin n) ℤ → ℤ) (hinv : ColumnAddInvariant f)
     (hhom : HomogeneousCols f) (A : Matrix (Fin n) (Fin n) ℤ)
@@ -2208,8 +2218,8 @@ theorem eq_smul_det_of_columnAddInvariant_homogeneous {n : ℕ}
   rw [hmain' A, h1, one_mul]
 
 
-/-- 16. Theorem: same conclusion for an upper-triangular `A`
-(`[A]_{i,j} = 0` for `i < j`): `f A = f(I_n) m(det A)`. -/
+/-- 16. Theorem: same conclusion for an `A` whose entries strictly above the diagonal
+are zero (`[A]_{i,j} = 0` for `i < j`): `f A = f(I_n) m(det A)`. -/
 theorem eq_smul_m_det_of_columnAddInvariant_multiplicative_homogeneous_of_upperTriangular
     {n : ℕ} (f : Matrix (Fin n) (Fin n) ℤ → ℤ) (m : ℤ → ℤ) (hm : IsMultiplicative m)
     (hinv : ColumnAddInvariant f) (hhom : MultiplicativeHomogeneous m f)

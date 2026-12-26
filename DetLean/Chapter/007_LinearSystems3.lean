@@ -33,8 +33,8 @@ def augmentedColumn {m n : ℕ} (A : Matrix (Fin m) (Fin n) ℤ)
     (B : Matrix (Fin m) (Fin 1) ℤ) : Matrix (Fin m) (Fin (n + 1)) ℤ :=
   (Matrix.fromCols A B).submatrix id finSumFinEquiv.symm
 
-/-- Insert a row of zeros at position `k` (0-based), i.e. below the `(k + 1)`-th
-row in `1`-based indexing. -/
+/-- Insert a row of zeros at position `k` (0-based): the new row index `k` is zero
+and rows after it shift down by one in 0-based positions. -/
 def insertZeroRowAt {m n : ℕ} (A : Matrix (Fin m) (Fin n) ℤ) (k : Fin (m + 1)) :
     Matrix (Fin (m + 1)) (Fin n) ℤ :=
   fun i j =>
@@ -1493,5 +1493,137 @@ theorem final_summary (m n : ℕ) (A : Matrix (Fin m) (Fin n) ℤ)
       rw [Equiv.ofBijective_apply]
     convert hp using 2
     · rw [hE]
+
+/-- 7.18 Theorem, part (5) (solution-set equivalence): suppose `A` has a
+non-vanishing `r`-minor on the rows `i` (with columns selected by the
+permutation `e`) and the augmented matrix `G = [A, B]` has no non-vanishing
+`(r+1)`-minor. Then `U X = V` has solutions and the solutions of `A X = B`
+are exactly the solutions of `U X = V` (and hence given by the parametric
+formula of 7.17). -/
+theorem final_summary_solution_equiv (m n r : ℕ) (A : Matrix (Fin m) (Fin n) ℤ)
+    (B : Matrix (Fin m) (Fin 1) ℤ) (hrn : r ≤ n)
+    (i : Fin r → Fin m) (e : Fin n ≃ Fin n) (hi : Function.Injective i)
+    (hG : ¬ HasNonzeroMinor (augmentedColumn A B) (r + 1)) :
+    let U : Matrix (Fin r) (Fin n) ℚ :=
+      (submatrixSel r n A i (fun t => t)).map (fun x => (x : ℚ))
+    let V : Matrix (Fin r) (Fin 1) ℚ :=
+      (submatrixSel r 1 B i (fun _ => 0)).map (fun x => (x : ℚ))
+    let T : Matrix (Fin r) (Fin r) ℚ := U.submatrix id (fun t => e (Fin.castLE hrn t))
+    T.det ≠ 0 →
+      (∃ X : Matrix (Fin n) (Fin 1) ℚ, U * X = V) ∧
+      (∀ D : Matrix (Fin n) (Fin 1) ℚ,
+        A.map (fun x => (x : ℚ)) * D = B.map (fun x => (x : ℚ)) ↔ U * D = V) ∧
+      (∀ D : Matrix (Fin n) (Fin 1) ℚ,
+        A.map (fun x => (x : ℚ)) * D = B.map (fun x => (x : ℚ)) ↔
+          ∃ c : Fin n → ℚ, D = fun (k : Fin n) (_ : Fin 1) =>
+            if h : ((e.symm k : Fin n) : ℕ) < r then
+              (T.updateCol ⟨e.symm k, h⟩ (fun t => V t 0)).det / T.det +
+                ∑ ℓ : {ℓ : Fin n // r ≤ (ℓ : ℕ)}, c (e ℓ.1) *
+                  (-(T.updateCol ⟨e.symm k, h⟩ (fun t => U t (e ℓ.1))).det / T.det)
+            else c k) := by
+  classical
+  intro U V T hT
+  have hbridge : ∀ D : Matrix (Fin n) (Fin 1) ℚ,
+      A.map (fun x => (x : ℚ)) * D = B.map (fun x => (x : ℚ)) ↔ U * D = V := by
+    intro D
+    constructor
+    · intro hD
+      ext a b
+      have hb : b = 0 := Subsingleton.elim b 0
+      subst hb
+      have h := congrArg (fun M : Matrix (Fin m) (Fin 1) ℚ => M (i a) 0) hD
+      simpa [Matrix.mul_apply, U, V, submatrixSel] using h
+    · intro hUD
+      have hminor : ∀ (rows' : Fin (r + 1) → Fin m) (cols' : Fin (r + 1) → Fin (n + 1)),
+          Function.Injective rows' → Function.Injective cols' →
+          (((augmentedColumn A B).map (fun x => (x : ℚ))).submatrix rows' cols').det = 0 := by
+        intro rows' cols' hri' hci'
+        by_contra hne
+        apply hG
+        refine ⟨rows', cols', hri', hci', ?_⟩
+        have hentry : submatrixSel (r + 1) (r + 1) (augmentedColumn A B) rows' cols' =
+            (augmentedColumn A B).submatrix rows' cols' := rfl
+        have hdet : det (r + 1) ((augmentedColumn A B).submatrix rows' cols') =
+            ((augmentedColumn A B).submatrix rows' cols').det := det_eq_mathlib _ _
+        rw [hentry, hdet]
+        have hmap : ((augmentedColumn A B).map (fun x => (x : ℚ))).submatrix rows' cols' =
+            ((augmentedColumn A B).submatrix rows' cols').map (fun x => (x : ℚ)) := rfl
+        rw [hmap, ← Int.cast_det] at hne
+        exact_mod_cast hne
+      have hjG : Function.Injective
+          (fun t => Fin.castLE (Nat.le_add_right n 1) (e (Fin.castLE hrn t)) : Fin r → Fin (n + 1)) := by
+        intro a b hab
+        exact Fin.castLE_injective hrn (e.injective (Fin.castLE_injective _ hab))
+      have hGT : ((augmentedColumn A B).map (fun x => (x : ℚ))).submatrix i
+          (fun t => Fin.castLE (Nat.le_add_right n 1) (e (Fin.castLE hrn t))) = T := by
+        ext a b
+        exact congrArg (fun z : ℤ => (z : ℚ))
+          (augmentedColumn_castLE A B (i a) (e (Fin.castLE hrn b)))
+      have hdetsub : (((augmentedColumn A B).map (fun x => (x : ℚ))).submatrix i
+          (fun t => Fin.castLE (Nat.le_add_right n 1) (e (Fin.castLE hrn t)))).det ≠ 0 := by
+        rw [hGT]
+        exact hT
+      ext p b
+      have hb : b = 0 := Subsingleton.elim b 0
+      subst hb
+      obtain ⟨d, hd⟩ := row_mem_span_of_forall_minor_eq_zero
+        ((augmentedColumn A B).map (fun x => (x : ℚ))) hminor i _ hi hjG hdetsub p
+      have hArow : ∀ k : Fin n, (A p k : ℚ) =
+          ∑ s : Fin r, d s * (A (i s) k : ℚ) := by
+        intro k
+        simpa only [Matrix.map_apply, augmentedColumn_castLE] using
+          hd (Fin.castLE (Nat.le_add_right n 1) k)
+      have hBrow : (B p 0 : ℚ) = ∑ s : Fin r, d s * (B (i s) 0 : ℚ) := by
+        have hGlast : ∀ q : Fin m, augmentedColumn A B q (Fin.last n) = B q 0 := by
+          intro q
+          simp only [augmentedColumn, Matrix.submatrix_apply, id_eq]
+          rw [finSumFinEquiv_symm_last']
+          rfl
+        simpa only [Matrix.map_apply, hGlast] using hd (Fin.last n)
+      have hUrow : ∀ s : Fin r, ∑ k : Fin n, (A (i s) k : ℚ) * D k 0 = (B (i s) 0 : ℚ) := by
+        intro s
+        have h := congrArg (fun M : Matrix (Fin r) (Fin 1) ℚ => M s 0) hUD
+        simpa [Matrix.mul_apply, U, V, submatrixSel] using h
+      calc (A.map (fun x => (x : ℚ)) * D) p 0
+          = ∑ k : Fin n, (A p k : ℚ) * D k 0 := by rw [Matrix.mul_apply]; rfl
+        _ = ∑ k : Fin n, (∑ s : Fin r, d s * (A (i s) k : ℚ)) * D k 0 := by
+            apply Finset.sum_congr rfl
+            intro k _
+            rw [hArow k]
+        _ = ∑ k : Fin n, ∑ s : Fin r, d s * (A (i s) k : ℚ) * D k 0 := by
+            apply Finset.sum_congr rfl
+            intro k _
+            rw [Finset.sum_mul]
+        _ = ∑ s : Fin r, ∑ k : Fin n, d s * (A (i s) k : ℚ) * D k 0 := Finset.sum_comm
+        _ = ∑ s : Fin r, d s * (∑ k : Fin n, (A (i s) k : ℚ) * D k 0) := by
+            apply Finset.sum_congr rfl
+            intro s _
+            rw [Finset.mul_sum]
+            apply Finset.sum_congr rfl
+            intro k _
+            ring
+        _ = ∑ s : Fin r, d s * (B (i s) 0 : ℚ) := by
+            apply Finset.sum_congr rfl
+            intro s _
+            rw [hUrow s]
+        _ = (B p 0 : ℚ) := by rw [hBrow]
+        _ = (B.map (fun x => (x : ℚ))) p 0 := rfl
+  have hparam : ∀ D : Matrix (Fin n) (Fin 1) ℚ, U * D = V ↔ ∃ c : Fin n → ℚ,
+      D = fun (k : Fin n) (_ : Fin 1) =>
+        if h : ((e.symm k : Fin n) : ℕ) < r then
+          (T.updateCol ⟨e.symm k, h⟩ (fun t => V t 0)).det / T.det +
+            ∑ ℓ : {ℓ : Fin n // r ≤ (ℓ : ℕ)}, c (e ℓ.1) *
+              (-(T.updateCol ⟨e.symm k, h⟩ (fun t => U t (e ℓ.1))).det / T.det)
+        else c k := by
+    intro D
+    have hp := unified_solution_formula hrn U V e e.injective hT D
+    have hE : Equiv.ofBijective (e : Fin n → Fin n) (Equiv.injective e).bijective_of_finite
+        = e := by
+      ext q
+      rw [Equiv.ofBijective_apply]
+    convert hp using 2
+    · rw [hE]
+  refine ⟨?_, fun D => hbridge D, fun D => (hbridge D).trans (hparam D)⟩
+  exact ⟨_, (hparam _).mpr ⟨0, rfl⟩⟩
 
 end Det

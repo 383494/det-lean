@@ -617,9 +617,8 @@ theorem adjugate_smul (n : ℕ) (c : ℤ) (A : Matrix (Fin n) (Fin n) ℤ) :
     adjugate n (c • A) = c ^ (n - 1) • adjugate n A := by
   simpa using Matrix.adjugate_smul c A
 
-/-- 9. Theorem: for an `n`-square matrix `A`, a positive `k ≤ n` and increasing indices
-`i₁,…,iₖ` and `j₁,…,jₖ`, the determinant of the `[i₁,…,iₖ | j₁,…,jₖ]` submatrix of
-`adj(A)` equals `det(A)^(k-1) · (-1)^(j₁+…+jₖ+i₁+…+iₖ) · det A[j₁,…,jₖ | i₁,…,iₖ]`. -/
+/- Helper for the Jacobi minor formula: a strictly monotone index map `j : Fin k → Fin n`
+with `k < n` omits at least one element of `Fin n`. -/
 
 private lemma exists_notMem_image {n k : ℕ} (j : Fin k → Fin n) (hj : StrictMono j) (h : k < n) :
     ∃ y : Fin n, y ∉ Finset.image j Finset.univ := by
@@ -1984,7 +1983,7 @@ theorem adjugate_columns_dependent (n : ℕ) (hn : 0 < n) (A : Matrix (Fin n) (F
 
 /-! ## Block multiplication -/
 
-/-- 11. Theorem: block multiplication of matrices,
+/-- Block multiplication of matrices,
 `[A₁₁ A₁₂; A₂₁ A₂₂] · [B₁₁ B₁₂; B₂₁ B₂₂] =
  [A₁₁B₁₁ + A₁₂B₂₁, A₁₁B₁₂ + A₁₂B₂₂; A₂₁B₁₁ + A₂₂B₂₁, A₂₁B₁₂ + A₂₂B₂₂]`. -/
 theorem fromBlocks_mul {r₁ r₂ u₁ u₂ c₁ c₂ : ℕ}
@@ -2398,5 +2397,64 @@ theorem det_adjugate_submatrix (n k : ℕ) (A : Matrix (Fin n) (Fin n) ℤ)
     have hkn' : k = n := by omega
     subst hkn'
     exact det_adjugate_submatrix_top k A hk i j hi hj
+
+/-! ## Numbered theorems 9–14 -/
+
+/-- 9. Theorem: for an `n`-square matrix `A` with `n ≥ 2`,
+`det (adj A) = (det A)^(n-1)`. -/
+theorem det_adjugate_thm (n : ℕ) (hn : 2 ≤ n) (A : Matrix (Fin n) (Fin n) ℤ) :
+    (adjugate n A).det = A.det ^ (n - 1) := by
+  have := hn
+  simpa [adjugate] using det_adjugate_int A
+
+/-- 10. Theorem (Jacobi's minor identity): for an `n`-square matrix `A`, a positive `k`
+and increasing indices `i : Fin k → Fin n` and `j : Fin k → Fin n`, the determinant of
+the `[i₁,…,iₖ | j₁,…,jₖ]` submatrix of `adj(A)` equals
+`det(A)^(k-1) · (-1)^(j₁+…+jₖ+i₁+…+iₖ) · det A[j₁,…,jₖ | i₁,…,iₖ]` (complementary minor). -/
+theorem det_adjugate_minor_thm (n k : ℕ) (A : Matrix (Fin n) (Fin n) ℤ)
+    (hk : 0 < k) (i j : Fin k → Fin n) (hi : StrictMono i) (hj : StrictMono j) :
+    ((adjugate n A).submatrix i j).det =
+      A.det ^ (k - 1) * (-1 : ℤ) ^ (∑ p : Fin k, ((j p : ℕ) + (i p : ℕ))) *
+        (A.submatrix
+          (fun x : Fin (n - k) => (Finset.univ \ Finset.image j Finset.univ).orderEmbOfFin
+            (by rw [card_compl, Finset.card_image_of_injective _ hj.injective, Finset.card_univ,
+              Fintype.card_fin]) x)
+          (fun y : Fin (n - k) => (Finset.univ \ Finset.image i Finset.univ).orderEmbOfFin
+            (by rw [card_compl, Finset.card_image_of_injective _ hi.injective, Finset.card_univ,
+              Fintype.card_fin]) y)).det :=
+  det_adjugate_submatrix n k A hk i j hi hj
+
+/-- 11. Theorem: for an `n`-square matrix `A` with `det A = 0`, there exists a column `s`
+of `adj(A)` such that every column of `adj(A)` is a rational scalar multiple of column `s`
+(over `ℚ`, i.e. every entry `[adj A]_{i,j}` equals `m_j [adj A]_{i,s}` for some `m_j : ℚ`). -/
+theorem adjugate_columns_dependent_thm (n : ℕ) (hn : 0 < n) (A : Matrix (Fin n) (Fin n) ℤ)
+    (hA : A.det = 0) :
+    ∃ s : Fin n, ∀ j : Fin n, ∃ m : ℚ, ∀ i : Fin n,
+      (adjugate n A i j : ℚ) = m * adjugate n A i s :=
+  adjugate_columns_dependent n hn A hA
+
+/-- 12. Theorem: for an `n`-square matrix `A` with `n ≥ 2`,
+`adj (adj A) = (det A)^(n-2) • A`. -/
+theorem adjugate_adjugate_thm (n : ℕ) (hn : 2 ≤ n) (A : Matrix (Fin n) (Fin n) ℤ) :
+    adjugate n (adjugate n A) = A.det ^ (n - 2) • A := by
+  simpa [adjugate] using Matrix.adjugate_adjugate A (by rw [Fintype.card_fin]; omega)
+
+/-- 13. Theorem: for `n × n` matrices `A`, `B`, `adj(BA) = adj(A) adj(B)`. -/
+theorem adjugate_mul_thm (n : ℕ) (A B : Matrix (Fin n) (Fin n) ℤ) :
+    adjugate n (B * A) = adjugate n A * adjugate n B := by
+  simpa [adjugate] using (Matrix.adjugate_mul_distrib B A)
+
+/-- 14. Theorem: block multiplication of matrices,
+`[A₁₁ A₁₂; A₂₁ A₂₂] · [B₁₁ B₁₂; B₂₁ B₂₂] =
+ [A₁₁B₁₁ + A₁₂B₂₁, A₁₁B₁₂ + A₁₂B₂₂; A₂₁B₁₁ + A₂₂B₂₁, A₂₁B₁₂ + A₂₂B₂₂]`. -/
+theorem fromBlocks_mul_thm {r₁ r₂ u₁ u₂ c₁ c₂ : ℕ}
+    (A₁₁ : Matrix (Fin r₁) (Fin u₁) ℤ) (A₁₂ : Matrix (Fin r₁) (Fin u₂) ℤ)
+    (A₂₁ : Matrix (Fin r₂) (Fin u₁) ℤ) (A₂₂ : Matrix (Fin r₂) (Fin u₂) ℤ)
+    (B₁₁ : Matrix (Fin u₁) (Fin c₁) ℤ) (B₁₂ : Matrix (Fin u₁) (Fin c₂) ℤ)
+    (B₂₁ : Matrix (Fin u₂) (Fin c₁) ℤ) (B₂₂ : Matrix (Fin u₂) (Fin c₂) ℤ) :
+    Matrix.fromBlocks A₁₁ A₁₂ A₂₁ A₂₂ * Matrix.fromBlocks B₁₁ B₁₂ B₂₁ B₂₂ =
+      Matrix.fromBlocks (A₁₁ * B₁₁ + A₁₂ * B₂₁) (A₁₁ * B₁₂ + A₁₂ * B₂₂)
+        (A₂₁ * B₁₁ + A₂₂ * B₂₁) (A₂₁ * B₁₂ + A₂₂ * B₂₂) :=
+  fromBlocks_mul A₁₁ A₁₂ A₂₁ A₂₂ B₁₁ B₁₂ B₂₁ B₂₂
 
 end Det
